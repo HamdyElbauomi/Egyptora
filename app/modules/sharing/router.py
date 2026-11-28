@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.modules.accounts.models import User
+from app.modules.sharing.copy import copy_trip
 from app.modules.sharing.schemas import SharedTripOut, ShareOut, SummaryOut
 from app.modules.sharing.service import build_summary
 from app.modules.trips.models import Trip
@@ -78,8 +79,24 @@ def shared_trip(token: str, db: Session = Depends(get_db)) -> SharedTripOut:
         start_date=full.start_date,
         end_date=full.end_date,
         days=full.days,
+        travelers=full.travelers,
         cities=full.cities,
         total_cost=full.total_cost,
         itinerary=full.itinerary,
         updated_at=full.updated_at,
     )
+
+
+@router.post("/shared/{token}/copy", response_model=TripOut, status_code=201)
+def copy_shared_trip(token: str, user: User = Depends(traveler), db: Session = Depends(get_db)) -> TripOut:
+    """Why: a friend shared a trip and the traveler wants it as a starting point ("Copy to my trips").
+    Makes a draft in the traveler's account with the same days, stops and hotels. The original is not touched,
+    and the copy has no share link of its own.
+    Then: open GET /trips/{id} of the copy and change it like any other trip."""
+    source = db.scalar(select(Trip).where(Trip.share_token == token))
+    if source is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link is not valid or was turned off")
+    trip = copy_trip(db, source, user)
+    db.commit()
+    db.refresh(trip)
+    return to_trip_out(db, trip)

@@ -35,6 +35,7 @@ from app.modules.trips.schemas import (
     TripOut,
 )
 from app.modules.trips.totals import recalculate_total
+from app.modules.trips.travel import travel_minutes
 
 DEFAULT_VISIT_MIN = 90
 GAP_MIN = 30
@@ -230,6 +231,7 @@ def generate_trip(db: Session, user: User, body: GenerateTripIn) -> Trip:
         days=body.days,
         budget_level=body.budget_level,
         budget_total=body.budget_total,
+        travelers=body.travelers,
         suggest_destinations=not body.city_ids,
     )
     db.add(trip)
@@ -377,12 +379,19 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
 
     items_by_day: dict[int, list[TripItemOut]] = {d.id: [] for d in days}
     rows = db.execute(
-        select(TripItem, Place.name, Place.image_url)
+        select(TripItem, Place.name, Place.image_url, Place.lat, Place.lng)
         .outerjoin(Place, Place.id == TripItem.place_id)
         .where(TripItem.trip_day_id.in_(items_by_day))
         .order_by(TripItem.position, TripItem.id)
     ).all()
-    for item, place_name, image_url in rows:
+    # where the day's previous stop was, for the travel time to the next one
+    last_spot: dict[int, tuple[float, float] | None] = {}
+    for item, place_name, image_url, lat, lng in rows:
+        spot = (float(lat), float(lng)) if lat is not None and lng is not None else None
+        first = item.trip_day_id not in last_spot
+        minutes = None if first or spot is None else travel_minutes(last_spot[item.trip_day_id], spot)
+        if spot is not None or first:
+            last_spot[item.trip_day_id] = spot
         items_by_day[item.trip_day_id].append(
             TripItemOut(
                 id=item.id,
@@ -395,6 +404,7 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
                 note=item.note,
                 cost=item.cost,
                 position=item.position,
+                travel_minutes=minutes,
             )
         )
 
@@ -417,6 +427,8 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
             price_per_night=offer.price_per_night,
             free_cancellation=offer.free_cancellation,
             breakfast_included=offer.breakfast_included,
+            board=offer.board,
+            airport_pickup=offer.airport_pickup,
         )
 
     itinerary = []
@@ -446,6 +458,7 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
         days=trip.days,
         budget_level=trip.budget_level,
         budget_total=trip.budget_total,
+        travelers=trip.travelers,
         total_cost=trip.total_cost,
         over_budget=trip.budget_total is not None and trip.total_cost > trip.budget_total,
         interest_ids=trip_interest_ids(db, trip.id),
@@ -472,6 +485,7 @@ def to_card(db: Session, trip: Trip) -> TripCardOut:
         start_date=trip.start_date,
         days=trip.days,
         cities=cities,
+        travelers=trip.travelers,
         total_cost=trip.total_cost,
         budget_total=trip.budget_total,
         created_at=trip.created_at,

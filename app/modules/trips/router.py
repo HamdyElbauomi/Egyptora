@@ -116,8 +116,9 @@ def update_trip(
     fill them by hand or with regenerate."""
     trip = get_own_trip(db, user, trip_id)
     changes = body.model_dump(exclude_unset=True)
-    if "title" in changes and changes["title"] is None:
-        raise HTTPException(422, "title can't be empty")
+    for field in ("title", "travelers"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(422, f"{field} can't be empty")
     new_days = changes.pop("days", None)
     if new_days is not None and new_days != trip.days:
         change_days(db, trip, new_days)

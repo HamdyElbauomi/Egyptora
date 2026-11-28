@@ -851,6 +851,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shared/{token}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Shared Trip
+         * @description Why: a friend shared a trip and the traveler wants it as a starting point ("Copy to my trips").
+         *     Makes a draft in the traveler's account with the same days, stops and hotels. The original is not touched,
+         *     and the copy has no share link of its own.
+         *     Then: open GET /trips/{id} of the copy and change it like any other trip.
+         */
+        post: operations["copy_shared_trip_api_v1_shared__token__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/stats": {
         parameters: {
             query?: never;
@@ -1928,6 +1951,10 @@ export interface components {
             price_per_night: number;
             /** Breakfast Included */
             breakfast_included: boolean;
+            /** Board */
+            board: string;
+            /** Airport Pickup */
+            airport_pickup: boolean;
             /** Free Cancellation */
             free_cancellation: boolean;
             /** Cancellation Days */
@@ -2087,7 +2114,7 @@ export interface components {
             /**
              * File
              * Format: binary
-             * @description CSV columns: hotel_id, room_type, price_per_night, breakfast_included, free_cancellation, cancellation_days, valid_from, valid_to (dates as YYYY-MM-DD)
+             * @description CSV columns: hotel_id, room_type, price_per_night, breakfast_included, board, airport_pickup, free_cancellation, cancellation_days, valid_from, valid_to (dates as YYYY-MM-DD)
              */
             file: string;
         };
@@ -2119,6 +2146,8 @@ export interface components {
             license_no: string;
             /** Phone */
             phone?: string | null;
+            /** City */
+            city?: string | null;
             /** Website */
             website?: string | null;
         };
@@ -2434,6 +2463,8 @@ export interface components {
             license_doc_url: string | null;
             /** Phone */
             phone: string | null;
+            /** City */
+            city: string | null;
             /** Website */
             website: string | null;
             /** Facebook Url */
@@ -2487,6 +2518,8 @@ export interface components {
             license_doc_url: string | null;
             /** Phone */
             phone: string | null;
+            /** City */
+            city: string | null;
             /** Website */
             website: string | null;
             /** Facebook Url */
@@ -2524,6 +2557,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** City */
+            city: string | null;
             /** Trust Score */
             trust_score: number | null;
             /** Reviews Count */
@@ -2576,6 +2611,11 @@ export interface components {
              */
             phone?: string | null;
             /**
+             * City
+             * @example Cairo
+             */
+            city?: string | null;
+            /**
              * Website
              * @example https://sunrise-travel.example
              */
@@ -2595,6 +2635,8 @@ export interface components {
             free_cancellation: boolean;
             /** Breakfast Included */
             breakfast_included: boolean;
+            /** Board */
+            board: string;
             /** Trust Score */
             trust_score: number | null;
             /** Is Mine */
@@ -2679,6 +2721,10 @@ export interface components {
             free_cancellation: boolean;
             /** Breakfast Included */
             breakfast_included: boolean;
+            /** Board */
+            board: string;
+            /** Airport Pickup */
+            airport_pickup: boolean;
         };
         /** DaySummary */
         DaySummary: {
@@ -2752,6 +2798,12 @@ export interface components {
              * @default false
              */
             suggest: boolean;
+            /**
+             * Travelers
+             * @description How many people travel. Costs stay per person.
+             * @default 1
+             */
+            travelers: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3111,6 +3163,10 @@ export interface components {
             price_per_night: number;
             /** Breakfast Included */
             breakfast_included: boolean;
+            /** Board */
+            board: string;
+            /** Airport Pickup */
+            airport_pickup: boolean;
             /** Free Cancellation */
             free_cancellation: boolean;
             /** Cancellation Days */
@@ -3250,9 +3306,20 @@ export interface components {
             price_per_night: number;
             /**
              * Breakfast Included
+             * @description Ignored when board is sent
              * @default false
              */
             breakfast_included: boolean;
+            /**
+             * Board
+             * @description What the price includes. Sets breakfast_included too (false only for room_only). Empty = from breakfast_included.
+             */
+            board?: ("room_only" | "breakfast" | "half_board" | "all_inclusive") | null;
+            /**
+             * Airport Pickup
+             * @default false
+             */
+            airport_pickup: boolean;
             /**
              * Free Cancellation
              * @default false
@@ -3292,6 +3359,13 @@ export interface components {
             price_per_night?: number | null;
             /** Breakfast Included */
             breakfast_included?: boolean | null;
+            /**
+             * Board
+             * @description What the price includes. Sets breakfast_included too (false only for room_only).
+             */
+            board?: ("room_only" | "breakfast" | "half_board" | "all_inclusive") | null;
+            /** Airport Pickup */
+            airport_pickup?: boolean | null;
             /** Free Cancellation */
             free_cancellation?: boolean | null;
             /** Cancellation Days */
@@ -3674,6 +3748,10 @@ export interface components {
             price_per_night: number;
             /** Breakfast Included */
             breakfast_included: boolean;
+            /** Board */
+            board: string;
+            /** Airport Pickup */
+            airport_pickup: boolean;
             /** Free Cancellation */
             free_cancellation: boolean;
             /** Cancellation Days */
@@ -3918,6 +3996,8 @@ export interface components {
             end_date: string | null;
             /** Days */
             days: number;
+            /** Travelers */
+            travelers: number;
             /** Cities */
             cities: components["schemas"]["TripCityOut"][];
             /** Total Cost */
@@ -4053,6 +4133,8 @@ export interface components {
             days: number;
             /** Cities */
             cities: string[];
+            /** Travelers */
+            travelers: number;
             /** Total Cost */
             total_cost: number;
             /** Budget Total */
@@ -4112,6 +4194,11 @@ export interface components {
             cost: number;
             /** Position */
             position: number;
+            /**
+             * Travel Minutes
+             * @description Rough minutes by car from the day's previous stop; empty for the first stop
+             */
+            travel_minutes?: number | null;
         };
         /** TripOut */
         TripOut: {
@@ -4131,6 +4218,8 @@ export interface components {
             budget_level: string;
             /** Budget Total */
             budget_total: number | null;
+            /** Travelers */
+            travelers: number;
             /** Total Cost */
             total_cost: number;
             /** Over Budget */
@@ -4206,6 +4295,8 @@ export interface components {
             days?: number | null;
             /** Budget Total */
             budget_total?: number | null;
+            /** Travelers */
+            travelers?: number | null;
         };
         /** UserOut */
         UserOut: {
@@ -5643,6 +5734,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedTripOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_shared_trip_api_v1_shared__token__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,10 +1,14 @@
 """Request/response shapes for offers, market position and alerts."""
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.companies.schemas import CompanyPublicOut
+
+Board = Literal["room_only", "breakfast", "half_board", "all_inclusive"]
+BOARD_HELP = "What the price includes. Sets breakfast_included too (false only for room_only)."
 
 
 class _Dates(BaseModel):
@@ -19,13 +23,22 @@ class OfferIn(_Dates):
     hotel_id: int = Field(examples=[5])
     room_type: str = Field(min_length=2, max_length=60, examples=["Double"])
     price_per_night: int = Field(gt=0, le=1_000_000, description="Whole EGP", examples=[1250])
-    breakfast_included: bool = False
+    breakfast_included: bool = Field(default=False, description="Ignored when board is sent")
+    board: Board | None = Field(default=None, description=BOARD_HELP + " Empty = from breakfast_included.")
+    airport_pickup: bool = False
     free_cancellation: bool = False
     cancellation_days: int | None = Field(
         default=None, ge=0, le=60, description="Free cancellation until this many days before arrival"
     )
     valid_from: date | None = None
     valid_to: date | None = None
+
+    @model_validator(mode="after")
+    def board_and_breakfast_agree(self):
+        if self.board is None:
+            self.board = "breakfast" if self.breakfast_included else "room_only"
+        self.breakfast_included = self.board != "room_only"
+        return self
 
 
 class OfferUpdateIn(_Dates):
@@ -34,6 +47,8 @@ class OfferUpdateIn(_Dates):
     room_type: str | None = Field(default=None, min_length=2, max_length=60)
     price_per_night: int | None = Field(default=None, gt=0, le=1_000_000)
     breakfast_included: bool | None = None
+    board: Board | None = Field(default=None, description=BOARD_HELP)
+    airport_pickup: bool | None = None
     free_cancellation: bool | None = None
     cancellation_days: int | None = Field(default=None, ge=0, le=60)
     valid_from: date | None = None
@@ -49,6 +64,8 @@ class OfferOut(BaseModel):
     room_type: str
     price_per_night: int
     breakfast_included: bool
+    board: str
+    airport_pickup: bool
     free_cancellation: bool
     cancellation_days: int | None
     valid_from: date | None
@@ -74,6 +91,7 @@ class CompetitorOut(BaseModel):
     price_per_night: int
     free_cancellation: bool
     breakfast_included: bool
+    board: str
     trust_score: float | None
     is_mine: bool
 
@@ -137,6 +155,8 @@ class PublicOfferOut(BaseModel):
     room_type: str
     price_per_night: int
     breakfast_included: bool
+    board: str
+    airport_pickup: bool
     free_cancellation: bool
     cancellation_days: int | None
     valid_to: date | None

@@ -11,6 +11,7 @@ class CompanyUpdateIn(BaseModel):
     """Only the fields you send are changed."""
 
     phone: str | None = Field(default=None, max_length=40, examples=["+20 100 000 0000"])
+    city: str | None = Field(default=None, max_length=80, examples=["Cairo"])
     website: HttpUrl | None = Field(default=None, examples=["https://sunrise-travel.example"])
     facebook_url: HttpUrl | None = None
     instagram_url: HttpUrl | None = None
@@ -26,6 +27,7 @@ class CompanyOut(BaseModel):
     license_no: str | None
     license_doc_url: str | None
     phone: str | None
+    city: str | None
     website: str | None
     facebook_url: str | None
     instagram_url: str | None
@@ -63,6 +65,7 @@ class CompanyPublicOut(BaseModel):
 
     id: int
     name: str
+    city: str | None
     trust_score: float | None
     reviews_count: int
     years_active: int | None

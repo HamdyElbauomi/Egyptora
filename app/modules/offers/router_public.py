@@ -58,6 +58,8 @@ def hotel_offers(
             room_type=o.room_type,
             price_per_night=o.price_per_night,
             breakfast_included=o.breakfast_included,
+            board=o.board,
+            airport_pickup=o.airport_pickup,
             free_cancellation=o.free_cancellation,
             cancellation_days=o.cancellation_days,
             valid_to=o.valid_to,

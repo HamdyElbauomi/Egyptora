@@ -13,6 +13,7 @@ class GenerateTripIn(BaseModel):
     start_date: date | None = None
     city_ids: list[int] = Field(default=[], description="Chosen cities in visiting order")
     suggest: bool = Field(default=False, description="true = let Egyptora pick cities (when city_ids is empty)")
+    travelers: int = Field(default=1, ge=1, le=20, description="How many people travel. Costs stay per person.")
 
     @model_validator(mode="after")
     def cities_or_suggest(self):
@@ -26,6 +27,7 @@ class UpdateTripIn(BaseModel):
     start_date: date | None = None
     days: int | None = Field(default=None, ge=1, le=21)
     budget_total: int | None = Field(default=None, ge=0)
+    travelers: int | None = Field(default=None, ge=1, le=20)
 
 
 def _check_times(start: time | None, end: time | None) -> None:
@@ -78,6 +80,9 @@ class TripItemOut(BaseModel):
     note: str | None
     cost: int
     position: int
+    travel_minutes: int | None = Field(
+        default=None, description="Rough minutes by car from the day's previous stop; empty for the first stop"
+    )
 
 
 class DayHotelOut(BaseModel):
@@ -91,6 +96,8 @@ class DayHotelOut(BaseModel):
     price_per_night: int
     free_cancellation: bool
     breakfast_included: bool
+    board: str
+    airport_pickup: bool
 
 
 class TripDayOut(BaseModel):
@@ -119,6 +126,7 @@ class TripOut(BaseModel):
     days: int
     budget_level: str
     budget_total: int | None
+    travelers: int
     total_cost: int
     over_budget: bool
     interest_ids: list[int]
@@ -135,6 +143,7 @@ class TripCardOut(BaseModel):
     start_date: date | None
     days: int
     cities: list[str]
+    travelers: int
     total_cost: int
     budget_total: int | None
     created_at: datetime

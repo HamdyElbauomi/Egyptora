@@ -123,6 +123,17 @@ def update_offer(
     new_to = changes.get("valid_to", offer.valid_to)
     if new_from and new_to and new_to < new_from:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "valid_to must be on or after valid_from")
+    for field in ("board", "breakfast_included", "airport_pickup", "free_cancellation"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} can't be empty")
+    if "board" in changes:
+        changes["breakfast_included"] = changes["board"] != "room_only"
+    elif "breakfast_included" in changes:
+        # a breakfast switch keeps half board and all inclusive; turning it off means room only
+        if not changes["breakfast_included"]:
+            changes["board"] = "room_only"
+        elif offer.board == "room_only":
+            changes["board"] = "breakfast"
     old_price = offer.price_per_night
     for field, value in changes.items():
         setattr(offer, field, value)
@@ -176,7 +187,7 @@ def delete_offer(offer_id: int, user: User = Depends(company_role), db: Session 
 async def import_offers(
     file: UploadFile = File(
         ...,
-        description="CSV columns: hotel_id, room_type, price_per_night, breakfast_included, "
+        description="CSV columns: hotel_id, room_type, price_per_night, breakfast_included, board, airport_pickup, "
         "free_cancellation, cancellation_days, valid_from, valid_to (dates as YYYY-MM-DD)",
     ),
     user: User = Depends(company_role),
@@ -207,6 +218,8 @@ async def import_offers(
                 room_type=(rec.get("room_type") or "").strip(),
                 price_per_night=int(rec["price_per_night"]),
                 breakfast_included=(rec.get("breakfast_included") or "").strip().lower() in truthy,
+                board=(rec.get("board") or "").strip().lower() or None,
+                airport_pickup=(rec.get("airport_pickup") or "").strip().lower() in truthy,
                 free_cancellation=(rec.get("free_cancellation") or "").strip().lower() in truthy,
                 cancellation_days=int(rec["cancellation_days"]) if rec.get("cancellation_days") else None,
                 valid_from=rec.get("valid_from") or None,
@@ -307,6 +320,7 @@ def offer_market(offer_id: int, user: User = Depends(company_role), db: Session 
                 price_per_night=o.price_per_night,
                 free_cancellation=o.free_cancellation,
                 breakfast_included=o.breakfast_included,
+                board=o.board,
                 trust_score=float(c.trust_score) if c.trust_score is not None else None,
                 is_mine=o.company_id == company.id,
             )

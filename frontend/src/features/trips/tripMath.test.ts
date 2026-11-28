@@ -12,6 +12,7 @@ const day = (n: number, city: string, items: TripItem[], price?: number): TripDa
   hotel: price === undefined ? null : {
     offer_id: 1, hotel_id: 1, hotel_name: 'H', stars: 3, company_id: 1, company_name: 'C',
     room_type: 'Double', price_per_night: price, free_cancellation: false, breakfast_included: false,
+    board: 'room_only', airport_pickup: false,
   },
 })
 
