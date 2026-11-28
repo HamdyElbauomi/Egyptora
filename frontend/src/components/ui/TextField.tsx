@@ -13,11 +13,11 @@ export function TextField({ label, hint, error, prefix, className = '', ...input
   const hintId = `${id}-hint`
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 block text-[15px] font-semibold text-ink-2">
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold text-ink">
         {label}
       </label>
       <div
-        className={`flex h-14 items-center gap-2 rounded-[14px] border-[1.5px] bg-card px-4 transition-colors focus-within:border-terracotta ${
+        className={`flex h-[52px] items-center gap-2 rounded-xl border bg-card px-4 transition-colors focus-within:border-terracotta focus-within:ring-1 focus-within:ring-terracotta ${
           error ? 'border-terracotta' : 'border-line-strong'
         }`}
       >

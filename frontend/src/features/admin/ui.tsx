@@ -5,7 +5,7 @@ export function AdminHeader({ title, subtitle, actions }: { title: string; subti
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-display text-[32px] leading-tight sm:text-[38px]">{title}</h1>
+        <h1 className="font-display text-[34px] leading-tight sm:text-[44px]">{title}</h1>
         <p className="mt-1.5 text-[15px] text-ink-2">{subtitle}</p>
       </div>
       {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
@@ -32,8 +32,8 @@ export function Tabs<T extends string>({
           role="tab"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={`rounded-full border-[1.5px] px-4 py-2 text-[15px] font-semibold ${
-            value === t.value ? 'border-nile bg-nile text-white' : 'border-line-strong bg-card text-ink hover:border-line-muted'
+          className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+            value === t.value ? 'border-inverse bg-inverse text-on-dark' : 'border-line bg-card text-ink hover:border-line-strong'
           }`}
         >
           {t.label}
