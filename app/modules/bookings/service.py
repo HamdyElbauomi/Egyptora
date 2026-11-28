@@ -1,0 +1,237 @@
+"""Booking rules shared by the traveler, company and admin routes, and by payments."""
+
+from datetime import UTC, date, datetime, timedelta
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.mailer import send_email
+from app.modules.accounts.models import User
+from app.modules.bookings.models import Booking
+from app.modules.bookings.schemas import BookingIn, BookingOut, BookingPaymentOut
+from app.modules.catalog.models import City
+from app.modules.companies.models import Company
+from app.modules.hotels.models import Hotel
+from app.modules.offers.models import Offer
+from app.modules.offers.service import live_conditions
+from app.modules.payments.models import Payment
+from app.modules.trips.models import Trip
+
+OPEN = ("pending", "confirmed")  # still waiting on the company or on payment
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def free_cancellation_until(booking: Booking) -> date | None:
+    """The last day a traveler can cancel and get everything back. "Free cancellation" with no number of days
+    means up to the day before check-in."""
+    if not booking.free_cancellation:
+        return None
+    return booking.check_in - timedelta(days=max(booking.cancellation_days or 1, 1))
+
+
+def is_refundable(booking: Booking, today: date | None = None) -> bool:
+    until = free_cancellation_until(booking)
+    return until is not None and (today or date.today()) <= until
+
+
+def get_own_booking(db: Session, user: User, booking_id: int) -> Booking:
+    """Another traveler's booking looks exactly like a missing one (404)."""
+    booking = db.get(Booking, booking_id)
+    if booking is None or booking.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Booking {booking_id} not found")
+    return booking
+
+
+def get_company_booking(db: Session, company: Company, booking_id: int) -> Booking:
+    booking = db.get(Booking, booking_id)
+    if booking is None or booking.company_id != company.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Booking {booking_id} not found")
+    return booking
+
+
+def conflict(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, message)
+
+
+def create_booking(db: Session, user: User, body: BookingIn) -> Booking:
+    row = db.execute(
+        select(Offer, Company)
+        .join(Company, Company.id == Offer.company_id)
+        .where(Offer.id == body.offer_id, live_conditions())
+    ).first()
+    if row is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This offer is not available any more")
+    offer, company = row
+    if body.check_in < date.today():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Check-in can't be in the past")
+    last_night = body.check_in + timedelta(days=body.nights - 1)
+    if offer.valid_from and body.check_in < offer.valid_from:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"This offer starts on {offer.valid_from}")
+    if offer.valid_to and last_night > offer.valid_to:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"This offer ends on {offer.valid_to}")
+    if body.trip_id is not None:
+        trip = db.get(Trip, body.trip_id)
+        if trip is None or trip.user_id != user.id:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown trip_id: {body.trip_id}")
+
+    booking = Booking(
+        user_id=user.id,
+        company_id=company.id,
+        offer_id=offer.id,
+        hotel_id=offer.hotel_id,
+        trip_id=body.trip_id,
+        check_in=body.check_in,
+        nights=body.nights,
+        rooms=body.rooms,
+        guests=body.guests,
+        guest_name=body.guest_name.strip(),
+        guest_phone=body.guest_phone.strip(),
+        note=(body.note or "").strip() or None,
+        room_type=offer.room_type,
+        board=offer.board,
+        price_per_night=offer.price_per_night,
+        total_price=offer.price_per_night * body.nights * body.rooms,
+        free_cancellation=offer.free_cancellation,
+        cancellation_days=offer.cancellation_days,
+    )
+    db.add(booking)
+    db.flush()
+    return booking
+
+
+def confirm(booking: Booking) -> None:
+    if booking.status != "pending":
+        raise conflict(f"Booking is {booking.status}; only pending bookings can be confirmed")
+    booking.status, booking.confirmed_at = "confirmed", now()
+
+
+def reject(booking: Booking, reason: str) -> None:
+    if booking.status not in OPEN:
+        raise conflict(f"Booking is {booking.status}; only pending or unpaid confirmed bookings can be rejected")
+    booking.status, booking.reject_reason, booking.cancelled_at = "rejected", reason.strip(), now()
+
+
+def cancel(db: Session, booking: Booking, reason: str | None, accept_no_refund: bool) -> bool:
+    """Cancels for the traveler. Returns True when a payment was refunded."""
+    from app.modules.payments.service import refund_booking
+
+    if booking.status not in (*OPEN, "paid"):
+        raise conflict(f"Booking is already {booking.status}")
+    if booking.check_in <= date.today() and booking.status == "paid":
+        raise conflict("The stay has started; contact the company to change it")
+    refunded = False
+    if booking.status == "paid":
+        if is_refundable(booking):
+            refund_booking(db, booking)
+            refunded = True
+        elif not accept_no_refund:
+            raise conflict(
+                "Free cancellation has ended for this booking, so it can't be refunded. "
+                "Send accept_no_refund=true to cancel anyway."
+            )
+    booking.status, booking.cancel_reason, booking.cancelled_at = "cancelled", (reason or "").strip() or None, now()
+    return refunded
+
+
+def mark_paid(booking: Booking) -> None:
+    booking.status, booking.paid_at = "paid", now()
+
+
+def to_booking_out(db: Session, booking: Booking) -> BookingOut:
+    hotel_name, city_name = db.execute(
+        select(Hotel.name, City.name).join(City, City.id == Hotel.city_id).where(Hotel.id == booking.hotel_id)
+    ).one()
+    company_name = db.scalar(select(Company.name).where(Company.id == booking.company_id))
+    payments = db.scalars(select(Payment).where(Payment.booking_id == booking.id).order_by(Payment.id))
+    return BookingOut(
+        id=booking.id,
+        status=booking.status,
+        offer_id=booking.offer_id,
+        hotel_id=booking.hotel_id,
+        hotel_name=hotel_name,
+        city_name=city_name,
+        company_id=booking.company_id,
+        company_name=company_name,
+        trip_id=booking.trip_id,
+        check_in=booking.check_in,
+        check_out=booking.check_in + timedelta(days=booking.nights),
+        nights=booking.nights,
+        rooms=booking.rooms,
+        guests=booking.guests,
+        guest_name=booking.guest_name,
+        guest_phone=booking.guest_phone,
+        note=booking.note,
+        room_type=booking.room_type,
+        board=booking.board,
+        price_per_night=booking.price_per_night,
+        total_price=booking.total_price,
+        free_cancellation=booking.free_cancellation,
+        cancellation_days=booking.cancellation_days,
+        free_cancellation_until=free_cancellation_until(booking),
+        reject_reason=booking.reject_reason,
+        cancel_reason=booking.cancel_reason,
+        created_at=booking.created_at,
+        confirmed_at=booking.confirmed_at,
+        paid_at=booking.paid_at,
+        cancelled_at=booking.cancelled_at,
+        payments=[
+            BookingPaymentOut(id=p.id, status=p.status, provider=p.provider, amount=p.amount, created_at=p.created_at)
+            for p in payments
+        ],
+        can_pay=booking.status == "confirmed",
+        can_cancel=booking.status in OPEN or (booking.status == "paid" and booking.check_in > date.today()),
+    )
+
+
+# ---------- emails ----------
+
+
+def _people(db: Session, booking: Booking) -> tuple[str | None, str | None, str, str]:
+    traveler = db.scalar(select(User.email).where(User.id == booking.user_id))
+    company_name, owner = db.execute(
+        select(Company.name, User.email)
+        .join(User, User.id == Company.owner_user_id)
+        .where(Company.id == booking.company_id)
+    ).one()
+    hotel = db.scalar(select(Hotel.name).where(Hotel.id == booking.hotel_id)) or "the hotel"
+    return traveler, owner, company_name, hotel
+
+
+def notify(db: Session, booking: Booking, event: str) -> None:
+    """Emails the traveler and/or the company about a change. Call after commit."""
+    traveler, owner, company_name, hotel = _people(db, booking)
+    stay = f"{hotel}, {booking.room_type}, {booking.check_in} for {booking.nights} night(s), {booking.total_price} EGP"
+    ref = f"Booking #{booking.id}"
+    if event == "created":
+        send_email(
+            owner,
+            f"New booking request: {ref}",
+            f"{booking.guest_name} asks for {stay}.\nConfirm or reject it in the Egyptora company portal.",
+        )
+        send_email(
+            traveler,
+            f"We sent your request to {company_name}: {ref}",
+            f"{stay}.\nYou can pay as soon as {company_name} confirms the room.",
+        )
+    elif event == "confirmed":
+        send_email(traveler, f"{company_name} confirmed your room: {ref}", f"{stay}.\nPay in Egyptora to finish.")
+    elif event == "rejected":
+        send_email(
+            traveler,
+            f"{company_name} couldn't take your booking: {ref}",
+            f"{stay}.\nReason: {booking.reject_reason}\nOther companies may sell the same hotel.",
+        )
+    elif event == "paid":
+        send_email(traveler, f"Paid, you're booked: {ref}", f"{stay}.\nShow this email at check-in.")
+        send_email(owner, f"Booking paid: {ref}", f"{booking.guest_name} paid for {stay}.")
+    elif event == "cancelled":
+        send_email(
+            owner,
+            f"Booking cancelled by the traveler: {ref}",
+            f"{stay}.\nReason: {booking.cancel_reason or 'not given'}",
+        )
+        send_email(traveler, f"Booking cancelled: {ref}", f"{stay}.")

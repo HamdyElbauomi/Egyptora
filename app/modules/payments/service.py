@@ -1,0 +1,92 @@
+"""Starting a payment, settling it (success or failure) and refunds."""
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.modules.accounts.models import User
+from app.modules.bookings.models import Booking
+from app.modules.bookings.service import mark_paid, now
+from app.modules.hotels.models import Hotel
+from app.modules.payments.models import Payment
+from app.modules.payments.providers import PaymentError, current_provider, provider_named
+from app.modules.payments.schemas import PaymentOut
+
+
+def to_payment_out(db: Session, payment: Payment) -> PaymentOut:
+    booking_status = db.scalar(select(Booking.status).where(Booking.id == payment.booking_id))
+    return PaymentOut(
+        id=payment.id,
+        booking_id=payment.booking_id,
+        amount=payment.amount,
+        currency=payment.currency,
+        provider=payment.provider,
+        status=payment.status,
+        checkout_url=payment.checkout_url,
+        failure_reason=payment.failure_reason,
+        created_at=payment.created_at,
+        paid_at=payment.paid_at,
+        refunded_at=payment.refunded_at,
+        booking_status=booking_status or "",
+    )
+
+
+def start_payment(db: Session, user: User, booking: Booking) -> Payment:
+    if booking.status != "confirmed":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Wait for the company to confirm" if booking.status == "pending" else f"Booking is {booking.status}",
+        )
+    provider = current_provider()
+    payment = Payment(booking_id=booking.id, user_id=user.id, amount=booking.total_price, provider=provider.name)
+    db.add(payment)
+    db.flush()
+    hotel_name = db.scalar(select(Hotel.name).where(Hotel.id == booking.hotel_id)) or "Hotel"
+    try:
+        checkout = provider.start(payment, booking, user, hotel_name)
+    except PaymentError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Payment could not start: {exc}") from exc
+    payment.provider_ref, payment.checkout_url = checkout.provider_ref, checkout.checkout_url
+    return payment
+
+
+def settle(
+    db: Session, payment: Payment, success: bool, *, txn_id: str | None = None, reason: str | None = None
+) -> str:
+    """Records the provider's answer. Safe to call twice with the same answer (webhooks repeat).
+    Returns what happened: "paid", "failed", "refunded" (paid after the booking was cancelled), or "ignored"."""
+    if payment.status != "pending":
+        return "ignored"
+    if txn_id:
+        payment.provider_txn_id = txn_id
+    if not success:
+        payment.status, payment.failure_reason = "failed", reason or "The payment was declined"
+        return "failed"
+    payment.status, payment.paid_at = "succeeded", now()
+    booking = db.get(Booking, payment.booking_id)
+    if booking is not None and booking.status == "confirmed":
+        mark_paid(booking)
+        return "paid"
+    # the money arrived for a booking that is no longer waiting for it (cancelled, rejected or paid twice)
+    try:
+        provider_named(payment.provider).refund(payment)
+        payment.status, payment.refunded_at = "refunded", now()
+        return "refunded"
+    except PaymentError as exc:
+        payment.failure_reason = f"Paid after the booking closed; refund failed, refund it by hand: {exc}"
+        return "ignored"
+
+
+def refund_booking(db: Session, booking: Booking) -> None:
+    """Refunds the booking's successful payment. Raises 502 (and changes nothing) when the provider refuses."""
+    payment = db.scalar(
+        select(Payment).where(Payment.booking_id == booking.id, Payment.status == "succeeded").order_by(Payment.id)
+    )
+    if payment is None:
+        return
+    try:
+        provider_named(payment.provider).refund(payment)
+    except PaymentError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Refund failed, try again later: {exc}") from exc
+    payment.status, payment.refunded_at = "refunded", now()

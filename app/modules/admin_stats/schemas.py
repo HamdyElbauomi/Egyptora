@@ -67,6 +67,16 @@ class AIStats(BaseModel):
     chat_keep_rate: float | None
 
 
+class BookingStats(BaseModel):
+    total: int
+    pending: int = Field(description="Waiting for the company to confirm")
+    confirmed: int = Field(description="Confirmed, waiting for the traveler to pay")
+    paid: int
+    rejected: int
+    cancelled: int
+    paid_revenue: int = Field(description="Sum of paid bookings, EGP")
+
+
 class NeedsAttention(BaseModel):
     """The admin's to-do list, each with the screen that handles it."""
 
@@ -74,6 +84,7 @@ class NeedsAttention(BaseModel):
     low_price_offers: int  # GET /admin/offers (price_check = low, not flagged yet)
     scans_to_review: int  # GET /admin/ai/scans
     failed_searches: int  # GET /admin/ai/queries?status=failed (not fixed yet)
+    stale_bookings: int  # GET /admin/bookings?status=pending, older than 2 days
 
 
 class StatsOut(BaseModel):
@@ -84,5 +95,6 @@ class StatsOut(BaseModel):
     catalog: CatalogStats
     reviews: ReviewStats
     ai: AIStats
+    bookings: BookingStats
     top_destinations: list[CityShare] = Field(description="Cities by how many trips visit them, top 5")
     needs_attention: NeedsAttention

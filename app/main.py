@@ -12,6 +12,9 @@ from app.core.storage import URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
 from app.modules.ai_quality import router_admin as ai_quality_admin
+from app.modules.bookings import router as bookings
+from app.modules.bookings import router_admin as bookings_admin
+from app.modules.bookings import router_portal as bookings_portal
 from app.modules.catalog import router_admin as catalog_admin
 from app.modules.chat import router as chat
 from app.modules.companies import router_admin as companies_admin
@@ -24,6 +27,7 @@ from app.modules.landing import router_public as landing_public
 from app.modules.offers import router_admin as offers_admin
 from app.modules.offers import router_portal as offers_portal
 from app.modules.offers import router_public as offers_public
+from app.modules.payments import router as payments
 from app.modules.places import router as places
 from app.modules.places import router_admin as places_admin
 from app.modules.sharing import router as sharing
@@ -74,6 +78,11 @@ ROUTERS = [
     # Landing page (ready-made trips, offer of the week)
     landing_public.router,
     landing_admin.router,
+    # Bookings and payments
+    bookings.router,
+    bookings_portal.router,
+    bookings_admin.router,
+    payments.router,
 ]
 for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)

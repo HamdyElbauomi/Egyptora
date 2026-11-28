@@ -11,6 +11,7 @@ from app.core.deps import require_role
 from app.modules.accounts.models import User
 from app.modules.admin_stats.schemas import (
     AIStats,
+    BookingStats,
     CatalogStats,
     CityShare,
     CompanyStats,
@@ -24,6 +25,7 @@ from app.modules.admin_stats.schemas import (
 )
 from app.modules.ai_quality.models import NLQuery
 from app.modules.ai_quality.router_admin import build_metrics
+from app.modules.bookings.models import Booking
 from app.modules.catalog.models import City
 from app.modules.companies.models import Company, Review
 from app.modules.hotels.models import Hotel
@@ -99,7 +101,18 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
         if median and offer.price_per_night < LOW_PRICE_RATIO * median:
             low_price += 1
 
+    booking_status = grouped(db, Booking.status)
+    paid_revenue = db.scalar(select(func.coalesce(func.sum(Booking.total_price), 0)).where(Booking.status == "paid"))
     return StatsOut(
+        bookings=BookingStats(
+            total=sum(booking_status.values()),
+            pending=booking_status.get("pending", 0),
+            confirmed=booking_status.get("confirmed", 0),
+            paid=booking_status.get("paid", 0),
+            rejected=booking_status.get("rejected", 0),
+            cancelled=booking_status.get("cancelled", 0),
+            paid_revenue=int(paid_revenue or 0),
+        ),
         users=UserStats(
             travelers=roles.get("traveler", 0),
             company_accounts=roles.get("company", 0),
@@ -147,6 +160,12 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
             scans_to_review=metrics.scans.waiting_review,
             failed_searches=count(
                 db, select(NLQuery.id).where(NLQuery.status == "failed", NLQuery.fixed_sql.is_(None))
+            ),
+            stale_bookings=count(
+                db,
+                select(Booking.id).where(
+                    Booking.status == "pending", Booking.created_at < datetime.now(UTC) - timedelta(days=2)
+                ),
             ),
         ),
     )
