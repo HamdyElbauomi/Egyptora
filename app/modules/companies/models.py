@@ -30,6 +30,7 @@ class Company(IdMixin, CreatedAtMixin, Base):
     license_no: Mapped[str | None] = mapped_column(String(80))
     license_doc_url: Mapped[str | None] = mapped_column(Text)
     phone: Mapped[str | None] = mapped_column(String(40))
+    city: Mapped[str | None] = mapped_column(String(80))
     website: Mapped[str | None] = mapped_column(Text)
     facebook_url: Mapped[str | None] = mapped_column(Text)
     instagram_url: Mapped[str | None] = mapped_column(Text)

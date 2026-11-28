@@ -98,6 +98,7 @@ export function toGenerateBody(draft: PlanDraft): GenerateTrip {
     start_date: draft.startDate || null,
     city_ids: suggest ? [] : draft.cityIds,
     suggest,
+    travelers: 1,
   }
 }
 

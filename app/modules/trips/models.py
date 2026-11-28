@@ -33,6 +33,8 @@ class Trip(IdMixin, CreatedAtMixin, Base):
     days: Mapped[int] = mapped_column(Integer)
     budget_level: Mapped[str] = mapped_column(Enum(*BUDGET_LEVELS, name="budget_level"))
     budget_total: Mapped[int | None] = mapped_column(Integer)
+    # how many people travel; prices and budgets stay per person
+    travelers: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     suggest_destinations: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     status: Mapped[str] = mapped_column(
         Enum(*TRIP_STATUSES, name="trip_status"), default="draft", server_default="draft"

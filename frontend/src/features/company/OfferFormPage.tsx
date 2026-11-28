@@ -83,7 +83,7 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
     const done = { onSuccess: () => navigate('/company/offers'), onError: (err: Error) => toast(err.message, 'error') }
     if (existing)
       update.mutate({ id: existing.id, body }, { ...done, onSuccess: () => (toast('Offer updated'), done.onSuccess()) })
-    else create.mutate({ hotel_id: f.hotel.id, ...body }, { ...done, onSuccess: () => (toast('Offer published'), done.onSuccess()) })
+    else create.mutate({ hotel_id: f.hotel.id, airport_pickup: false, ...body }, { ...done, onSuccess: () => (toast('Offer published'), done.onSuccess()) })
   }
 
   return (

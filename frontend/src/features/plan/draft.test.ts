@@ -47,6 +47,7 @@ describe('plan draft', () => {
       start_date: null,
       city_ids: [1, 2],
       suggest: false,
+      travelers: 1,
     })
     expect(toGenerateBody({ ...ready, suggest: true })).toMatchObject({ city_ids: [], suggest: true })
   })

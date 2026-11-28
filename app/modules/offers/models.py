@@ -15,6 +15,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,6 +24,7 @@ from app.core.database import Base, CreatedAtMixin, IdMixin
 
 OFFER_STATUSES = ("active", "paused", "expired", "flagged")
 ALERT_TYPES = ("undercut", "price_anomaly")
+BOARDS = ("room_only", "breakfast", "half_board", "all_inclusive")
 
 
 class Offer(IdMixin, CreatedAtMixin, Base):
@@ -34,6 +36,10 @@ class Offer(IdMixin, CreatedAtMixin, Base):
     room_type: Mapped[str] = mapped_column(String(60))
     price_per_night: Mapped[int] = mapped_column(Integer)  # whole EGP
     breakfast_included: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # What the price includes. breakfast_included stays in step with it (true for every board but room_only),
+    # so hotel search and the AI keep working on the simple flag.
+    board: Mapped[str] = mapped_column(Enum(*BOARDS, name="offer_board"), server_default="room_only")
+    airport_pickup: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     free_cancellation: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     cancellation_days: Mapped[int | None] = mapped_column(Integer)
     valid_from: Mapped[date | None] = mapped_column(Date)
@@ -94,3 +100,16 @@ JOIN LATERAL (
     LIMIT 1
 ) best ON TRUE;
 """
+
+
+def board_for(breakfast_included: bool) -> str:
+    return "breakfast" if breakfast_included else "room_only"
+
+
+@event.listens_for(Offer, "before_insert")
+def _fill_board(_mapper, _conn, offer: Offer) -> None:
+    """Offers made without a board (seeds, old CSVs) get the one that matches breakfast_included."""
+    if offer.board is None:
+        offer.board = board_for(bool(offer.breakfast_included))
+    else:
+        offer.breakfast_included = offer.board != "room_only"

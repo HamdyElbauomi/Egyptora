@@ -79,6 +79,7 @@ def to_public_out(company: Company) -> CompanyPublicOut:
     return CompanyPublicOut(
         id=company.id,
         name=company.name,
+        city=company.city,
         trust_score=float(company.trust_score) if company.trust_score is not None else None,
         reviews_count=company.reviews_count,
         years_active=company.years_active,

@@ -78,6 +78,7 @@ class SharedTripOut(BaseModel):
     start_date: date | None
     end_date: date | None
     days: int
+    travelers: int
     cities: list[TripCityOut]
     total_cost: int
     itinerary: list[TripDayOut]

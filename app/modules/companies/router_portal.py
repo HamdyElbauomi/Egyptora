@@ -35,6 +35,7 @@ async def register_company(
     company_name: str = Form(..., min_length=2, max_length=160),
     license_no: str = Form(..., min_length=3, max_length=80),
     phone: str | None = Form(None),
+    city: str | None = Form(None, max_length=80),
     website: str | None = Form(None),
     db: Session = Depends(get_db),
 ) -> CompanyRegisteredOut:
@@ -60,6 +61,7 @@ async def register_company(
         license_no=license_no.strip(),
         license_doc_url=license_url,
         phone=phone,
+        city=(city or "").strip() or None,
         website=website,
         status="pending",
     )
