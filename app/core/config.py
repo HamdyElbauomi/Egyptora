@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False
     scan_confidence_threshold: float = 0.6
+    # Monument recognition sends the photo to a vision model (empty = llm_model, which reads images).
+    llm_vision_model: str | None = None
+    # Embeddings for retrieval (RAG) over places' verified info. Without them, retrieval matches words.
+    embedding_model: str = "nvidia/nemotron-3.5-embed-8b:free"
+    use_embeddings: bool = True
 
     @property
     def llm_ready(self) -> bool:

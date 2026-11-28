@@ -41,8 +41,10 @@ def parse_json_object(text: str) -> dict:
     return value
 
 
-def complete_json(system: str, user: str, *, max_tokens: int = 900) -> dict:
-    """Sends one system + user message and returns the JSON object the model answered with."""
+def complete_json(system: str, user: str | list[dict], *, max_tokens: int = 900, model: str | None = None) -> dict:
+    """Sends one system + user message and returns the JSON object the model answered with.
+    `user` is text, or a list of OpenAI-style content parts (text and image_url) for a vision model."""
+    model = model or settings.llm_model
     if not settings.llm_api_key:
         raise LLMError("no LLM_API_KEY configured")
     started = time.perf_counter()
@@ -55,7 +57,7 @@ def complete_json(system: str, user: str, *, max_tokens: int = 900) -> dict:
                 "X-Title": "Egyptora",
             },
             json={
-                "model": settings.llm_model,
+                "model": model,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "temperature": 0.2,
                 "max_tokens": max_tokens,
@@ -69,7 +71,7 @@ def complete_json(system: str, user: str, *, max_tokens: int = 900) -> dict:
         raise LLMError(f"could not reach the model: {exc.__class__.__name__}") from exc
     elapsed = round((time.perf_counter() - started) * 1000)
     if response.status_code != 200:
-        log.warning("LLM %s answered %s in %s ms", settings.llm_model, response.status_code, elapsed)
+        log.warning("LLM %s answered %s in %s ms", model, response.status_code, elapsed)
         raise LLMError(f"the model API answered {response.status_code}")
     try:
         choice = response.json()["choices"][0]
@@ -78,5 +80,33 @@ def complete_json(system: str, user: str, *, max_tokens: int = 900) -> dict:
         raise LLMError("unexpected response from the model API") from exc
     if choice.get("finish_reason") == "length":
         raise LLMError("the model ran out of tokens before finishing")
-    log.info("LLM %s answered in %s ms", settings.llm_model, elapsed)
+    log.info("LLM %s answered in %s ms", model, elapsed)
     return parse_json_object(content)
+
+
+def embed(texts: list[str]) -> list[list[float]]:
+    """One embedding vector per text, in order, from settings.embedding_model (OpenAI-compatible /embeddings)."""
+    if not settings.llm_api_key:
+        raise LLMError("no LLM_API_KEY configured")
+    if not texts:
+        return []
+    try:
+        response = httpx.post(
+            f"{settings.llm_base_url.rstrip('/')}/embeddings",
+            headers={"Authorization": f"Bearer {settings.llm_api_key}", "X-Title": "Egyptora"},
+            json={"model": settings.embedding_model, "input": texts},
+            timeout=settings.llm_timeout_seconds,
+        )
+    except httpx.HTTPError as exc:
+        raise LLMError(f"could not reach the embedding model: {exc.__class__.__name__}") from exc
+    if response.status_code != 200:
+        log.warning("embeddings %s answered %s", settings.embedding_model, response.status_code)
+        raise LLMError(f"the embedding API answered {response.status_code}")
+    try:
+        rows = sorted(response.json()["data"], key=lambda r: r["index"])
+        vectors = [[float(x) for x in r["embedding"]] for r in rows]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise LLMError("unexpected response from the embedding API") from exc
+    if len(vectors) != len(texts):
+        raise LLMError("the embedding API returned the wrong number of vectors")
+    return vectors

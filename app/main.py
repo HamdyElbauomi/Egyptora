@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 import app.models  # noqa: F401  (loads every table so foreign keys resolve)
 from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
+from app.ai.rag import router as knowledge_admin
 from app.core.config import settings
 from app.core.storage import URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
@@ -83,6 +84,8 @@ ROUTERS = [
     bookings_portal.router,
     bookings_admin.router,
     payments.router,
+    # AI knowledge (retrieval index)
+    knowledge_admin.router,
 ]
 for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)
