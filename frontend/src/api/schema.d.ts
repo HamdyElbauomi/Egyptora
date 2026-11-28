@@ -1853,6 +1853,244 @@ export interface paths {
         patch: operations["update_template_api_v1_admin_trip_templates__template_id__patch"];
         trace?: never;
     };
+    "/api/v1/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Bookings
+         * @description Why: "My bookings": every stay the traveler asked for, soonest check-in first.
+         */
+        get: operations["my_bookings_api_v1_bookings_get"];
+        put?: never;
+        /**
+         * Book
+         * @description Why: the traveler asks the company for this offer's room on these dates.
+         *     The price and cancellation policy are copied now, so later offer changes don't touch the booking.
+         *     400 when the offer isn't live any more, the dates are in the past or outside the offer's valid dates.
+         *     Then: status "pending" until the company confirms (it gets an email); after that, POST /bookings/{id}/pay.
+         */
+        post: operations["book_api_v1_bookings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{booking_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Booking
+         * @description Why: the booking page: status, price, cancellation date and payments.
+         */
+        get: operations["one_booking_api_v1_bookings__booking_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{booking_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Booking
+         * @description Why: plans change. Pending and confirmed (unpaid) bookings cancel at no cost.
+         *     A paid booking is refunded in full up to free_cancellation_until. After that date, or when the offer had no
+         *     free cancellation, it answers 409 unless accept_no_refund=true (cancelled, no refund).
+         *     409 once the stay has started. The company gets an email.
+         */
+        post: operations["cancel_booking_api_v1_bookings__booking_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Bookings
+         * @description Why: the company's booking requests. ?status=pending is the to-do list. Soonest check-in first.
+         */
+        get: operations["company_bookings_api_v1_company_bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/bookings/{booking_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Booking
+         * @description Why: the company has the room for these dates. Only approved companies can confirm.
+         *     Then: the traveler gets an email and can pay (POST /bookings/{id}/pay).
+         */
+        post: operations["confirm_booking_api_v1_company_bookings__booking_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company/bookings/{booking_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Booking
+         * @description Why: no room on these dates (or another reason the traveler should read). Works until the booking is paid.
+         *     Then: the traveler gets an email with the reason and can book another company's offer.
+         */
+        post: operations["reject_booking_api_v1_company_bookings__booking_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Bookings
+         * @description Why: the admin follows bookings across companies (for example, requests no company answers). Newest first.
+         */
+        get: operations["all_bookings_api_v1_admin_bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{booking_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay
+         * @description Why: the company confirmed; the traveler pays the booking's total_price. 409 unless the booking is confirmed.
+         *     Returns checkout_url: send the traveler there. With the fake provider (the default) it is the app's test
+         *     card page (/pay/{payment_id}); with Paymob it is Paymob's checkout, which comes back to the same page.
+         *     Then: GET /payments/{id} shows the result; the booking turns "paid" when the payment succeeds.
+         */
+        post: operations["pay_api_v1_bookings__booking_id__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment Status
+         * @description Why: the page the traveler comes back to after paying checks how it went (pending, succeeded, failed).
+         */
+        get: operations["payment_status_api_v1_payments__payment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{payment_id}/fake-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fake Complete
+         * @description Why: the test card page finishes a fake payment: success=true pays the booking, false declines.
+         *     Only for payments made with the fake provider (409 otherwise), so it can't mark a real payment as paid.
+         */
+        post: operations["fake_complete_api_v1_payments__payment_id__fake_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/paymob/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paymob Webhook
+         * @description Why: Paymob tells us how a payment went (its "transaction processed callback").
+         *     The HMAC in ?hmac= is checked against PAYMOB_HMAC_SECRET; a wrong or missing one gets 403.
+         *     Not for the app: only Paymob calls this.
+         */
+        post: operations["paymob_webhook_api_v1_payments_paymob_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/sentiment": {
         parameters: {
             query?: never;
@@ -2251,6 +2489,198 @@ export interface components {
              * @description JPEG, PNG or WebP, up to 5 MB each, max 10 per upload
              */
             files: string[];
+        };
+        /** BookingIn */
+        BookingIn: {
+            /** Offer Id */
+            offer_id: number;
+            /**
+             * Check In
+             * Format: date
+             * @description Today or later, inside the offer's valid dates
+             */
+            check_in: string;
+            /**
+             * Nights
+             * @example 3
+             */
+            nights: number;
+            /**
+             * Rooms
+             * @default 1
+             */
+            rooms: number;
+            /**
+             * Guests
+             * @default 2
+             */
+            guests: number;
+            /**
+             * Guest Name
+             * @example Sara Ali
+             */
+            guest_name: string;
+            /**
+             * Guest Phone
+             * @example +20 100 123 4567
+             */
+            guest_phone: string;
+            /**
+             * Note
+             * @example Late arrival, around 11 pm
+             */
+            note?: string | null;
+            /**
+             * Trip Id
+             * @description Your trip this stay belongs to, if any
+             */
+            trip_id?: number | null;
+        };
+        /** BookingOut */
+        BookingOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "confirmed" | "paid" | "rejected" | "cancelled";
+            /** Offer Id */
+            offer_id: number | null;
+            /** Hotel Id */
+            hotel_id: number;
+            /** Hotel Name */
+            hotel_name: string;
+            /** City Name */
+            city_name: string;
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Trip Id */
+            trip_id: number | null;
+            /**
+             * Check In
+             * Format: date
+             */
+            check_in: string;
+            /**
+             * Check Out
+             * Format: date
+             */
+            check_out: string;
+            /** Nights */
+            nights: number;
+            /** Rooms */
+            rooms: number;
+            /** Guests */
+            guests: number;
+            /** Guest Name */
+            guest_name: string;
+            /** Guest Phone */
+            guest_phone: string;
+            /** Note */
+            note: string | null;
+            /** Room Type */
+            room_type: string;
+            /**
+             * Board
+             * @enum {string}
+             */
+            board: "room_only" | "breakfast" | "half_board" | "all_inclusive";
+            /** Price Per Night */
+            price_per_night: number;
+            /** Total Price */
+            total_price: number;
+            /** Free Cancellation */
+            free_cancellation: boolean;
+            /** Cancellation Days */
+            cancellation_days: number | null;
+            /**
+             * Free Cancellation Until
+             * @description Last day to cancel with a full refund; null if none
+             */
+            free_cancellation_until: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Payments */
+            payments: components["schemas"]["BookingPaymentOut"][];
+            /**
+             * Can Pay
+             * @description Confirmed and not paid yet
+             */
+            can_pay: boolean;
+            /** Can Cancel */
+            can_cancel: boolean;
+        };
+        /** BookingPaymentOut */
+        BookingPaymentOut: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "succeeded" | "failed" | "refunded";
+            /** Provider */
+            provider: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** BookingStats */
+        BookingStats: {
+            /** Total */
+            total: number;
+            /**
+             * Pending
+             * @description Waiting for the company to confirm
+             */
+            pending: number;
+            /**
+             * Confirmed
+             * @description Confirmed, waiting for the traveler to pay
+             */
+            confirmed: number;
+            /** Paid */
+            paid: number;
+            /** Rejected */
+            rejected: number;
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Paid Revenue
+             * @description Sum of paid bookings, EGP
+             */
+            paid_revenue: number;
+        };
+        /** CancelIn */
+        CancelIn: {
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Accept No Refund
+             * @description Needed to cancel a paid booking after its free cancellation date (no refund)
+             * @default false
+             */
+            accept_no_refund: boolean;
         };
         /** CandidateOffer */
         CandidateOffer: {
@@ -2754,6 +3184,18 @@ export interface components {
             times_chosen: number;
             /** Unread Alerts */
             unread_alerts: number;
+            /**
+             * Pending Bookings
+             * @description Booking requests waiting for me to confirm or reject
+             */
+            pending_bookings: number;
+            /** Paid Bookings */
+            paid_bookings: number;
+            /**
+             * Paid Revenue
+             * @description Sum of my paid bookings, EGP
+             */
+            paid_revenue: number;
         };
         /** DayAfter */
         DayAfter: {
@@ -2814,6 +3256,15 @@ export interface components {
             /** Visits */
             visits: number;
             costs: components["schemas"]["CostSplit"];
+        };
+        /** FakeCompleteIn */
+        FakeCompleteIn: {
+            /**
+             * Success
+             * @description false tries the declined-card path
+             * @default true
+             */
+            success: boolean;
         };
         /**
          * FeaturedOfferOut
@@ -3434,6 +3885,8 @@ export interface components {
             scans_to_review: number;
             /** Failed Searches */
             failed_searches: number;
+            /** Stale Bookings */
+            stale_bookings: number;
         };
         /** OfferImportOut */
         OfferImportOut: {
@@ -3553,6 +4006,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[BookingOut] */
+        Page_BookingOut_: {
+            /** Data */
+            data: components["schemas"]["BookingOut"][];
+            /** Page */
+            page: number;
+            /** Limit */
+            limit: number;
+            /** Total */
+            total: number;
+        };
         /** Page[CompanyAdminOut] */
         Page_CompanyAdminOut_: {
             /** Data */
@@ -3618,6 +4082,45 @@ export interface components {
             limit: number;
             /** Total */
             total: number;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /** Id */
+            id: number;
+            /** Booking Id */
+            booking_id: number;
+            /** Amount */
+            amount: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Provider
+             * @description fake (test payments, no real money) or paymob
+             */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "succeeded" | "failed" | "refunded";
+            /**
+             * Checkout Url
+             * @description Send the traveler here to pay
+             */
+            checkout_url: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Refunded At */
+            refunded_at: string | null;
+            /** Booking Status */
+            booking_status: string;
         };
         /** PlaceDetailOut */
         PlaceDetailOut: {
@@ -3949,14 +4452,6 @@ export interface components {
              */
             language: string;
         };
-        /** RejectIn */
-        RejectIn: {
-            /**
-             * Reason
-             * @example The license number does not match the document.
-             */
-            reason: string;
-        };
         /** ReorderIn */
         ReorderIn: {
             /**
@@ -4175,6 +4670,7 @@ export interface components {
             catalog: components["schemas"]["CatalogStats"];
             reviews: components["schemas"]["ReviewStats"];
             ai: components["schemas"]["AIStats"];
+            bookings: components["schemas"]["BookingStats"];
             /**
              * Top Destinations
              * @description Cities by how many trips visit them, top 5
@@ -4604,6 +5100,22 @@ export interface components {
             place_name: string;
             /** Verified Info */
             verified_info: string;
+        };
+        /** RejectIn */
+        app__modules__bookings__schemas__RejectIn: {
+            /**
+             * Reason
+             * @example Fully booked on these dates
+             */
+            reason: string;
+        };
+        /** RejectIn */
+        app__modules__companies__schemas__RejectIn: {
+            /**
+             * Reason
+             * @example The license number does not match the document.
+             */
+            reason: string;
         };
         /** AskIn */
         app__modules__places__schemas__AskIn: {
@@ -5176,7 +5688,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RejectIn"];
+                "application/json": components["schemas"]["app__modules__companies__schemas__RejectIn"];
             };
         };
         responses: {
@@ -7683,6 +8195,394 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_bookings_api_v1_bookings_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                /** @description Only the stays of this trip */
+                trip_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_api_v1_bookings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_booking_api_v1_bookings__booking_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_booking_api_v1_bookings__booking_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_bookings_api_v1_company_bookings_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                /** @description Page number, starting at 1 */
+                page?: number;
+                /** @description Items per page (max 100) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BookingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_booking_api_v1_company_bookings__booking_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_booking_api_v1_company_bookings__booking_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__bookings__schemas__RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    all_bookings_api_v1_admin_bookings_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                company_id?: number | null;
+                /** @description Page number, starting at 1 */
+                page?: number;
+                /** @description Items per page (max 100) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BookingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_api_v1_bookings__booking_id__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    payment_status_api_v1_payments__payment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fake_complete_api_v1_payments__payment_id__fake_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FakeCompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paymob_webhook_api_v1_payments_paymob_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

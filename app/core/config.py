@@ -43,6 +43,32 @@ class Settings(BaseSettings):
     def llm_ready(self) -> bool:
         return self.use_llm and bool(self.llm_api_key)
 
+    # Where travelers land after paying, and where the payment provider sends its callbacks.
+    frontend_url: str = "http://localhost:5173"
+    public_api_url: str = "http://localhost:8000"
+
+    # Payments. "fake" walks through the whole flow without real money (a test card page in the app).
+    # "paymob" is used only when its keys are set too; without them the fake provider answers.
+    payment_provider: str = "fake"  # fake | paymob
+    paymob_base_url: str = "https://accept.paymob.com"
+    paymob_secret_key: str | None = None
+    paymob_public_key: str | None = None
+    paymob_integration_id: int | None = None  # the card integration id from the Paymob dashboard
+    paymob_hmac_secret: str | None = None
+
+    @property
+    def paymob_ready(self) -> bool:
+        return self.payment_provider == "paymob" and all(
+            (self.paymob_secret_key, self.paymob_public_key, self.paymob_integration_id, self.paymob_hmac_secret)
+        )
+
+    # Email. Without smtp_host, emails are written to the log instead of being sent.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    mail_from: str = "Egyptora <no-reply@egyptora.dev>"
+
     upload_dir: str = "uploads"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 

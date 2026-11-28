@@ -92,7 +92,18 @@ def test_admin_overview(client, admin, me, world):
     s = client.get(f"{API}/admin/stats", headers=admin)
     assert s.status_code == 200, s.text
     s = s.json()
-    keys = {"users", "trips", "companies", "offers", "catalog", "reviews", "ai", "top_destinations", "needs_attention"}
+    keys = {
+        "users",
+        "trips",
+        "companies",
+        "offers",
+        "catalog",
+        "reviews",
+        "ai",
+        "bookings",
+        "top_destinations",
+        "needs_attention",
+    }
     assert set(s) == keys
     days = s["trips"]["per_day"]
     assert len(days) == 14 and days == sorted(days, key=lambda d: d["date"]) and days[-1]["trips"] >= 1

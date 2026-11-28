@@ -119,6 +119,9 @@ class DashboardOut(BaseModel):
     cheapest_in_market: int = Field(description="Active offers where I have the lowest price")
     times_chosen: int = Field(description="Trip nights where travelers picked one of my offers")
     unread_alerts: int
+    pending_bookings: int = Field(description="Booking requests waiting for me to confirm or reject")
+    paid_bookings: int
+    paid_revenue: int = Field(description="Sum of my paid bookings, EGP")
 
 
 class AlertOut(BaseModel):

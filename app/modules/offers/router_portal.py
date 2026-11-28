@@ -17,6 +17,7 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams
 from app.modules.accounts.models import User
+from app.modules.bookings.models import Booking
 from app.modules.companies.service import company_of
 from app.modules.hotels.models import Hotel
 from app.modules.hotels.schemas import HotelCardOut
@@ -281,7 +282,22 @@ def dashboard(user: User = Depends(company_role), db: Session = Depends(get_db))
     unread = db.scalar(
         select(func.count(PriceAlert.id)).where(PriceAlert.company_id == company.id, PriceAlert.is_read.is_(False))
     )
+    bookings = dict(
+        db.execute(
+            select(Booking.status, func.count(Booking.id))
+            .where(Booking.company_id == company.id)
+            .group_by(Booking.status)
+        ).all()
+    )
+    revenue = db.scalar(
+        select(func.coalesce(func.sum(Booking.total_price), 0)).where(
+            Booking.company_id == company.id, Booking.status == "paid"
+        )
+    )
     return DashboardOut(
+        pending_bookings=bookings.get("pending", 0),
+        paid_bookings=bookings.get("paid", 0),
+        paid_revenue=int(revenue or 0),
         status=company.status,
         trust_score=float(company.trust_score) if company.trust_score is not None else None,
         reviews_count=company.reviews_count,
