@@ -998,7 +998,8 @@ export interface paths {
          * Scan
          * @description AI. Why: the traveler points the camera at a monument and wants to know what it is.
          *     How: the photo is saved, the recognizer (app/ai/recognizer.py) returns a label and a confidence,
-         *     and the label is matched to a place's recognition_label.
+         *     and the label is matched to a place's recognition_label. With USE_LLM=true a vision model picks among the
+         *     places that have a recognition_label; with AI_MOCK=true the answer is fixed (see recognizer.py).
          *     At or above settings.scan_confidence_threshold (0.6): status="recognized" with the full place
          *     (verified_info, photos). Below it, or for an unknown label: status="not_sure", place=null,
          *     and the scan waits in the admin review queue (GET /admin/ai/scans).
@@ -1045,7 +1046,8 @@ export interface paths {
         /**
          * Ask About Place
          * @description AI. Why: the traveler wants to know more ("who built it?", "when was it built?").
-         *     The answer comes ONLY from this place's checked verified_info (app/ai/place_qa.py).
+         *     The answer comes ONLY from this place's checked verified_info and practical facts (hours, ticket):
+         *     retrieval (app/ai/rag) picks the passages closest to the question, and app/ai/place_qa.py answers from them.
          *     grounded=false means the notes don't answer it, so nothing is made up.
          *     409 when the place has no verified info yet.
          */
@@ -2091,6 +2093,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai/knowledge/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild Index
+         * @description Why: after a bulk import of places, prepare every passage and vector now instead of on first question.
+         *     (Passages also refresh by themselves when a place's verified info changes.)
+         */
+        post: operations["rebuild_index_api_v1_admin_ai_knowledge_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai/knowledge/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Why: check what the AI will read for a question (the passages place Q&A and the chat get).
+         */
+        get: operations["search_api_v1_admin_ai_knowledge_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/sentiment": {
         parameters: {
             query?: never;
@@ -2772,6 +2815,11 @@ export interface components {
              * @default []
              */
             offers: components["schemas"]["ChatOffer"][];
+            /**
+             * Knowledge
+             * @default []
+             */
+            knowledge: components["schemas"]["KnowledgeNote"][];
         };
         /** ChatMetrics */
         ChatMetrics: {
@@ -3637,6 +3685,16 @@ export interface components {
              */
             cost: number;
         };
+        /**
+         * KnowledgeNote
+         * @description A passage of verified info that matches the message (from retrieval, app/ai/rag).
+         */
+        KnowledgeNote: {
+            /** Place Id */
+            place_id: number;
+            /** Text */
+            text: string;
+        };
         /** LabelScanIn */
         LabelScanIn: {
             /** Place Id */
@@ -4083,6 +4141,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PassageOut */
+        PassageOut: {
+            /** Place Id */
+            place_id: number;
+            /** Text */
+            text: string;
+            /** Score */
+            score: number;
+        };
         /** PaymentOut */
         PaymentOut: {
             /** Id */
@@ -4423,6 +4490,28 @@ export interface components {
             /** Is Best Value */
             is_best_value: boolean;
         };
+        /** RebuildOut */
+        RebuildOut: {
+            /**
+             * Places Rebuilt
+             * @description Places whose passages were cut again because their text changed
+             */
+            places_rebuilt: number;
+            /** Passages */
+            passages: number;
+            /** Embedded Now */
+            embedded_now: number;
+            /**
+             * Passages With Vectors
+             * @description Passages that semantic search can use
+             */
+            passages_with_vectors: number;
+            /**
+             * Error
+             * @description Why embedding stopped, if it did (search falls back to keywords)
+             */
+            error: string | null;
+        };
         /** RecognizeOut */
         RecognizeOut: {
             /** Label */
@@ -4612,6 +4701,16 @@ export interface components {
             last_7_days: number;
             /** Fixed By Admin */
             fixed_by_admin: number;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /**
+             * Method
+             * @description semantic (embeddings) or keywords (fallback)
+             */
+            method: string;
+            /** Passages */
+            passages: components["schemas"]["PassageOut"][];
         };
         /** SentimentIn */
         SentimentIn: {
@@ -8583,6 +8682,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    rebuild_index_api_v1_admin_ai_knowledge_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebuildOut"];
+                };
+            };
+        };
+    };
+    search_api_v1_admin_ai_knowledge_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                city_id?: number | null;
+                k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

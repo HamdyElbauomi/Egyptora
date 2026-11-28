@@ -35,6 +35,10 @@ Choose at most ONE action:
 - {"type": "add_place", "place_id": <id from places>, "day_number": <a day in that place's city, or null>}
 - {"type": "none"} when you only answer a question, need more detail, or nothing fits.
 
+Questions about a place (history, who built it, hours, tickets) are answered with action "none", using ONLY
+"verified_notes". If the notes don't answer it, say you don't have verified information on that yet; never
+answer such questions from memory.
+
 Only use ids that appear in the data. Never invent places, hotels or prices.
 Write "reply" in the language of the traveler's LATEST message (English, or Egyptian Arabic if it is Arabic),
 1-3 sentences,
@@ -69,6 +73,7 @@ def context(body: ChatIn) -> str:
         "trip": {"title": body.trip.get("title"), "total_cost": body.trip.get("total_cost"), "days": days},
         "places_you_can_add": [p.model_dump() for p in body.places][:80],
         "hotel_offers": [o.model_dump() for o in body.offers][:60],
+        "verified_notes": [k.text for k in body.knowledge],
         "recent_chat": body.history[-6:],
         "message": body.message,
     }

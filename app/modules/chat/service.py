@@ -14,7 +14,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.ai.chat_agent import ChatIn, ChatOffer, ChatOut, ChatPlace, ProposedChange
+from app.ai.chat_agent import ChatIn, ChatOffer, ChatOut, ChatPlace, KnowledgeNote, ProposedChange
+from app.ai.rag.retrieve import retrieve
 from app.modules.accounts.models import User
 from app.modules.chat.models import ChatMessage, TripChange
 from app.modules.chat.schemas import ChangeOut, MessageOut
@@ -99,6 +100,9 @@ def build_agent_input(db: Session, trip_json: dict, trip_id: int, message: str) 
         history=history(db, trip_id),
         places=agent_places(db, city_ids),
         offers=agent_offers(db, city_ids),
+        knowledge=[
+            KnowledgeNote(place_id=h.place_id, text=h.text) for h in retrieve(db, message, city_ids=city_ids, k=5).hits
+        ],
     )
 
 

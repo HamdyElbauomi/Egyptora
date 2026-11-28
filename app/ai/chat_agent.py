@@ -13,6 +13,8 @@ The contract (the real LLM agent must keep it):
 rules_agent() below is the default, and the fallback when USE_LLM=true and the model fails.
 It understands a few requests in English and Egyptian Arabic:
 cheaper / better hotel, make a day lighter, add a place, remove a place.
+Questions about places ("who built Karnak?") are answered only from `knowledge`, the verified passages
+retrieval found for the message; when they don't cover it, the agent says so instead of guessing.
 """
 
 import re
@@ -47,12 +49,20 @@ class ChatOffer(BaseModel):
     trust_score: float | None = None
 
 
+class KnowledgeNote(BaseModel):
+    """A passage of verified info that matches the message (from retrieval, app/ai/rag)."""
+
+    place_id: int
+    text: str
+
+
 class ChatIn(BaseModel):
     message: str
     trip: dict  # the full trip as returned by GET /trips/{id}
     history: list[dict] = []  # [{"role": "user"|"assistant", "content": "..."}], oldest first
     places: list[ChatPlace] = []
     offers: list[ChatOffer] = []
+    knowledge: list[KnowledgeNote] = []  # verified passages about the trip's places that match the message
 
 
 class ItemAfter(BaseModel):
@@ -274,11 +284,38 @@ HELP = (
 )
 
 
+QUESTION_STARTS = (
+    "what", "who", "when", "where", "why", "how", "is ", "are ", "does", "do ", "can ", "tell me",
+    "ايه", "إيه", "مين", "امتى", "إمتى", "فين", "ليه", "ازاي", "إزاي", "هل", "كام", "احكيلي", "قولي",
+)  # fmt: skip
+
+
+def is_question(text: str) -> bool:
+    text = text.strip().lower()
+    return text.endswith(("?", "؟")) or text.startswith(QUESTION_STARTS)
+
+
+def answer_from_knowledge(body: ChatIn) -> ChatOut | None:
+    """A short answer from the verified passages, or None when they don't cover the question."""
+    from app.ai.place_qa import AskIn, grounded_answer
+
+    if not body.knowledge:
+        return None
+    notes = " ".join(k.text.split("): ", 1)[-1] for k in body.knowledge)
+    out = grounded_answer(AskIn(question=body.message, place_name="", verified_info=notes))
+    return ChatOut(reply=out.answer) if out.grounded else None
+
+
+NOT_COVERED = "I don't have verified notes that answer that yet, so I won't guess. I can still change your trip."
+
+
 def rules_agent(body: ChatIn) -> ChatOut:
     text = body.message.lower()
     trip = body.trip
     if not trip.get("itinerary"):
         return ChatOut(reply="This trip has no days yet. Try regenerating it first.")
+    if is_question(text) and not any(has(text, key) for key in ("cheaper", "better", "lighter", "remove", "add")):
+        return answer_from_knowledge(body) or ChatOut(reply=NOT_COVERED)
     if has(text, "hotel") or (has(text, "cheaper") and not has(text, "remove")):
         return change_hotel(text, trip, body.offers)
     if has(text, "remove"):

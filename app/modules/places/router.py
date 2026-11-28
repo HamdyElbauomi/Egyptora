@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.ai.place_qa import AskIn as QaIn
 from app.ai.place_qa import ask
-from app.ai.recognizer import recognize
+from app.ai.rag.retrieve import retrieve
+from app.ai.recognizer import known_monuments, recognize
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
@@ -29,7 +30,8 @@ async def scan(
 ) -> ScanOut:
     """AI. Why: the traveler points the camera at a monument and wants to know what it is.
     How: the photo is saved, the recognizer (app/ai/recognizer.py) returns a label and a confidence,
-    and the label is matched to a place's recognition_label.
+    and the label is matched to a place's recognition_label. With USE_LLM=true a vision model picks among the
+    places that have a recognition_label; with AI_MOCK=true the answer is fixed (see recognizer.py).
     At or above settings.scan_confidence_threshold (0.6): status="recognized" with the full place
     (verified_info, photos). Below it, or for an unknown label: status="not_sure", place=null,
     and the scan waits in the admin review queue (GET /admin/ai/scans).
@@ -37,7 +39,7 @@ async def scan(
     content = await photo.read()
     await photo.seek(0)
     image_url = await save_image(photo, f"scans/{user.id}")
-    result = recognize(content)
+    result = recognize(content, known_monuments(db))
 
     place = None
     if result.label and result.confidence >= settings.scan_confidence_threshold:
@@ -110,11 +112,15 @@ def ask_about_place(
     place_id: int, body: AskIn, user: User = Depends(traveler), db: Session = Depends(get_db)
 ) -> AnswerOut:
     """AI. Why: the traveler wants to know more ("who built it?", "when was it built?").
-    The answer comes ONLY from this place's checked verified_info (app/ai/place_qa.py).
+    The answer comes ONLY from this place's checked verified_info and practical facts (hours, ticket):
+    retrieval (app/ai/rag) picks the passages closest to the question, and app/ai/place_qa.py answers from them.
     grounded=false means the notes don't answer it, so nothing is made up.
     409 when the place has no verified info yet."""
     place = get_place_or_404(db, place_id)
     if not place.verified_info:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{place.name} has no verified info yet")
-    out = ask(QaIn(question=body.question, place_name=place.name, verified_info=place.verified_info))
+    passages = retrieve(db, body.question, place_ids=[place.id], k=4).hits
+    # nothing matched by words (e.g. an Arabic question without embeddings): give the model all the notes
+    notes = " ".join(h.text.split("): ", 1)[-1] for h in passages) if passages else place.verified_info
+    out = ask(QaIn(question=body.question, place_name=place.name, verified_info=notes))
     return AnswerOut(answer=out.answer, grounded=out.grounded, source_url=place.source_url if out.grounded else None)
