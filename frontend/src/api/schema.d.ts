@@ -1778,6 +1778,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Landing
+         * @description Why: the landing page shows real content instead of fixed text. Public, no login.
+         *     - ready_trips: the admin's ready-made trips. "Use this plan" fills the planner with their cities, days,
+         *       budget and interests (the draft is kept in the browser, nothing is saved here).
+         *     - featured_offer: the offer of the week, the room where comparing companies saves the most per night
+         *       (see landing/service.py). Null until a company has a live offer.
+         *     - stats: numbers for the trust strip.
+         *     Then: GET /hotels/{hotel_id}/offers for the featured room's other offers.
+         */
+        get: operations["landing_api_v1_landing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trip-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Templates
+         * @description Why: the admin sees every ready-made trip, hidden ones too, in landing page order.
+         */
+        get: operations["all_templates_api_v1_admin_trip_templates_get"];
+        put?: never;
+        /**
+         * Add Template
+         * @description Why: add a trip to the landing page's "Start from a trip" row. 400 for unknown city or interest ids.
+         *     Then: it shows on GET /landing while is_active is true.
+         */
+        post: operations["add_template_api_v1_admin_trip_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trip-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Template
+         * @description Why: remove a ready-made trip for good. To take it off the page for a while, set is_active=false instead.
+         */
+        delete: operations["delete_template_api_v1_admin_trip_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Template
+         * @description Why: edit, reorder (position) or hide (is_active=false) a ready-made trip. Only the fields you send change.
+         */
+        patch: operations["update_template_api_v1_admin_trip_templates__template_id__patch"];
+        trace?: never;
+    };
     "/api/v1/ai/sentiment": {
         parameters: {
             query?: never;
@@ -2740,6 +2815,58 @@ export interface components {
             visits: number;
             costs: components["schemas"]["CostSplit"];
         };
+        /**
+         * FeaturedOfferOut
+         * @description The offer of the week: where comparing companies saves the most right now.
+         */
+        FeaturedOfferOut: {
+            /** Offer Id */
+            offer_id: number;
+            /** Hotel Id */
+            hotel_id: number;
+            /** Hotel Name */
+            hotel_name: string;
+            /** Hotel Stars */
+            hotel_stars: number | null;
+            /** Hotel Image Url */
+            hotel_image_url: string | null;
+            /** City Name */
+            city_name: string;
+            /** Room Type */
+            room_type: string;
+            /** Price Per Night */
+            price_per_night: number;
+            /**
+             * Board
+             * @enum {string}
+             */
+            board: "room_only" | "breakfast" | "half_board" | "all_inclusive";
+            /** Free Cancellation */
+            free_cancellation: boolean;
+            /** Airport Pickup */
+            airport_pickup: boolean;
+            company: components["schemas"]["CompanyPublicOut"];
+            /**
+             * Is Best Value
+             * @description Best mix of price, trust and cancellation among this room's offers
+             */
+            is_best_value: boolean;
+            /**
+             * Offers Count
+             * @description Live offers for this hotel and room type
+             */
+            offers_count: number;
+            /**
+             * Highest Price
+             * @description The most expensive live offer for the same room
+             */
+            highest_price: number;
+            /**
+             * Saving Per Night
+             * @description highest_price minus this offer's price; 0 when it is the only one
+             */
+            saving_per_night: number;
+        };
         /** FixOut */
         FixOut: {
             query: components["schemas"]["NLQueryOut"];
@@ -3074,6 +3201,28 @@ export interface components {
             scan: components["schemas"]["AdminScanOut"];
             training_image: components["schemas"]["PlaceImageOut"] | null;
         };
+        /** LandingOut */
+        LandingOut: {
+            /**
+             * Ready Trips
+             * @description Active ready-made trips, in the admin's order
+             */
+            ready_trips: components["schemas"]["TemplateOut"][];
+            /** @description Null when no company has a live offer yet */
+            featured_offer: components["schemas"]["FeaturedOfferOut"] | null;
+            stats: components["schemas"]["LandingStats"];
+        };
+        /** LandingStats */
+        LandingStats: {
+            /** Verified Companies */
+            verified_companies: number;
+            /** Hotels With Offers */
+            hotels_with_offers: number;
+            /** Places */
+            places: number;
+            /** Cities */
+            cities: number;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -3264,6 +3413,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** NamedRef */
+        NamedRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /**
          * NeedsAttention
@@ -4077,6 +4233,108 @@ export interface components {
             company: components["schemas"]["CompanyAdminOut"];
             /** Paused Offers */
             paused_offers: number;
+        };
+        /** TemplateIn */
+        TemplateIn: {
+            /**
+             * Title
+             * @example Classic Egypt
+             */
+            title: string;
+            /**
+             * Summary
+             * @example Pyramids, temples and a felucca on the Nile.
+             */
+            summary: string;
+            /**
+             * Days
+             * @example 9
+             */
+            days: number;
+            /**
+             * Budget Level
+             * @default mid
+             * @enum {string}
+             */
+            budget_level: "low" | "mid" | "high";
+            /**
+             * City Ids
+             * @description In visiting order
+             */
+            city_ids: number[];
+            /** Interest Ids */
+            interest_ids?: number[];
+            /** Image Url */
+            image_url?: string | null;
+            /**
+             * Position
+             * @description Lower shows first
+             * @default 0
+             */
+            position: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Days */
+            days: number;
+            /**
+             * Budget Level
+             * @enum {string}
+             */
+            budget_level: "low" | "mid" | "high";
+            /**
+             * Cities
+             * @description In visiting order
+             */
+            cities: components["schemas"]["NamedRef"][];
+            /** Interests */
+            interests: components["schemas"]["NamedRef"][];
+            /** Image Url */
+            image_url: string | null;
+            /** Position */
+            position: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * TemplateUpdateIn
+         * @description Only the fields you send are changed. city_ids and interest_ids replace the whole list.
+         */
+        TemplateUpdateIn: {
+            /** Title */
+            title?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Days */
+            days?: number | null;
+            /** Budget Level */
+            budget_level?: ("low" | "mid" | "high") | null;
+            /** City Ids */
+            city_ids?: number[] | null;
+            /** Interest Ids */
+            interest_ids?: number[] | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /** TokensOut */
         TokensOut: {
@@ -7279,6 +7537,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HotelOffersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    landing_api_v1_landing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandingOut"];
+                };
+            };
+        };
+    };
+    all_templates_api_v1_admin_trip_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    add_template_api_v1_admin_trip_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_v1_admin_trip_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_admin_trip_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
                 };
             };
             /** @description Validation Error */

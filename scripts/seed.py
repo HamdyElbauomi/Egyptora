@@ -12,6 +12,7 @@ from app.modules.accounts import seed as accounts_seed
 from app.modules.ai_quality import seed as ai_quality_seed
 from app.modules.catalog import seed as catalog_seed
 from app.modules.hotels import seed as hotels_seed
+from app.modules.landing import seed as landing_seed
 from app.modules.offers import seed as offers_seed
 from app.modules.places import seed as places_seed
 from app.modules.trips import seed as trips_seed
@@ -24,6 +25,7 @@ STEPS = [
     ("search training examples (Person 5)", ai_quality_seed.seed),
     ("offers (Person 6)", offers_seed.seed),
     ("sample trip (Person 2)", trips_seed.seed),
+    ("ready-made trips for the landing page", landing_seed.seed),
 ]
 
 
