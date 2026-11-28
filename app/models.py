@@ -10,6 +10,7 @@ from app.modules.catalog.models import City, Interest
 from app.modules.chat.models import ChatMessage, TripChange
 from app.modules.companies.models import Company, Review
 from app.modules.hotels.models import Hotel
+from app.modules.landing.models import TripTemplate, TripTemplateCity, TripTemplateInterest
 from app.modules.offers.models import Offer, PriceAlert, hotel_best_price
 from app.modules.places.models import Place, PlaceImage, PlaceInterest, Scan
 from app.modules.trips.models import Trip, TripCity, TripDay, TripInterest, TripItem
@@ -36,6 +37,9 @@ __all__ = [
     "TripDay",
     "TripInterest",
     "TripItem",
+    "TripTemplate",
+    "TripTemplateCity",
+    "TripTemplateInterest",
     "User",
     "hotel_best_price",
 ]

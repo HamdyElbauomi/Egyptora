@@ -19,6 +19,8 @@ from app.modules.companies import router_portal as companies_portal
 from app.modules.companies import router_public as companies_public
 from app.modules.hotels import router as hotels
 from app.modules.hotels import router_admin as hotels_admin
+from app.modules.landing import router_admin as landing_admin
+from app.modules.landing import router_public as landing_public
 from app.modules.offers import router_admin as offers_admin
 from app.modules.offers import router_portal as offers_portal
 from app.modules.offers import router_public as offers_public
@@ -69,6 +71,9 @@ ROUTERS = [
     offers_portal.router,
     offers_admin.router,
     offers_public.router,
+    # Landing page (ready-made trips, offer of the week)
+    landing_public.router,
+    landing_admin.router,
 ]
 for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)
