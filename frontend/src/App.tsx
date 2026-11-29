@@ -19,6 +19,7 @@ import { DashboardPage } from '@/features/company/DashboardPage'
 import { OfferFormPage } from '@/features/company/OfferFormPage'
 import { OffersPage } from '@/features/company/OffersPage'
 import { ProfilePage } from '@/features/company/ProfilePage'
+import { BookingsPage as CompanyBookingsPage } from '@/features/company/BookingsPage'
 import { SharedTripPage } from '@/features/shared/SharedTripPage'
 import { MyTripsPage } from '@/features/trips/MyTripsPage'
 import { ChatPage } from '@/features/chat/ChatPage'
@@ -131,6 +132,7 @@ export default function App() {
                 <Route path="offers" element={<OffersPage />} />
                 <Route path="offers/new" element={<OfferFormPage />} />
                 <Route path="offers/:offerId/edit" element={<OfferFormPage />} />
+                <Route path="bookings" element={<CompanyBookingsPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>
               <Route

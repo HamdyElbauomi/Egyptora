@@ -26,8 +26,17 @@ interface FormState {
   to: string
   price: string
   policy: (typeof POLICIES)[number]['key']
-  breakfast: boolean
+  board: Board
+  pickup: boolean
 }
+
+type Board = 'room_only' | 'breakfast' | 'half_board' | 'all_inclusive'
+const BOARDS: { key: Board; label: string }[] = [
+  { key: 'room_only', label: 'Room only' },
+  { key: 'breakfast', label: 'Breakfast' },
+  { key: 'half_board', label: 'Half board' },
+  { key: 'all_inclusive', label: 'All inclusive' },
+]
 
 function fromOffer(o: MyOffer): FormState {
   const policy = !o.free_cancellation ? 'none' : (o.cancellation_days ?? 2) >= 7 ? '7' : '2'
@@ -38,11 +47,12 @@ function fromOffer(o: MyOffer): FormState {
     to: o.valid_to ?? '',
     price: String(o.price_per_night),
     policy,
-    breakfast: o.breakfast_included,
+    board: (o.board as Board) ?? (o.breakfast_included ? 'breakfast' : 'room_only'),
+    pickup: o.airport_pickup,
   }
 }
 
-const EMPTY: FormState = { hotel: null, room: 'Double', from: '', to: '', price: '', policy: '2', breakfast: true }
+const EMPTY: FormState = { hotel: null, room: 'Double', from: '', to: '', price: '', policy: '2', board: 'breakfast', pickup: false }
 
 /** C5 · Add an offer, or edit one: hotel, room, dates, price and terms, with the live market beside it. */
 export function OfferFormPage() {
@@ -74,16 +84,17 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
     const body = {
       room_type: f.room.trim(),
       price_per_night: price,
-      breakfast_included: f.breakfast,
+      board: f.board,
+      breakfast_included: f.board !== 'room_only',
+      airport_pickup: f.pickup,
       free_cancellation: policy.free,
       cancellation_days: policy.days,
       valid_from: f.from || null,
       valid_to: f.to || null,
     }
     const done = { onSuccess: () => navigate('/company/offers'), onError: (err: Error) => toast(err.message, 'error') }
-    if (existing)
-      update.mutate({ id: existing.id, body }, { ...done, onSuccess: () => (toast('Offer updated'), done.onSuccess()) })
-    else create.mutate({ hotel_id: f.hotel.id, airport_pickup: false, ...body }, { ...done, onSuccess: () => (toast('Offer published'), done.onSuccess()) })
+    if (existing) update.mutate({ id: existing.id, body }, { ...done, onSuccess: () => (toast('Offer updated'), done.onSuccess()) })
+    else create.mutate({ hotel_id: f.hotel.id, ...body }, { ...done, onSuccess: () => (toast('Offer published'), done.onSuccess()) })
   }
 
   return (
@@ -118,8 +129,21 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField label="Available from" type="date" value={f.from} onChange={(e) => set('from', e.target.value)} />
-            <TextField label="Until" type="date" value={f.to} onChange={(e) => set('to', e.target.value)} error={badDates ? 'Must be after the start' : undefined} />
-            <TextField label="Price per night" prefix="EGP" inputMode="numeric" required value={f.price} onChange={(e) => set('price', e.target.value.replace(/\D/g, ''))} />
+            <TextField
+              label="Until"
+              type="date"
+              value={f.to}
+              onChange={(e) => set('to', e.target.value)}
+              error={badDates ? 'Must be after the start' : undefined}
+            />
+            <TextField
+              label="Price per night"
+              prefix="EGP"
+              inputMode="numeric"
+              required
+              value={f.price}
+              onChange={(e) => set('price', e.target.value.replace(/\D/g, ''))}
+            />
           </div>
 
           <fieldset>
@@ -139,17 +163,34 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
             </div>
           </fieldset>
 
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Board</legend>
+            <div className="flex flex-wrap gap-2">
+              {BOARDS.map((b) => (
+                <button
+                  key={b.key}
+                  type="button"
+                  aria-pressed={f.board === b.key}
+                  onClick={() => set('board', b.key)}
+                  className={`rounded-full border px-4 py-2 text-sm ${f.board === b.key ? 'border-inverse bg-inverse text-on-dark' : 'border-line-strong hover:border-line-muted'}`}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <label className="flex cursor-pointer items-center gap-3 text-[15px] font-semibold">
             <button
               type="button"
               role="switch"
-              aria-checked={f.breakfast}
-              onClick={() => set('breakfast', !f.breakfast)}
-              className={`relative h-7 w-12 rounded-full transition-colors ${f.breakfast ? 'bg-nile' : 'bg-line-strong'}`}
+              aria-checked={f.pickup}
+              onClick={() => set('pickup', !f.pickup)}
+              className={`relative h-7 w-12 rounded-full transition-colors ${f.pickup ? 'bg-nile' : 'bg-line-strong'}`}
             >
-              <span className={`absolute top-1 size-5 rounded-full bg-white transition-all ${f.breakfast ? 'left-6' : 'left-1'}`} />
+              <span className={`absolute top-1 size-5 rounded-full bg-white transition-all ${f.pickup ? 'left-6' : 'left-1'}`} />
             </button>
-            Breakfast included
+            Airport pickup included
           </label>
 
           <div className="flex flex-wrap gap-3 border-t border-line pt-5">
@@ -163,9 +204,7 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
         </form>
 
         <div className="flex flex-col gap-5">
-          {f.hotel && (
-            <MarketPanel hotelId={f.hotel.id} hotelName={f.hotel.name} room={f.room} price={price} companyId={company.id} offerId={existing?.id} />
-          )}
+          {f.hotel && <MarketPanel hotelId={f.hotel.id} hotelName={f.hotel.name} room={f.room} price={price} companyId={company.id} offerId={existing?.id} />}
           {f.hotel && price > 0 && (
             <section className="rounded-[20px] border border-line bg-card p-5">
               <h2 className="font-bold">How travelers see it</h2>
@@ -181,7 +220,12 @@ function OfferForm({ existing }: { existing?: MyOffer }) {
                     )}
                   </p>
                   <p className="mt-0.5 text-sm text-ink-2">
-                    {[f.room, f.breakfast ? 'Breakfast' : null, policy.free ? `Free cancellation until ${policy.days === 7 ? '7 days' : '48 h'}` : 'Non-refundable']
+                    {[
+                      f.room,
+                      BOARDS.find((b) => b.key === f.board)?.label,
+                      f.pickup ? 'Airport pickup' : null,
+                      policy.free ? `Free cancellation until ${policy.days === 7 ? '7 days' : '48 h'}` : 'Non-refundable',
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
@@ -213,7 +257,11 @@ function HotelPicker({ value, onChange }: { value: FormState['hotel']; onChange:
           <Icon name="bed" size={20} className="text-nile" />
           <span className="flex-1">
             <span className="font-bold">{value.name}</span>
-            <span className="text-ink-2"> · {value.city_name}{value.stars ? ` · ${value.stars}★` : ''}</span>
+            <span className="text-ink-2">
+              {' '}
+              · {value.city_name}
+              {value.stars ? ` · ${value.stars}★` : ''}
+            </span>
             <span className="block text-[13px] text-ink-3">Hotel id {value.id} (for CSV imports)</span>
           </span>
           <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
@@ -227,7 +275,13 @@ function HotelPicker({ value, onChange }: { value: FormState['hotel']; onChange:
 
   return (
     <div>
-      <TextField label="Hotel" placeholder="Search the catalog by name" value={text} onChange={(e) => setText(e.target.value)} hint="Can’t find a hotel? Ask the Egyptora team to add it to the catalog." />
+      <TextField
+        label="Hotel"
+        placeholder="Search the catalog by name"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        hint="Can’t find a hotel? Ask the Egyptora team to add it to the catalog."
+      />
       <ul className="mt-3 max-h-64 overflow-y-auto rounded-[14px] border border-line">
         {hotels.isPending ? (
           <li className="px-4 py-3 text-sm text-ink-3">Loading…</li>
@@ -239,7 +293,11 @@ function HotelPicker({ value, onChange }: { value: FormState['hotel']; onChange:
               <button type="button" onClick={() => pick(h)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised">
                 <span>
                   <span className="font-semibold">{h.name}</span>
-                  <span className="text-sm text-ink-3"> · {h.city_name}{h.stars ? ` · ${h.stars}★` : ''}</span>
+                  <span className="text-sm text-ink-3">
+                    {' '}
+                    · {h.city_name}
+                    {h.stars ? ` · ${h.stars}★` : ''}
+                  </span>
                 </span>
                 <span className="text-[13px] whitespace-nowrap text-ink-3">{h.offers_count} offers</span>
               </button>
@@ -302,11 +360,7 @@ function MarketPanel({
             ))}
           </dl>
           {price > 0 && (
-            <p
-              className={`mt-4 flex gap-2 rounded-xl px-4 py-3 text-sm ${
-                m.position === 1 ? 'bg-nile-soft text-nile-strong' : 'bg-gold-soft text-warning'
-              }`}
-            >
+            <p className={`mt-4 flex gap-2 rounded-xl px-4 py-3 text-sm ${m.position === 1 ? 'bg-nile-soft text-nile-strong' : 'bg-gold-soft text-warning'}`}>
               <Icon name={m.position === 1 ? 'check' : 'trendDown'} size={16} className="mt-0.5 shrink-0" />
               {m.position === 1
                 ? `At ${formatEgp(price)} you’d have the lowest price: #1 of ${m.total}.`

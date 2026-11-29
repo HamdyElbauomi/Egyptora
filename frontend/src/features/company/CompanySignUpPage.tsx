@@ -78,14 +78,41 @@ export function CompanySignUpPage() {
             <p className="mt-2 text-[15px] text-ink-2">We review every application before your offers go live. You can sign in right away.</p>
 
             <form onSubmit={submit} className="mt-8 grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <TextField label="Company name" icon="briefcase" required minLength={2} placeholder="Sunrise Tours" value={form.company_name} onChange={set('company_name')} />
+              <TextField
+                label="Company name"
+                icon="briefcase"
+                required
+                minLength={2}
+                placeholder="Sunrise Tours"
+                value={form.company_name}
+                onChange={set('company_name')}
+              />
               <TextField label="Tourism license no." icon="file" required placeholder="ETAA-24-0118" value={form.license_no} onChange={set('license_no')} />
               <TextField label="Your name" icon="user" required minLength={2} autoComplete="name" value={form.owner_name} onChange={set('owner_name')} />
-              <TextField label="Work email" icon="user" type="email" required autoComplete="email" placeholder="partners@company.eg" value={form.email} onChange={set('email')} />
+              <TextField
+                label="Work email"
+                icon="user"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="partners@company.eg"
+                value={form.email}
+                onChange={set('email')}
+              />
               <TextField label="Phone" icon="chat" type="tel" autoComplete="tel" placeholder="+20 100 000 0000" value={form.phone} onChange={set('phone')} />
               <TextField label="City" icon="pin" autoComplete="address-level2" placeholder="Cairo" value={form.city} onChange={set('city')} />
               <TextField label="Website or Facebook page" icon="link" type="url" placeholder="https://" value={form.website} onChange={set('website')} />
-              <TextField label="Password" icon="shield" type="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters" value={form.password} onChange={set('password')} />
+              <TextField
+                label="Password"
+                icon="shield"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                hint="At least 8 characters"
+                value={form.password}
+                onChange={set('password')}
+              />
 
               <div className="flex flex-wrap items-center gap-4 rounded-[18px] border-[1.5px] border-dashed border-line-strong bg-raised px-6 py-5 sm:col-span-2">
                 <span className="grid size-12 shrink-0 place-items-center rounded-full bg-terracotta-soft text-terracotta">
@@ -111,8 +138,8 @@ export function CompanySignUpPage() {
               </div>
 
               <label className="flex items-start gap-3 text-sm text-ink-2 sm:col-span-2">
-                <input type="checkbox" className="mt-0.5 size-4 accent-[#b5552e]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-                I confirm this information is accurate and that I may list offers for this company.
+                <input type="checkbox" className="mt-0.5 size-4 accent-[#b5552e]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I confirm
+                this information is accurate and that I may list offers for this company.
               </label>
 
               {error && (

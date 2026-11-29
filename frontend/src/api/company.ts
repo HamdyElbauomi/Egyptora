@@ -58,8 +58,8 @@ export function useUploadLicense() {
   })
 }
 
-export function useDashboard() {
-  return useQuery({ queryKey: ['company-dashboard'], queryFn: async () => unwrap(await api.GET('/api/v1/company/dashboard')) })
+export function useDashboard(enabled = true) {
+  return useQuery({ queryKey: ['company-dashboard'], queryFn: async () => unwrap(await api.GET('/api/v1/company/dashboard')), enabled })
 }
 
 export function useMyOffers() {

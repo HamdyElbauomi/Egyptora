@@ -54,7 +54,9 @@ export function ProfilePage() {
               <div>
                 <h2 className="font-display text-[26px] leading-tight">{company.name}</h2>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                  {company.approved_at ? `Partner since ${formatDate(company.approved_at.slice(0, 10), true)}` : `Applied ${formatDate(company.created_at.slice(0, 10), true)}`}
+                  {company.approved_at
+                    ? `Partner since ${formatDate(company.approved_at.slice(0, 10), true)}`
+                    : `Applied ${formatDate(company.created_at.slice(0, 10), true)}`}
                   {company.status === 'approved' && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-nile-soft px-2.5 py-0.5 font-semibold text-nile-strong">
                       <Icon name="check" size={14} /> License verified
@@ -66,6 +68,7 @@ export function ProfilePage() {
             <dl className="mt-5 grid gap-x-6 gap-y-2 text-[15px] sm:grid-cols-2">
               {[
                 ['License no.', company.license_no],
+                ['City', company.city],
                 ['Phone', company.phone],
                 ['Google rating', company.google_rating ? company.google_rating.toFixed(1) : null],
                 ['Years in business', company.years_active ? String(company.years_active) : null],
@@ -79,7 +82,13 @@ export function ProfilePage() {
             {links.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-4 text-[15px]">
                 {links.map(([label, url]) => (
-                  <a key={label} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-terracotta hover:underline">
+                  <a
+                    key={label}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-terracotta hover:underline"
+                  >
                     <Icon name="link" size={16} /> {label}
                   </a>
                 ))}
@@ -205,6 +214,7 @@ function EditForm({ company, onDone }: { company: Company; onDone: () => void })
   const update = useUpdateCompany()
   const toast = useToast()
   const [v, setV] = useState({
+    city: company.city ?? '',
     phone: company.phone ?? '',
     website: company.website ?? '',
     facebook_url: company.facebook_url ?? '',
@@ -224,6 +234,7 @@ function EditForm({ company, onDone }: { company: Company; onDone: () => void })
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <TextField label="City" placeholder="Cairo" value={v.city} onChange={set('city')} />
       <TextField label="Phone" type="tel" value={v.phone} onChange={set('phone')} />
       <TextField label="Website" type="url" placeholder="https://" value={v.website} onChange={set('website')} />
       <TextField label="Facebook page" type="url" placeholder="https://facebook.com/…" value={v.facebook_url} onChange={set('facebook_url')} />
