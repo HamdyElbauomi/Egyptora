@@ -24,8 +24,8 @@ import siwa from '@/assets/photos/siwa.webp'
 export const PHOTOS = { abuSimbel, alexandria, aswan, cairo, dahab, fayoum, giza, hero, hurghada, luxor, museum, nile, philae, scan, sharm, siwa }
 
 const CITY: [RegExp, string][] = [
-  [/giza|pyramid/i, giza],
   [/cairo/i, cairo],
+  [/giza|pyramid/i, giza],
   [/luxor|karnak|thebes/i, luxor],
   [/abu simbel/i, abuSimbel],
   [/aswan|philae|nubia/i, aswan],
@@ -55,6 +55,7 @@ const PLACE: [RegExp, string][] = [
   [/philae/i, philae],
   [/sphinx|pyramid|giza|saqqara|djoser/i, giza],
   [/museum/i, museum],
+  [/citadel|mosque|khan|islamic|coptic|church|bazaar|market/i, cairo],
   [/karnak|luxor|valley|hatshepsut|temple/i, luxor],
   [/felucca|nile|cruise/i, nile],
   [/beach|reef|dive|snorkel|bay/i, hurghada],

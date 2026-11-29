@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import type { TripDay, TripItem } from '@/api/queries'
-import { Chip } from '@/components/ui/Chip'
 import { Icon, type IconName } from '@/components/ui/Icon'
-import { formatDate, formatDateRange, formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
-import { costBreakdown, formatDuration, gapAfter, itemDuration, itemTitle, route } from './tripMath'
+import { formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
+import { hotelPhoto, placePhoto } from '@/lib/photos'
+import { costBreakdown, formatDuration, itemDuration, itemTitle } from './tripMath'
 
 export interface TripViewData {
   title: string
@@ -18,163 +18,203 @@ export interface TripViewData {
 
 interface TripViewProps {
   trip: TripViewData
-  eyebrow?: string
-  /** extra chips after route and days, e.g. interests */
-  chips?: ReactNode
-  actions?: ReactNode
-  /** controlled day tab; uncontrolled when left out */
+  /** controlled day; uncontrolled when left out */
   dayNumber?: number
   onDayChange?: (dayNumber: number) => void
   /** editing hooks used by the traveler's own trip page */
   stopActions?: (item: TripItem, day: TripDay, index: number) => ReactNode
-  dayFooter?: (day: TripDay) => ReactNode
+  onAddStop?: (day: TripDay) => void
   hotelAction?: (day: TripDay) => ReactNode
-  /** shown above the cost card, e.g. a pending-change banner */
+  /** under the cost card, e.g. the "change anything by asking" box */
   aside?: ReactNode
 }
 
-
-const TYPE_TAG: Record<string, { label: string; tone: 'gold' | 'nile' | 'muted' } | undefined> = {
-  meal: { label: 'Food', tone: 'gold' },
-  transport: { label: 'Travel', tone: 'nile' },
-  free_time: { label: 'Free time', tone: 'muted' },
-}
-
+const TYPE_LABEL: Record<string, string> = { visit: 'Sightseeing', meal: 'Food', transport: 'Travel', free_time: 'Free time' }
 const TYPE_ICON: Record<string, IconName> = { visit: 'history', meal: 'food', transport: 'train', free_time: 'leaf' }
+const BOARD: Record<string, string> = { room_only: 'Room only', breakfast: 'Breakfast', half_board: 'Half board', all_inclusive: 'All inclusive' }
 
-/** Title, day tabs, the day's timeline, the cost card and tonight's hotel. */
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+const shortDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+
+/** The day list, the chosen day's stops and hotel, and the cost card. Used by the trip page and shared trips. */
 export function TripView(props: TripViewProps) {
-  const { trip, eyebrow, chips, actions, stopActions, dayFooter, hotelAction, aside } = props
+  const { trip, stopActions, onAddStop, hotelAction, aside } = props
   const [ownDay, setOwnDay] = useState(1)
   const selected = props.dayNumber ?? ownDay
   const day = trip.itinerary.find((d) => d.day_number === selected) ?? trip.itinerary[0]
   const selectDay = (n: number) => (props.onDayChange ? props.onDayChange(n) : setOwnDay(n))
-  const dates = formatDateRange(trip.start_date, trip.end_date)
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="min-w-0">
-            {eyebrow && <p className="text-sm font-bold tracking-[0.08em] text-nile uppercase">{eyebrow}</p>}
-            <h1 className="mt-2 font-display text-[34px] leading-[1.1] tracking-[-0.01em] sm:text-[44px]">{trip.title}</h1>
-            <div className="mt-4 flex flex-wrap gap-2.5">
-              <Chip icon="pin">{route(trip.itinerary)}</Chip>
-              <Chip icon="cal">{dates || plural(trip.days, 'day')}</Chip>
-              {dates && <Chip>{plural(trip.days, 'day')}</Chip>}
-              {chips}
-            </div>
-          </div>
-          {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
-        </div>
-
-        <div role="tablist" aria-label="Days" className="-mx-4 mt-7 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-          {trip.itinerary.map((d) => {
-            const active = d.id === day?.id
-            return (
-              <button
-                key={d.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => selectDay(d.day_number)}
-                className={`shrink-0 rounded-xl border-[1.5px] px-4 py-3 text-[15px] font-semibold transition-colors ${
-                  active ? 'border-inverse bg-inverse text-on-dark' : 'border-line bg-card text-ink hover:border-line-strong'
-                }`}
-              >
-                Day {d.day_number} · {d.city_name}
-              </button>
-            )
-          })}
-        </div>
-
-        {day && <DayTimeline day={day} stopActions={stopActions} footer={dayFooter?.(day)} />}
-      </div>
-
-      <aside className="flex flex-col gap-5 lg:pt-1">
-        {aside}
+    <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_340px]">
+      <DayList days={trip.itinerary} current={day?.id} onSelect={selectDay} />
+      {day ? <DayPlan day={day} stopActions={stopActions} onAddStop={onAddStop} hotelAction={hotelAction?.(day)} /> : <div />}
+      <aside className="flex flex-col gap-5 lg:col-span-2 xl:col-span-1">
         <CostCard trip={trip} />
-        {day && <HotelCard day={day} action={hotelAction?.(day)} />}
+        {aside}
       </aside>
     </div>
   )
 }
 
-function DayTimeline({
+function DayList({ days, current, onSelect }: { days: TripDay[]; current?: number; onSelect: (n: number) => void }) {
+  return (
+    <nav aria-label="Days" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+      {days.map((d) => {
+        const active = d.id === current
+        const travel = d.items.find((i) => i.type === 'transport')
+        const name = travel && d.items.length <= 3 ? `Travel to ${d.city_name}` : d.city_name
+        const when = d.date ? shortDay.format(new Date(`${d.date}T00:00:00Z`)) : `Day ${d.day_number}`
+        return (
+          <button
+            key={d.id}
+            type="button"
+            aria-current={active ? 'true' : undefined}
+            onClick={() => onSelect(d.day_number)}
+            className={`flex shrink-0 items-center gap-3.5 rounded-xl p-2.5 text-left transition-colors lg:w-full ${
+              active ? 'bg-inverse text-on-dark' : 'hover:bg-muted'
+            }`}
+          >
+            <span
+              className={`grid size-10 shrink-0 place-items-center rounded-lg font-display text-xl ${active ? 'bg-terracotta text-on-dark' : 'bg-muted text-ink'}`}
+            >
+              {d.day_number}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{name}</span>
+              <span className={`block text-xs ${active ? 'text-on-dark-muted' : 'text-ink-4'}`}>
+                {when} · {plural(d.items.length, 'stop')}
+              </span>
+            </span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+function DayPlan({
   day,
   stopActions,
-  footer,
+  onAddStop,
+  hotelAction,
 }: {
   day: TripDay
   stopActions?: TripViewProps['stopActions']
-  footer?: ReactNode
+  onAddStop?: (day: TripDay) => void
+  hotelAction?: ReactNode
 }) {
+  const date = day.date ? weekday.format(new Date(`${day.date}T00:00:00Z`)) : null
   return (
-    <section role="tabpanel" aria-label={`Day ${day.day_number}`} className="mt-5 rounded-[22px] border border-line bg-card p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 px-1">
-        <h2 className="font-display text-[22px]">
-          Day {day.day_number} · {day.city_name}
-        </h2>
-        <p className="text-sm text-ink-3">
-          {[formatDate(day.date), plural(day.items.length, 'stop'), day.day_cost ? formatEgp(day.day_cost) : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+    <section aria-label={`Day ${day.day_number}`} className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow text-terracotta">
+            Day {day.day_number}
+            {date && ` · ${date}`}
+          </p>
+          <h2 className="mt-2 font-display text-[32px] leading-tight">{day.title || day.city_name}</h2>
+        </div>
+        {onAddStop && (
+          <button type="button" onClick={() => onAddStop(day)} className="flex items-center gap-2 pb-1.5 text-sm font-medium hover:text-terracotta">
+            Add a stop <Icon name="plus" size={18} />
+          </button>
+        )}
       </div>
+
       {day.items.length === 0 ? (
-        <p className="rounded-2xl bg-raised px-5 py-8 text-center text-[15px] text-ink-3">
-          A free day — nothing planned yet.
-        </p>
+        <p className="mt-5 rounded-[20px] border border-dashed border-line-strong px-5 py-10 text-center text-[15px] text-ink-3">A free day — nothing planned yet.</p>
       ) : (
-        <ol>
-          {day.items.map((item, i) => {
-            const gap = gapAfter(item, day.items[i + 1])
-            return (
-              <li key={item.id}>
-                <StopRow item={item} actions={stopActions?.(item, day, i)} />
-                {gap !== null && gap >= 10 && (
-                  <p className="my-1 ml-[74px] border-l-2 border-line py-2 pl-3 text-[13px] text-ink-3 sm:ml-[110px]">
-                    {formatDuration(gap)} to move on
-                  </p>
-                )}
-                {gap === null && i < day.items.length - 1 && <div className="h-3" />}
-              </li>
-            )
-          })}
+        <ol className="mt-5">
+          {day.items.map((item, i) => (
+            <li key={item.id}>
+              {i > 0 && <Connector minutes={item.travel_minutes} />}
+              <StopCard item={item} city={day.city_name} actions={stopActions?.(item, day, i)} />
+            </li>
+          ))}
         </ol>
       )}
-      {footer && <div className="mt-4 border-t border-line pt-4">{footer}</div>}
+
+      <HotelCard day={day} action={hotelAction} />
     </section>
   )
 }
 
-function StopRow({ item, actions }: { item: TripItem; actions?: ReactNode }) {
-  const tag = TYPE_TAG[item.type]
-  const duration = itemDuration(item)
-  const cost = item.cost ? formatEgp(item.cost) : null
+/** The line between two stops, with the drive time when both have coordinates. */
+function Connector({ minutes }: { minutes?: number | null }) {
   return (
-    <div className="flex items-center gap-3 sm:gap-5">
-      <span className="w-[62px] shrink-0 text-base font-bold tabular-nums sm:w-[90px] sm:pl-5 sm:text-[17px]">
-        {formatTime(item.start_time)}
-      </span>
-      {item.place_image_url ? (
-        <img src={item.place_image_url} alt="" className="hidden size-[76px] shrink-0 rounded-2xl object-cover sm:block" />
+    <div className="ml-8 flex h-10 items-center gap-2 border-l border-line-strong pl-2 text-xs text-ink-3">
+      {minutes ? (
+        <>
+          <Icon name="bus" size={16} />
+          {formatDuration(minutes)} by car
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function StopCard({ item, city, actions }: { item: TripItem; city: string; actions?: ReactNode }) {
+  const duration = itemDuration(item)
+  const photo = item.place_name ? placePhoto(item.place_name, city, item.place_image_url) : null
+  return (
+    <div className="flex items-center gap-4 rounded-[20px] border border-line bg-card p-3 sm:gap-6 sm:p-3.5">
+      <div className="w-14 shrink-0 pl-1 sm:w-16 sm:pl-2">
+        <p className="text-[15px] font-medium tabular-nums">{formatTime(item.start_time) || '—'}</p>
+        {duration && <p className="mt-0.5 text-xs text-ink-3">{duration}</p>}
+      </div>
+      {photo ? (
+        <img src={photo} alt="" className="size-[76px] shrink-0 rounded-xl object-cover" />
       ) : (
-        <span className="hidden size-[76px] shrink-0 place-items-center rounded-2xl bg-placeholder text-terracotta/70 sm:grid">
+        <span className="grid size-[76px] shrink-0 place-items-center rounded-xl bg-muted text-ink-3">
           <Icon name={TYPE_ICON[item.type] ?? 'pin'} size={26} />
         </span>
       )}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-        <div className="min-w-0">
-          <p className="text-[17px] font-bold sm:text-lg">{itemTitle(item)}</p>
-          {item.note && item.place_name && <p className="mt-1 text-[15px] text-ink-2">{item.note}</p>}
-        </div>
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          {tag && <Chip tone={tag.tone} className="!px-2.5 !py-0.5 !text-[13px]">{tag.label}</Chip>}
-          <p className="text-sm text-ink-3">{[duration, cost].filter(Boolean).join(' · ')}</p>
-        </div>
+      <div className="min-w-0 flex-1 py-1">
+        <p className="eyebrow text-terracotta">{TYPE_LABEL[item.type] ?? 'Stop'}</p>
+        <p className="mt-1.5 text-lg leading-snug font-medium">{itemTitle(item)}</p>
+        {item.note && item.place_name && <p className="mt-1 line-clamp-2 text-sm text-ink-2">{item.note}</p>}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      <div className="flex shrink-0 flex-col items-end gap-2 self-stretch py-2 pr-1">
+        <p className="text-sm font-medium tabular-nums">{item.cost ? formatEgp(item.cost) : 'Free'}</p>
+        {actions}
+      </div>
+    </div>
+  )
+}
+
+function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
+  const hotel = day.hotel
+  if (!hotel)
+    return (
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-muted p-5">
+        <p className="flex items-center gap-3 text-[15px] text-ink-2">
+          <Icon name="bed" size={20} /> No hotel picked for this night yet.
+        </p>
+        {action}
+      </div>
+    )
+  const extras = [BOARD[hotel.board] ?? (hotel.breakfast_included ? 'Breakfast' : null), hotel.free_cancellation && 'Free cancellation', hotel.airport_pickup && 'Airport pickup']
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-5 rounded-[20px] bg-muted p-2.5 pr-5 sm:flex-nowrap">
+      <img src={hotelPhoto(hotel.hotel_id)} alt="" className="h-[90px] w-[120px] shrink-0 rounded-xl object-cover" />
+      <div className="min-w-0 flex-1">
+        <p className="eyebrow text-ink-3">Tonight</p>
+        <p className="mt-1.5 text-lg font-medium">
+          {hotel.hotel_name}
+          {hotel.stars ? <span className="ml-2 text-base tracking-wider text-ink">{'★'.repeat(hotel.stars)}</span> : null}
+        </p>
+        <p className="mt-1 text-sm text-ink-2">
+          {[hotel.room_type, extras, `by ${hotel.company_name}`].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        <p className="text-lg font-medium">
+          {formatEgp(hotel.price_per_night)} <span className="text-xs font-normal text-ink-3">/ night</span>
+        </p>
+        {action}
+      </div>
     </div>
   )
 }
@@ -182,80 +222,40 @@ function StopRow({ item, actions }: { item: TripItem; actions?: ReactNode }) {
 function CostCard({ trip }: { trip: TripViewData }) {
   const cost = costBreakdown(trip.itinerary, trip.total_cost)
   const rows = [
-    { label: `Hotels · ${plural(cost.nights, 'night')}`, value: cost.hotels, color: 'bg-terracotta' },
-    { label: 'Tickets', value: cost.tickets, color: 'bg-nile' },
-    { label: 'Other', value: cost.other, color: 'bg-gold' },
+    { label: `Hotels · ${plural(cost.nights, 'night')}`, value: cost.hotels },
+    { label: 'Tickets', value: cost.tickets },
+    { label: 'Food, transport & extras', value: cost.other },
   ].filter((r) => r.value > 0)
   const budget = trip.budget_total ?? null
+  const used = budget ? Math.min(1, trip.total_cost / budget) : null
 
   return (
-    <section className="rounded-[22px] border border-line bg-card p-6">
-      <p className="text-[15px] font-semibold text-ink-2">Estimated cost per person</p>
-      <p className="mt-2 font-display text-[40px] leading-none">{formatEgp(trip.total_cost)}</p>
-      {rows.length > 0 && (
-        <div className="mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-track">
-          {rows.map((r) => (
-            <span key={r.label} className={r.color} style={{ width: `${(r.value / Math.max(cost.total, 1)) * 100}%` }} />
-          ))}
+    <section className="rounded-[20px] border border-line bg-card p-6">
+      <p className="text-sm text-ink-2">Estimated cost per person</p>
+      <p className="mt-4 flex flex-wrap items-baseline gap-2">
+        <span className="font-display text-[40px] leading-none">{formatEgp(trip.total_cost)}</span>
+        {budget && <span className="text-sm text-ink-3">of {formatNumber(budget)}</span>}
+      </p>
+      {used !== null && (
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-track">
+          <span className={`block h-full rounded-full ${trip.over_budget ? 'bg-terracotta' : 'bg-nile'}`} style={{ width: `${used * 100}%` }} />
         </div>
       )}
-      <dl className="mt-4 space-y-2 text-[15px]">
+      <dl className="mt-4 divide-y divide-line text-sm">
         {rows.map((r) => (
-          <div key={r.label} className="flex items-center justify-between">
-            <dt className="flex items-center gap-2.5">
-              <span className={`size-2.5 rounded-sm ${r.color}`} />
-              {r.label}
-            </dt>
-            <dd className="font-semibold tabular-nums">{formatNumber(r.value)}</dd>
+          <div key={r.label} className="flex items-center justify-between py-2.5">
+            <dt className="text-ink-2">{r.label}</dt>
+            <dd className="font-medium tabular-nums">{formatEgp(r.value)}</dd>
           </div>
         ))}
       </dl>
-      {budget !== null && (
-        <p
-          className={`mt-4 flex gap-2 rounded-xl px-3.5 py-3 text-sm ${
-            trip.over_budget ? 'bg-terracotta-soft text-terracotta-strong' : 'bg-nile-soft text-nile-strong'
-          }`}
-        >
-          <Icon name={trip.over_budget ? 'alert' : 'check'} size={16} className="mt-0.5" />
-          {trip.over_budget
-            ? `${formatEgp(trip.total_cost - budget)} over your ${formatEgp(budget)} budget.`
-            : `Within your ${formatEgp(budget)} budget.`}
+      {trip.over_budget && budget && (
+        <p className="mt-3 flex gap-2 rounded-xl bg-terracotta-soft px-3.5 py-3 text-sm text-terracotta-strong">
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+          {formatEgp(trip.total_cost - budget)} over your budget.
         </p>
       )}
-      <p className="mt-4 text-[13px] text-ink-3">Estimates. Final prices are confirmed when you book.</p>
-    </section>
-  )
-}
-
-function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
-  const hotel = day.hotel
-  return (
-    <section className="relative flex gap-4 rounded-[22px] border border-line bg-card p-5">
-      {action && <div className="absolute top-4 right-4">{action}</div>}
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-nile-soft text-nile">
-        <Icon name="bed" size={22} />
-      </span>
-      <div className="min-w-0">
-        <p className="pr-16 text-sm text-ink-3">Tonight · Day {day.day_number}</p>
-        {hotel ? (
-          <>
-            <p className="mt-0.5 text-[17px] font-bold">
-              {hotel.hotel_name}
-              {hotel.stars ? <span className="ml-1.5 text-sm font-semibold text-gold">{'★'.repeat(hotel.stars)}</span> : null}
-            </p>
-            <p className="mt-1 text-sm text-ink-2">
-              via {hotel.company_name} · {formatEgp(hotel.price_per_night)} / night
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              <Chip className="!px-2.5 !py-0.5 !text-[13px]">{hotel.room_type}</Chip>
-              {hotel.breakfast_included && <Chip tone="gold" className="!px-2.5 !py-0.5 !text-[13px]">Breakfast</Chip>}
-              {hotel.free_cancellation && <Chip tone="nile" className="!px-2.5 !py-0.5 !text-[13px]">Free cancellation</Chip>}
-            </div>
-          </>
-        ) : (
-          <p className="mt-0.5 text-[15px] text-ink-2">No hotel picked for this night yet.</p>
-        )}
-      </div>
+      <p className="mt-3 text-xs text-ink-4">Estimates. Final prices are confirmed when you book.</p>
     </section>
   )
 }
