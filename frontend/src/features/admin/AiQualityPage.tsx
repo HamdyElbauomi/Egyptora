@@ -107,7 +107,9 @@ function SearchReview() {
                 <li key={q.id}>
                   <button type="button" onClick={() => setSelectedId(q.id)} className={rowClass(selected?.id === q.id)}>
                     <span className="flex flex-wrap items-center gap-2 text-[13px]">
-                      <span className={`rounded-full px-2.5 py-0.5 font-semibold ${QUERY_CHIP[q.status] ?? QUERY_CHIP.flagged}`}>{QUERY_LABEL[q.status] ?? q.status}</span>
+                      <span className={`rounded-full px-2.5 py-0.5 font-semibold ${QUERY_CHIP[q.status] ?? QUERY_CHIP.flagged}`}>
+                        {QUERY_LABEL[q.status] ?? q.status}
+                      </span>
                       {q.fixed_sql && <span className="rounded-full bg-muted px-2.5 py-0.5 font-semibold text-ink-2">Fixed</span>}
                       {q.in_training && <span className="rounded-full bg-nile-soft px-2.5 py-0.5 font-semibold text-nile-strong">In training</span>}
                       <span className="text-ink-3">{formatDate(q.created_at.slice(0, 10))}</span>
@@ -181,7 +183,12 @@ function QueryPanel({ query }: { query: NLQuery }) {
           <span className="inline-flex items-center gap-1 rounded-full bg-nile-soft px-2.5 py-1 font-semibold text-nile-strong">
             <Icon name="check" size={14} /> Returns {plural(fix.data.result_count, 'hotel')}
           </span>
-          <span className="text-ink-2">{fix.data.preview.map((h) => h.hotel_name).slice(0, 3).join(', ')}</span>
+          <span className="text-ink-2">
+            {fix.data.preview
+              .map((h) => h.hotel_name)
+              .slice(0, 3)
+              .join(', ')}
+          </span>
         </p>
       )}
       <div className="mt-5 flex flex-wrap gap-3">
@@ -190,7 +197,9 @@ function QueryPanel({ query }: { query: NLQuery }) {
           leadingIcon="code"
           loading={fix.isPending}
           disabled={!sql.trim()}
-          onClick={() => fix.mutate({ id: query.id, sql: sql.trim() }, { onSuccess: () => toast('Fix saved and tested'), onError: (e) => toast(e.message, 'error') })}
+          onClick={() =>
+            fix.mutate({ id: query.id, sql: sql.trim() }, { onSuccess: () => toast('Fix saved and tested'), onError: (e) => toast(e.message, 'error') })
+          }
         >
           Test & save fix
         </Button>
@@ -228,8 +237,8 @@ function ChatMetrics({ metrics }: { metrics: Metrics }) {
         ))}
       </dl>
       <p className="mt-5 text-sm text-ink-3">
-        A change the traveler keeps means the agent understood them. A low keep rate points to requests the agent misreads — read those
-        trips’ chats to find the pattern.
+        A change the traveler keeps means the agent understood them. A low keep rate points to requests the agent misreads — read those trips’ chats to find the
+        pattern.
       </p>
     </div>
   )
@@ -279,7 +288,10 @@ function ScanCard({ scan }: { scan: AdminScan }) {
           Guess: <strong>{scan.place_name ?? 'nothing'}</strong>
           {scan.confidence !== null && scan.confidence !== undefined ? ` · ${Math.round(scan.confidence * 100)}%` : ''}
         </p>
-        <p className="text-[13px] text-ink-3">{formatDate(scan.created_at.slice(0, 10), true)}{scan.labeled ? ' · labeled' : ''}</p>
+        <p className="text-[13px] text-ink-3">
+          {formatDate(scan.created_at.slice(0, 10), true)}
+          {scan.labeled ? ' · labeled' : ''}
+        </p>
         <label className="mt-3 block text-sm font-semibold text-ink-2">
           It shows
           <select
@@ -333,7 +345,11 @@ function Training() {
             <li key={ex.id} className="border-t border-line py-4 first:border-t-0">
               <div className="flex items-start justify-between gap-3">
                 <p className="font-semibold">“{ex.question}”</p>
-                <Button size="sm" variant="ghost" onClick={() => remove.mutate(ex.id, { onSuccess: () => toast('Example removed'), onError: (e) => toast(e.message, 'error') })}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => remove.mutate(ex.id, { onSuccess: () => toast('Example removed'), onError: (e) => toast(e.message, 'error') })}
+                >
                   Remove
                 </Button>
               </div>

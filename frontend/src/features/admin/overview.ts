@@ -25,6 +25,9 @@ export function reportCsv(s: Stats): string {
     ['Companies pending', s.companies.pending],
     ['Live offers', s.offers.active],
     ['Nights booked in trips', s.offers.nights_booked_in_trips],
+    ['Bookings', s.bookings.total],
+    ['Bookings paid', s.bookings.paid],
+    ['Paid revenue (EGP)', s.bookings.paid_revenue],
     ['Reviews', s.reviews.total],
     ['Average rating', s.reviews.average_rating ?? ''],
     ['Hotel search success', s.ai.search_success_rate ?? ''],
@@ -35,4 +38,3 @@ export function reportCsv(s: Stats): string {
   ]
   return ['metric,value', ...rows.map(([k, v]) => `"${k}",${v}`)].join('\n') + '\n'
 }
-

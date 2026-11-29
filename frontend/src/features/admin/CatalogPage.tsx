@@ -74,7 +74,9 @@ export function CatalogPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold">{i.name}</span>
-                    <span className={`block truncate text-[13px] ${i.description ? 'text-ink-3' : 'text-terracotta'}`}>{i.description ?? 'No description yet'}</span>
+                    <span className={`block truncate text-[13px] ${i.description ? 'text-ink-3' : 'text-terracotta'}`}>
+                      {i.description ?? 'No description yet'}
+                    </span>
                   </span>
                   <Button size="sm" variant="ghost" onClick={() => setInterest(i)}>
                     Edit
@@ -89,7 +91,12 @@ export function CatalogPage() {
       <Dialog open={city !== null} onClose={() => setCity(null)} title={city === 'new' ? 'Add a city' : `Edit ${city?.name ?? ''}`}>
         {city !== null && <CityForm city={city === 'new' ? undefined : city} onDone={() => setCity(null)} />}
       </Dialog>
-      <Dialog open={interest !== null} onClose={() => setInterest(null)} title={interest === 'new' ? 'Add an interest' : `Edit ${interest?.name ?? ''}`} size="lg">
+      <Dialog
+        open={interest !== null}
+        onClose={() => setInterest(null)}
+        title={interest === 'new' ? 'Add an interest' : `Edit ${interest?.name ?? ''}`}
+        size="lg"
+      >
         {interest !== null && <InterestForm interest={interest === 'new' ? undefined : interest} onDone={() => setInterest(null)} />}
       </Dialog>
     </>
@@ -111,7 +118,10 @@ function CityForm({ city, onDone }: { city?: City; onDone: () => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     save.mutate(
-      { id: city?.id, body: { name: v.name.trim(), description: v.description.trim() || null, image_url: v.image_url.trim() || null, lat: num(v.lat), lng: num(v.lng) } },
+      {
+        id: city?.id,
+        body: { name: v.name.trim(), description: v.description.trim() || null, image_url: v.image_url.trim() || null, lat: num(v.lat), lng: num(v.lng) },
+      },
       { onSuccess: () => (toast(city ? 'City saved' : 'City added'), onDone()), onError: (err) => toast(err.message, 'error') },
     )
   }
@@ -153,7 +163,14 @@ function InterestForm({ interest, onDone }: { interest?: Interest; onDone: () =>
     <form onSubmit={submit} className="grid gap-5 sm:grid-cols-[1fr_220px]">
       <div className="flex flex-col gap-4">
         <TextField label="Name" required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        <TextField label="Description" maxLength={160} placeholder="Temples, tombs and the pyramids" hint="One short line under the name" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <TextField
+          label="Description"
+          maxLength={160}
+          placeholder="Temples, tombs and the pyramids"
+          hint="One short line under the name"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
         <fieldset>
           <legend className="mb-2 text-[15px] font-semibold text-ink-2">Icon</legend>
           <div role="radiogroup" className="grid grid-cols-7 gap-2 sm:grid-cols-10">

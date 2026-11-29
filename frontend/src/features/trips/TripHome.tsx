@@ -8,7 +8,7 @@ import {
   type TripDay,
   type TripItem,
 } from '@/api/queries'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Menu } from '@/components/ui/Menu'
 import { useToast } from '@/components/ui/Toast'
@@ -80,9 +80,16 @@ export function TripHome() {
           />
         )}
         hotelAction={(day) => (
-          <Button size="sm" variant="outline" onClick={() => setHotelFor(day)}>
-            {day.hotel ? 'Change hotel' : 'Choose a hotel'}
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setHotelFor(day)}>
+              {day.hotel ? 'Change hotel' : 'Choose a hotel'}
+            </Button>
+            {day.hotel && (
+              <ButtonLink size="sm" to={`/trips/${trip.id}/hotels/${day.hotel.hotel_id}`}>
+                Book
+              </ButtonLink>
+            )}
+          </div>
         )}
         aside={
           <>

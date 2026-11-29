@@ -42,7 +42,7 @@ export function HotelPage() {
   const inTripCity = trip?.itinerary.some((d) => d.city_id === h.city_id)
 
   return (
-    <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-10 sm:px-12 lg:grid-cols-[520px_minmax(0,1fr)] lg:gap-12 lg:px-24">
+    <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] gap-10 px-4 py-10 sm:px-12 lg:grid-cols-[520px_minmax(0,1fr)] lg:gap-12 lg:px-24">
       <div>
         <Link to={back} className="flex items-center gap-2 text-sm text-ink-2 hover:text-ink">
           <Icon name="arrowL" size={18} /> Back to results

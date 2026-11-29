@@ -15,7 +15,8 @@ import { ConfirmDialog } from '../trips/edit/ConfirmDialog'
 import { card, rowClass } from './styles'
 import { AdminHeader, Tabs } from './ui'
 
-const HOTEL_TEMPLATE = 'city,name,stars,address,lat,lng,description,amenities,image_url\nLuxor,Theban Palms Hotel,4,"Corniche El Nile, Luxor",25.70,32.64,Nile views,pool;wifi;breakfast,\n'
+const HOTEL_TEMPLATE =
+  'city,name,stars,address,lat,lng,description,amenities,image_url\nLuxor,Theban Palms Hotel,4,"Corniche El Nile, Luxor",25.70,32.64,Nile views,pool;wifi;breakfast,\n'
 
 /** A3 · One hotel catalog; companies compete with offers on each hotel. */
 export function HotelsPage() {
@@ -75,7 +76,12 @@ function HotelsTab() {
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-line bg-card px-3 sm:max-w-xs">
             <Icon name="search" size={16} className="text-ink-3" />
             <span className="sr-only">Search hotels</span>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search hotels" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search hotels"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
           </label>
           <select
             aria-label="City"
@@ -101,7 +107,11 @@ function HotelsTab() {
             <ul>
               {list.map((h) => (
                 <li key={h.id}>
-                  <button type="button" onClick={() => setSelectedId(h.id)} className={`${rowClass(selected?.id === h.id)} grid grid-cols-[1fr_60px_100px] items-center gap-3`}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(h.id)}
+                    className={`${rowClass(selected?.id === h.id)} grid grid-cols-[1fr_60px_100px] items-center gap-3`}
+                  >
                     <span className="min-w-0">
                       <span className="block truncate font-bold">{h.name}</span>
                       <span className="block text-[13px] text-ink-3">
@@ -177,9 +187,7 @@ function HotelPanel({ hotel }: { hotel: HotelCard }) {
         title={`Delete ${hotel.name}?`}
         confirmLabel="Delete hotel"
         busy={remove.isPending}
-        onConfirm={() =>
-          remove.mutate(hotel.id, { onSuccess: () => (toast('Hotel deleted'), setDeleting(false)), onError: (e) => toast(e.message, 'error') })
-        }
+        onConfirm={() => remove.mutate(hotel.id, { onSuccess: () => (toast('Hotel deleted'), setDeleting(false)), onError: (e) => toast(e.message, 'error') })}
       >
         The hotel and its offers leave the catalog. Hotels already picked in trips can’t be deleted.
       </ConfirmDialog>
@@ -208,21 +216,39 @@ function OfferRows({ offers, showHotel = false }: { offers: AdminOffer[]; showHo
               </p>
               {o.flag_reason && <p className="text-[13px] text-terracotta">Flagged: {o.flag_reason}</p>}
             </div>
-            {o.price_check === 'low' && <span className="rounded-full bg-terracotta-soft px-2.5 py-0.5 text-[12px] font-semibold text-terracotta-strong">Check price</span>}
+            {o.price_check === 'low' && (
+              <span className="rounded-full bg-terracotta-soft px-2.5 py-0.5 text-[12px] font-semibold text-terracotta-strong">Check price</span>
+            )}
             <span className="font-bold whitespace-nowrap">{formatEgp(o.price_per_night)}</span>
             {o.status === 'flagged' ? (
-              <Button size="sm" variant="outline" loading={flag.isPending && flag.variables?.id === o.id} onClick={() => flag.mutate({ id: o.id, reason: null }, { onSuccess: () => toast('Offer is live again'), onError: (e) => toast(e.message, 'error') })}>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={flag.isPending && flag.variables?.id === o.id}
+                onClick={() =>
+                  flag.mutate({ id: o.id, reason: null }, { onSuccess: () => toast('Offer is live again'), onError: (e) => toast(e.message, 'error') })
+                }
+              >
                 Unflag
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => (setFlagging(o), setReason(o.price_check === 'low' ? 'Price looks too low compared with the market' : ''))}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => (setFlagging(o), setReason(o.price_check === 'low' ? 'Price looks too low compared with the market' : ''))}
+              >
                 Flag
               </Button>
             )}
           </li>
         ))}
       </ul>
-      <Dialog open={flagging !== null} onClose={() => setFlagging(null)} title="Flag this offer?" description="Flagged offers are hidden from travelers. The company sees the reason.">
+      <Dialog
+        open={flagging !== null}
+        onClose={() => setFlagging(null)}
+        title="Flag this offer?"
+        description="Flagged offers are hidden from travelers. The company sees the reason."
+      >
         <TextArea label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="mt-4 flex justify-end gap-3">
           <Button variant="outline" onClick={() => setFlagging(null)}>
@@ -233,7 +259,10 @@ function OfferRows({ offers, showHotel = false }: { offers: AdminOffer[]; showHo
             disabled={reason.trim().length < 5}
             onClick={() =>
               flagging &&
-              flag.mutate({ id: flagging.id, reason: reason.trim() }, { onSuccess: () => (toast('Offer flagged'), setFlagging(null)), onError: (e) => toast(e.message, 'error') })
+              flag.mutate(
+                { id: flagging.id, reason: reason.trim() },
+                { onSuccess: () => (toast('Offer flagged'), setFlagging(null)), onError: (e) => toast(e.message, 'error') },
+              )
             }
           >
             Flag offer
@@ -291,12 +320,18 @@ function HotelForm({ hotel, onDone }: { hotel?: HotelCard; onDone: () => void })
       stars: num(v.stars),
       address: v.address.trim() || null,
       description: v.description.trim() || null,
-      amenities: v.amenities.split(',').map((a) => a.trim()).filter(Boolean),
+      amenities: v.amenities
+        .split(',')
+        .map((a) => a.trim())
+        .filter(Boolean),
       image_url: v.image_url.trim() || null,
       lat: num(v.lat),
       lng: num(v.lng),
     }
-    save.mutate({ id: hotel?.id, body }, { onSuccess: () => (toast(hotel ? 'Hotel saved' : 'Hotel added'), onDone()), onError: (err) => toast(err.message, 'error') })
+    save.mutate(
+      { id: hotel?.id, body },
+      { onSuccess: () => (toast(hotel ? 'Hotel saved' : 'Hotel added'), onDone()), onError: (err) => toast(err.message, 'error') },
+    )
   }
 
   return (
@@ -318,7 +353,13 @@ function HotelForm({ hotel, onDone }: { hotel?: HotelCard; onDone: () => void })
         ))}
       </Select>
       <TextField label="Address" value={v.address} onChange={set('address')} />
-      <TextField className="sm:col-span-2" label="Amenities" hint="Separated by commas: pool, wifi, breakfast" value={v.amenities} onChange={set('amenities')} />
+      <TextField
+        className="sm:col-span-2"
+        label="Amenities"
+        hint="Separated by commas: pool, wifi, breakfast"
+        value={v.amenities}
+        onChange={set('amenities')}
+      />
       <div className="sm:col-span-2">
         <TextArea label="Description" value={v.description} onChange={set('description')} />
       </div>
@@ -343,7 +384,12 @@ function ImportHotels({ open, onClose }: { open: boolean; onClose: () => void })
   const imp = useImportHotels()
   const input = useRef<HTMLInputElement>(null)
   return (
-    <Dialog open={open} onClose={onClose} title="Import hotels from a CSV" description="Only city (a city name) and name are required. Hotels that already exist are skipped, so uploading again is safe.">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Import hotels from a CSV"
+      description="Only city (a city name) and name are required. Hotels that already exist are skipped, so uploading again is safe."
+    >
       {imp.isError && <p className="rounded-xl bg-terracotta-soft px-4 py-3 text-sm whitespace-pre-line text-terracotta-strong">{imp.error.message}</p>}
       {imp.isSuccess && (
         <p className="rounded-xl bg-nile-soft px-4 py-3 text-sm text-nile-strong">

@@ -6,9 +6,11 @@ import { initials } from '@/lib/format'
 const NAV: PortalNavItem[] = [
   { to: '/admin', label: 'Overview', icon: 'chart', end: true },
   { to: '/admin/companies', label: 'Companies', icon: 'shield' },
+  { to: '/admin/bookings', label: 'Bookings', icon: 'cal' },
   { to: '/admin/hotels', label: 'Hotels & offers', icon: 'bed' },
   { to: '/admin/places', label: 'Places & monuments', icon: 'history' },
   { to: '/admin/catalog', label: 'Catalog', icon: 'list' },
+  { to: '/admin/ready-trips', label: 'Ready-made trips', icon: 'bookmark' },
   { to: '/admin/ai', label: 'AI quality', icon: 'spark' },
 ]
 

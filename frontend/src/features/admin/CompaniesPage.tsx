@@ -56,7 +56,12 @@ export function CompaniesPage() {
               <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-xl border-[1.5px] border-line bg-card px-3 sm:w-56">
                 <Icon name="search" size={16} className="text-ink-3" />
                 <span className="sr-only">Search companies</span>
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search companies" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search companies"
+                  className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                />
               </label>
             </div>
             {list.isPending ? (
@@ -69,17 +74,25 @@ export function CompaniesPage() {
               <ul>
                 {rows.map((c) => (
                   <li key={c.id}>
-                    <button type="button" onClick={() => setSelectedId(c.id)} className={`${rowClass(selected?.id === c.id)} grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_110px_90px_110px]`}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(c.id)}
+                      className={`${rowClass(selected?.id === c.id)} grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_110px_90px_110px]`}
+                    >
                       <span className="min-w-0">
                         <span className="block truncate font-bold">{c.name}</span>
                         <span className="block truncate text-[13px] text-ink-3">{c.owner_email}</span>
                       </span>
                       <span className="hidden self-center sm:block">
-                        <span className={`rounded-full px-2.5 py-1 text-[13px] font-semibold ${c.license_doc_url ? 'bg-nile-soft text-nile-strong' : 'bg-terracotta-soft text-terracotta-strong'}`}>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[13px] font-semibold ${c.license_doc_url ? 'bg-nile-soft text-nile-strong' : 'bg-terracotta-soft text-terracotta-strong'}`}
+                        >
                           {c.license_doc_url ? 'License' : 'Missing'}
                         </span>
                       </span>
-                      <span className="hidden self-center text-sm sm:block">{c.trust_score ? `★ ${c.trust_score.toFixed(1)}` : c.google_rating ? `G ${c.google_rating}` : '—'}</span>
+                      <span className="hidden self-center text-sm sm:block">
+                        {c.trust_score ? `★ ${c.trust_score.toFixed(1)}` : c.google_rating ? `G ${c.google_rating}` : '—'}
+                      </span>
                       <span className="self-center text-right text-sm text-ink-2">{formatDate(c.created_at.slice(0, 10))}</span>
                     </button>
                   </li>
@@ -132,7 +145,10 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
       <p className="mt-1 text-sm text-ink-2">
         {company.owner_name} · {company.owner_email} · applied {formatDate(company.created_at.slice(0, 10), true)}
       </p>
-      <p className="mt-1 text-sm text-ink-3">License no. {company.license_no ?? '—'}{company.phone ? ` · ${company.phone}` : ''}</p>
+      <p className="mt-1 text-sm text-ink-3">
+        License no. {company.license_no ?? '—'}
+        {company.phone ? ` · ${company.phone}` : ''}
+      </p>
       {links.length > 0 && (
         <p className="mt-3 flex flex-wrap gap-4 text-sm">
           {links.map(([label, url]) => (
@@ -142,7 +158,9 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
           ))}
         </p>
       )}
-      {company.reject_reason && <p className="mt-3 rounded-xl bg-terracotta-soft px-3.5 py-2.5 text-sm text-terracotta-strong">Last reason: {company.reject_reason}</p>}
+      {company.reject_reason && (
+        <p className="mt-3 rounded-xl bg-terracotta-soft px-3.5 py-2.5 text-sm text-terracotta-strong">Last reason: {company.reject_reason}</p>
+      )}
 
       {company.status === 'approved' ? (
         <dl className="mt-5 grid grid-cols-2 gap-3">
@@ -166,12 +184,27 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
             Tourism license checked and valid
           </label>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <TextField label="Google rating" inputMode="decimal" placeholder="4.5" value={google} onChange={(e) => setGoogle(e.target.value)} error={badGoogle ? '0 to 5' : undefined} />
+            <TextField
+              label="Google rating"
+              inputMode="decimal"
+              placeholder="4.5"
+              value={google}
+              onChange={(e) => setGoogle(e.target.value)}
+              error={badGoogle ? '0 to 5' : undefined}
+            />
             <TextField label="Years in business" inputMode="numeric" value={years} onChange={(e) => setYears(e.target.value.replace(/\D/g, ''))} />
           </div>
           <label className="mt-4 block text-[15px] font-semibold text-ink-2">
             Social pages: {social} / 5
-            <input type="range" min={0} max={5} step={1} value={social} onChange={(e) => setSocial(Number(e.target.value))} className="mt-2 w-full accent-[#2e6a58]" />
+            <input
+              type="range"
+              min={0}
+              max={5}
+              step={1}
+              value={social}
+              onChange={(e) => setSocial(Number(e.target.value))}
+              className="mt-2 w-full accent-[#2e6a58]"
+            />
           </label>
 
           <p className="mt-5 text-[12px] font-bold tracking-[0.08em] text-ink-3">REVIEW ANALYSIS (AI)</p>
@@ -187,7 +220,13 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
             disabled={!reviews.trim()}
             onClick={() =>
               analyze.mutate(
-                { id: company.id, reviews: reviews.split('\n').map((r) => r.trim()).filter(Boolean) },
+                {
+                  id: company.id,
+                  reviews: reviews
+                    .split('\n')
+                    .map((r) => r.trim())
+                    .filter(Boolean),
+                },
                 { onError: (e) => toast(e.message, 'error') },
               )
             }
@@ -197,7 +236,9 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
           {analyze.data && (
             <div className="mt-3 rounded-2xl bg-raised p-4 text-sm">
               <p>
-                <span className="rounded-full bg-nile-soft px-2.5 py-0.5 font-semibold text-nile-strong">{Math.round(analyze.data.positive_share * 100)}% positive</span>
+                <span className="rounded-full bg-nile-soft px-2.5 py-0.5 font-semibold text-nile-strong">
+                  {Math.round(analyze.data.positive_share * 100)}% positive
+                </span>
                 {analyze.data.top_complaints.length > 0 && <span className="ml-2 text-ink-2">Complaints: {analyze.data.top_complaints.join(' · ')}</span>}
               </p>
               <button type="button" onClick={() => setSocial(analyze.data!.suggested_social_presence)} className="mt-2 font-bold text-terracotta">
@@ -215,7 +256,10 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
             disabled={!license || badGoogle || approve.isPending}
             onClick={() =>
               approve.mutate(
-                { id: company.id, body: { license_verified: license, google_rating: googleNum, years_active: years ? Number(years) : null, social_presence: social } },
+                {
+                  id: company.id,
+                  body: { license_verified: license, google_rating: googleNum, years_active: years ? Number(years) : null, social_presence: social },
+                },
                 {
                   onSuccess: (r) => toast(`${company.name} approved · starting trust ${r.initial_score.toFixed(1)}`),
                   onError: (e) => toast(e.message, 'error'),
@@ -240,7 +284,12 @@ function CompanyPanel({ company }: { company: AdminCompany }) {
       </div>
       {canApprove && !license && <p className="mt-2 text-[13px] text-ink-3">Tick the license check to approve.</p>}
 
-      <Dialog open={rejecting} onClose={() => setRejecting(false)} title={`Reject ${company.name}?`} description="The company sees this reason and can upload a new license.">
+      <Dialog
+        open={rejecting}
+        onClose={() => setRejecting(false)}
+        title={`Reject ${company.name}?`}
+        description="The company sees this reason and can upload a new license."
+      >
         <TextArea label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. The license photo is unreadable" />
         <div className="mt-4 flex justify-end gap-3">
           <Button variant="outline" onClick={() => setRejecting(false)}>

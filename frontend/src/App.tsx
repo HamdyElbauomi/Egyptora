@@ -31,6 +31,8 @@ import { CompaniesPage } from '@/features/admin/CompaniesPage'
 import { HotelsPage as AdminHotelsPage } from '@/features/admin/HotelsPage'
 import { OverviewPage } from '@/features/admin/OverviewPage'
 import { PlacesPage } from '@/features/admin/PlacesPage'
+import { BookingsPage as AdminBookingsPage } from '@/features/admin/BookingsPage'
+import { ReadyTripsPage } from '@/features/admin/ReadyTripsPage'
 import { CompanyPage } from '@/features/companies/CompanyPage'
 import { HotelsPage } from '@/features/hotels/HotelsPage'
 import { HotelPage } from '@/features/hotels/HotelPage'
@@ -148,6 +150,8 @@ export default function App() {
                 <Route path="hotels" element={<AdminHotelsPage />} />
                 <Route path="places" element={<PlacesPage />} />
                 <Route path="catalog" element={<CatalogPage />} />
+                <Route path="bookings" element={<AdminBookingsPage />} />
+                <Route path="ready-trips" element={<ReadyTripsPage />} />
                 <Route path="ai" element={<AiQualityPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />

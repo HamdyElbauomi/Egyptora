@@ -68,7 +68,7 @@ export function CompanyPage() {
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-12 lg:grid-cols-2 lg:px-24">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] gap-10 px-4 py-12 sm:px-12 lg:grid-cols-2 lg:px-24">
         <section>
           <h2 className="font-display text-[32px]">Offers</h2>
           {live.length === 0 ? (
