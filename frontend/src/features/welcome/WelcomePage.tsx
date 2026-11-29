@@ -1,17 +1,31 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useLanding, type FeaturedOffer, type ReadyTrip } from '@/api/landing'
 import { useCities } from '@/api/queries'
 import { PublicFooter, PublicNav } from '@/components/layout/PublicNav'
 import { ButtonLink, Button } from '@/components/ui/Button'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { BUDGETS, loadDraft, saveDraft, type BudgetLevel } from '@/features/plan/draft'
-import { HERO, NILE_PHOTO, PHOTOS, SCAN_PHOTO } from '@/lib/photos'
+import { formatEgp, formatNumber } from '@/lib/format'
+import { HERO, NILE_PHOTO, PHOTOS, SCAN_PHOTO, cityPhoto, hotelPhoto } from '@/lib/photos'
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'spark', title: 'A full plan in seconds', text: 'Built from what you love' },
-  { icon: 'shield', title: 'Verified local companies', text: 'Every partner checked by our team' },
-  { icon: 'chart', title: 'Prices that compete', text: 'Several offers, one best price' },
+  {
+    icon: 'spark',
+    title: 'A full plan in seconds',
+    text: 'Built from what you love',
+  },
+  {
+    icon: 'shield',
+    title: 'Verified local companies',
+    text: 'Every partner checked by our team',
+  },
+  {
+    icon: 'chart',
+    title: 'Prices that compete',
+    text: 'Several offers, one best price',
+  },
   { icon: 'chat', title: 'Edit it by chatting', text: 'In Arabic or English' },
 ]
 
@@ -22,17 +36,41 @@ const STEPS = [
 ]
 
 const COLUMNS = [
-  { letter: 'E', city: 'Cairo', match: 'Cairo', note: 'Islamic Cairo · museums', photo: PHOTOS.cairo },
-  { letter: 'G', city: 'Giza', match: 'Cairo', note: 'Pyramids · the Sphinx', photo: PHOTOS.giza },
-  { letter: 'Y', city: 'Luxor', match: 'Luxor', note: 'Karnak · Valley of the Kings', photo: PHOTOS.luxor },
-  { letter: 'P', city: 'Aswan', match: 'Aswan', note: 'Philae · the Nile', photo: PHOTOS.aswan },
-  { letter: 'T', city: 'Hurghada', match: 'Hurghada', note: 'Red Sea · reefs', photo: PHOTOS.hurghada },
-]
-
-const TRIPS = [
-  { photo: PHOTOS.luxor, meta: '9 days · Cairo, Luxor, Aswan', title: 'Classic Egypt', text: 'Pyramids, temples and a felucca on the Nile — the trip most first-timers love.', days: 9, cities: ['Cairo', 'Luxor', 'Aswan'] },
-  { photo: PHOTOS.hurghada, meta: '7 days · Luxor, Aswan, Hurghada', title: 'Nile & Red Sea', text: 'Three days of temples, then four of reefs and quiet beaches.', days: 7, cities: ['Luxor', 'Aswan', 'Hurghada'] },
-  { photo: PHOTOS.cairo, meta: '3 days · Cairo & Giza', title: 'Cairo long weekend', text: 'Old Cairo, Khan el-Khalili and the pyramids at sunrise.', days: 3, cities: ['Cairo'] },
+  {
+    letter: 'E',
+    city: 'Cairo',
+    match: 'Cairo',
+    note: 'Islamic Cairo · museums',
+    photo: PHOTOS.cairo,
+  },
+  {
+    letter: 'G',
+    city: 'Giza',
+    match: 'Cairo',
+    note: 'Pyramids · the Sphinx',
+    photo: PHOTOS.giza,
+  },
+  {
+    letter: 'Y',
+    city: 'Luxor',
+    match: 'Luxor',
+    note: 'Karnak · Valley of the Kings',
+    photo: PHOTOS.luxor,
+  },
+  {
+    letter: 'P',
+    city: 'Aswan',
+    match: 'Aswan',
+    note: 'Philae · the Nile',
+    photo: PHOTOS.aswan,
+  },
+  {
+    letter: 'T',
+    city: 'Hurghada',
+    match: 'Hurghada',
+    note: 'Red Sea · reefs',
+    photo: PHOTOS.hurghada,
+  },
 ]
 
 const DAY_OPTIONS = [3, 5, 7, 9, 12, 14]
@@ -57,16 +95,19 @@ export function WelcomePage() {
 function useStartPlan() {
   const navigate = useNavigate()
   const cities = useCities()
-  return (choice: { cityNames?: string[]; days?: number; budget?: BudgetLevel | null }) => {
+  return (choice: { cityNames?: string[]; cityIds?: number[]; interestIds?: number[]; days?: number; budget?: BudgetLevel | null }) => {
     const draft = loadDraft()
-    const ids = (choice.cityNames ?? [])
-      .map((n) => cities.data?.find((c) => c.name.toLowerCase().includes(n.toLowerCase()))?.id)
-      .filter((id): id is number => id !== undefined)
+    const ids =
+      choice.cityIds ??
+      (choice.cityNames ?? [])
+        .map((n) => cities.data?.find((c) => c.name.toLowerCase().includes(n.toLowerCase()))?.id)
+        .filter((id): id is number => id !== undefined)
     saveDraft({
       ...draft,
       ...(choice.days ? { days: choice.days } : {}),
       ...(choice.budget ? { budgetLevel: choice.budget } : {}),
-      ...(choice.cityNames ? { cityIds: ids, suggest: ids.length === 0 } : {}),
+      ...(choice.interestIds?.length ? { interestIds: choice.interestIds } : {}),
+      ...(choice.cityNames || choice.cityIds ? { cityIds: ids, suggest: ids.length === 0 } : {}),
     })
     navigate('/plan/interests')
   }
@@ -90,8 +131,8 @@ function Hero() {
             <em className="text-sand">around you.</em>
           </h1>
           <p className="mt-6 max-w-[560px] text-[17px] leading-relaxed text-on-dark-muted sm:text-lg">
-            Tell us what you love. Egyptora builds a day-by-day trip — places, timing and the best hotel offer for every night — and you
-            shape it just by chatting.
+            Tell us what you love. Egyptora builds a day-by-day trip — places, timing and the best hotel offer for every night — and you shape it just by
+            chatting.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink to="/plan" variant="accent" size="lg" icon="arrowR">
@@ -251,7 +292,21 @@ function HowItWorks() {
   )
 }
 
-function SectionHeader({ eyebrow, title, italic, aside, action, dark = false }: { eyebrow: string; title: string; italic: string; aside?: string; action?: React.ReactNode; dark?: boolean }) {
+function SectionHeader({
+  eyebrow,
+  title,
+  italic,
+  aside,
+  action,
+  dark = false,
+}: {
+  eyebrow: string
+  title: string
+  italic: string
+  aside?: string
+  action?: React.ReactNode
+  dark?: boolean
+}) {
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div>
@@ -296,7 +351,9 @@ function Destinations() {
               className={`group relative flex h-[480px] min-w-[220px] flex-1 snap-start flex-col items-center justify-center gap-4 bg-cover bg-center text-on-dark lg:h-[600px] ${
                 i > 0 ? 'border-l border-on-dark/35' : ''
               }`}
-              style={{ backgroundImage: `linear-gradient(180deg, rgba(23,18,13,.15), rgba(23,18,13,.55)), url("${c.photo}")` }}
+              style={{
+                backgroundImage: `linear-gradient(180deg, rgba(23,18,13,.15), rgba(23,18,13,.55)), url("${c.photo}")`,
+              }}
             >
               <span className="font-display text-[120px] leading-none transition-transform group-hover:-translate-y-1 lg:text-[150px]">{c.letter}</span>
               <span className="eyebrow">{c.city}</span>
@@ -311,6 +368,9 @@ function Destinations() {
 
 function ReadyTrips() {
   const start = useStartPlan()
+  const landing = useLanding()
+  const trips = landing.data?.ready_trips ?? []
+  if (landing.isSuccess && trips.length === 0) return null
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-12 lg:px-16 lg:py-24">
       <SectionHeader
@@ -325,24 +385,46 @@ function ReadyTrips() {
         }
       />
       <div className="mt-12 grid gap-8 md:grid-cols-3">
-        {TRIPS.map((t) => (
-          <article key={t.title} className="overflow-hidden rounded-[20px] border border-line bg-card shadow-card">
-            <img src={t.photo} alt="" className="h-[240px] w-full object-cover lg:h-[260px]" />
-            <div className="p-6">
-              <p className="eyebrow text-terracotta">{t.meta}</p>
-              <h3 className="mt-3 font-display text-2xl">{t.title}</h3>
-              <p className="mt-3 text-sm text-ink-2">{t.text}</p>
-              <div className="mt-5 flex items-center justify-between">
-                <span className="text-xs text-ink-4">Plan it in a minute</span>
-                <Button variant="outline" size="sm" icon="arrowR" onClick={() => start({ cityNames: t.cities, days: t.days })}>
-                  Use this plan
-                </Button>
-              </div>
-            </div>
-          </article>
-        ))}
+        {landing.isPending
+          ? [0, 1, 2].map((i) => <div key={i} className="h-[440px] animate-pulse rounded-[20px] bg-muted" />)
+          : trips.slice(0, 3).map((t) => (
+              <ReadyTripCard
+                key={t.id}
+                trip={t}
+                onUse={() =>
+                  start({
+                    cityIds: t.cities.map((c) => c.id),
+                    interestIds: t.interests.map((i) => i.id),
+                    days: t.days,
+                    budget: t.budget_level,
+                  })
+                }
+              />
+            ))}
       </div>
     </section>
+  )
+}
+
+function ReadyTripCard({ trip, onUse }: { trip: ReadyTrip; onUse: () => void }) {
+  const cities = trip.cities.map((c) => c.name).join(', ')
+  return (
+    <article className="flex flex-col overflow-hidden rounded-[20px] border border-line bg-card shadow-card">
+      <img src={trip.image_url || cityPhoto(trip.cities[trip.cities.length > 1 ? 1 : 0]?.name)} alt="" className="h-[240px] w-full object-cover lg:h-[260px]" />
+      <div className="flex flex-1 flex-col p-6">
+        <p className="eyebrow text-terracotta">
+          {trip.days} days · {cities}
+        </p>
+        <h3 className="mt-3 font-display text-2xl">{trip.title}</h3>
+        <p className="mt-3 text-sm text-ink-2">{trip.summary}</p>
+        <div className="mt-auto flex items-center justify-between pt-5">
+          <span className="text-xs text-ink-4">Plan it in a minute</span>
+          <Button variant="outline" size="sm" icon="arrowR" onClick={onUse}>
+            Use this plan
+          </Button>
+        </div>
+      </div>
+    </article>
   )
 }
 
@@ -351,7 +433,9 @@ function OfferBanner() {
     <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-12 lg:px-16 lg:pb-24">
       <div
         className="flex min-h-[420px] flex-col justify-center gap-10 rounded-[28px] bg-cover bg-center p-8 sm:p-16 lg:flex-row lg:items-center lg:justify-between"
-        style={{ backgroundImage: `linear-gradient(90deg, rgba(23,18,13,.82), rgba(23,18,13,.05)), url("${NILE_PHOTO}")` }}
+        style={{
+          backgroundImage: `linear-gradient(90deg, rgba(23,18,13,.82), rgba(23,18,13,.05)), url("${NILE_PHOTO}")`,
+        }}
       >
         <div className="max-w-[520px]">
           <Eyebrow tone="light">Hotels from verified companies</Eyebrow>
@@ -365,21 +449,66 @@ function OfferBanner() {
             Search hotels
           </ButtonLink>
         </div>
-        <div className="w-full max-w-[340px] rounded-[20px] bg-card p-6 shadow-float">
-          <div className="flex items-center justify-between">
-            <span className="rounded-full bg-nile-soft px-2 py-1 text-xs font-medium text-nile-strong">Best value</span>
-            <span className="flex items-center gap-1 text-sm font-semibold">
-              <Icon name="star" size={14} className="text-gold" /> 4.8
-            </span>
-          </div>
-          <p className="mt-3 font-display text-2xl">A Nile-view room</p>
-          <p className="mt-2 text-sm text-ink-2">Luxor · breakfast · free cancellation</p>
-          <p className="mt-3 text-sm text-ink-3">
-            Compared across <span className="font-semibold text-ink">every verified company</span> that sells it.
-          </p>
-        </div>
+        <OfferOfTheWeek />
       </div>
     </section>
+  )
+}
+
+const BOARD: Record<FeaturedOffer['board'], string> = {
+  room_only: 'room only',
+  breakfast: 'breakfast',
+  half_board: 'half board',
+  all_inclusive: 'all inclusive',
+}
+
+/** The real offer of the week from GET /landing; a generic card until a company has a live offer. */
+function OfferOfTheWeek() {
+  const offer = useLanding().data?.featured_offer
+  if (!offer) {
+    return (
+      <div className="w-full max-w-[340px] rounded-[20px] bg-card p-6 shadow-float">
+        <span className="rounded-full bg-nile-soft px-2 py-1 text-xs font-medium text-nile-strong">Best value</span>
+        <p className="mt-3 font-display text-2xl">A Nile-view room</p>
+        <p className="mt-3 text-sm text-ink-3">
+          Compared across <span className="font-semibold text-ink">every verified company</span> that sells it.
+        </p>
+      </div>
+    )
+  }
+  const details = [offer.city_name, BOARD[offer.board], offer.free_cancellation && 'free cancellation'].filter(Boolean).join(' · ')
+  return (
+    <Link
+      to={`/hotels?hotel=${offer.hotel_id}`}
+      className="block w-full max-w-[360px] overflow-hidden rounded-[20px] bg-card shadow-float transition-transform hover:-translate-y-0.5"
+    >
+      <img src={hotelPhoto(offer.hotel_id, offer.hotel_image_url)} alt="" className="h-36 w-full object-cover" />
+      <div className="p-6">
+        <div className="flex items-center justify-between gap-3">
+          <span className="eyebrow text-terracotta">Offer of the week</span>
+          {offer.is_best_value && <span className="rounded-full bg-nile-soft px-2 py-1 text-xs font-medium text-nile-strong">Best value</span>}
+        </div>
+        <p className="mt-3 font-display text-2xl leading-tight">{offer.hotel_name}</p>
+        <p className="mt-1.5 text-sm text-ink-2">
+          {offer.room_type} · {details}
+        </p>
+        <div className="mt-4 flex items-end justify-between gap-3 border-t border-line pt-4">
+          <div>
+            <p className="text-xs text-ink-4">from {offer.company.name}</p>
+            <p className="font-display text-[28px] leading-none">
+              {formatEgp(offer.price_per_night)}
+              <span className="font-sans text-sm text-ink-3"> /night</span>
+            </p>
+          </div>
+          {offer.saving_per_night > 0 && (
+            <p className="text-right text-xs text-ink-3">
+              <span className="block text-sm font-semibold text-nile-strong">save {formatNumber(offer.saving_per_night)}</span>
+              vs {offer.offers_count} offers
+            </p>
+          )}
+        </div>
+      </div>
+    </Link>
   )
 }
 
@@ -406,8 +535,8 @@ function ScanSection() {
             <em>Hear the story.</em>
           </h2>
           <p className="mt-6 max-w-[520px] text-lg leading-relaxed text-ink-2">
-            Take a photo of a major monument and Egyptora tells you what it is, when it was built and why it matters. Ask a follow-up — answers
-            come only from verified sources.
+            Take a photo of a major monument and Egyptora tells you what it is, when it was built and why it matters. Ask a follow-up — answers come only from
+            verified sources.
           </p>
           <ul className="mt-6 space-y-3">
             {['Recognises Egypt’s best-known monuments', 'Answers only from verified history', 'Works in Arabic and English'].map((t) => (
@@ -464,4 +593,3 @@ function Partners() {
     </section>
   )
 }
-
