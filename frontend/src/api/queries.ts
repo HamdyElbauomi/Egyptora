@@ -260,3 +260,15 @@ export function useShareTrip(tripId: number) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['summary', tripId] }),
   })
 }
+
+/** "Copy to my trips" on a shared trip: a new draft in the signed-in traveler's account. */
+export function useCopySharedTrip(token: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST('/api/v1/shared/{token}/copy', { params: { path: { token } } })),
+    onSuccess: (trip) => {
+      queryClient.setQueryData(['trip', trip.id], trip)
+      void queryClient.invalidateQueries({ queryKey: ['trips'] })
+    },
+  })
+}

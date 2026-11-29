@@ -53,3 +53,19 @@ export function useAddReview(companyId: number) {
       unwrap(await api.POST('/api/v1/companies/{company_id}/reviews', { params: { path: { company_id: companyId } }, body })),
   })
 }
+
+export function useHotel(hotelId: number) {
+  return useQuery({
+    queryKey: ['hotel', hotelId],
+    queryFn: async () => unwrap(await api.GET('/api/v1/hotels/{hotel_id}', { params: { path: { hotel_id: hotelId } } })),
+    enabled: Number.isFinite(hotelId),
+  })
+}
+
+export function useCompanyOffers(companyId: number) {
+  return useQuery({
+    queryKey: ['company-public-offers', companyId],
+    queryFn: async () => unwrap(await api.GET('/api/v1/companies/{company_id}/offers', { params: { path: { company_id: companyId } } })),
+    enabled: Number.isFinite(companyId),
+  })
+}

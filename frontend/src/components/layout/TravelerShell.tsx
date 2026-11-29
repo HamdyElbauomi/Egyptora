@@ -1,23 +1,20 @@
 import { useMatch } from 'react-router-dom'
 import { AppShell, type NavItem } from './AppShell'
 
-/** Inside a trip the bar shows that trip's screens; elsewhere it shows the traveler's home links. */
+const NAV: NavItem[] = [
+  { to: '/trips', label: 'My trips', icon: 'menu' },
+  { to: '/plan', label: 'Plan a trip', icon: 'spark' },
+  { to: '/hotels', label: 'Hotels', icon: 'bed' },
+  { to: '/scan', label: 'Scan', icon: 'camera' },
+]
+
+/** The traveler's top bar. Screens inside a trip add their own trip tabs under it. */
 export function TravelerShell() {
-  const match = useMatch('/trips/:tripId/*')
-  const tripId = match?.params.tripId
-  const nav: NavItem[] = tripId
-    ? [
-        { to: `/trips/${tripId}`, label: 'My trip', end: true },
-        { to: `/trips/${tripId}/chat`, label: 'Chat' },
-        { to: `/trips/${tripId}/scan`, label: 'Scan' },
-        { to: `/trips/${tripId}/hotels`, label: 'Hotels' },
-        { to: `/trips/${tripId}/summary`, label: 'Summary' },
-      ]
-    : [
-        { to: '/trips', label: 'My trips', end: true },
-        { to: '/scan', label: 'Scan' },
-        { to: '/hotels', label: 'Hotels' },
-        { to: '/scans', label: 'My scans' },
-      ]
-  return <AppShell nav={nav} home="/trips" />
+  // the scan screen and trip pages run edge to edge and handle their own padding
+  const inTrip = useMatch('/trips/:tripId/*')
+  const onScan = useMatch('/scan')
+  const onHotels = useMatch('/hotels/*')
+  const onPlace = useMatch('/places/:placeId')
+  const wide = Boolean(inTrip || onScan || onHotels || onPlace)
+  return <AppShell nav={NAV} home="/trips" wide={wide} />
 }

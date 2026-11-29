@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
 import { Stars } from '@/components/ui/Stars'
 import { formatDate, formatEgp, formatNumber } from '@/lib/format'
+import { hotelPhoto } from '@/lib/photos'
 import { PositionChip } from './PositionChip'
 import { useCurrentCompany } from './useCompanyContext'
 
@@ -27,7 +28,12 @@ export function DashboardPage() {
   const stats = [
     { label: 'Live offers', value: formatNumber(d.active_offers), sub: `${d.paused_offers} paused${d.flagged_offers ? ` · ${d.flagged_offers} flagged` : ''}` },
     { label: 'Chosen by travelers', value: formatNumber(d.times_chosen), sub: 'nights picked in trips' },
-    { label: 'Lowest price on', value: `${d.cheapest_in_market} of ${d.active_offers}`, sub: 'hotels where you’re cheapest' },
+    {
+      label: 'Booking requests',
+      value: formatNumber(d.pending_bookings),
+      sub: `${d.paid_bookings} paid · ${formatEgp(d.paid_revenue)}`,
+      to: '/company/bookings?status=pending',
+    },
     {
       label: 'Trust score',
       value: d.trust_score?.toFixed(1) ?? '—',
@@ -44,24 +50,41 @@ export function DashboardPage() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[32px] leading-tight sm:text-[38px]">
+          <h1 className="font-display text-[36px] leading-tight sm:text-[48px]">
             {greeting()}, {company.name}
           </h1>
-          <p className="mt-1.5 text-[15px] text-ink-2">Here’s how your offers are doing.</p>
+          <p className="mt-1.5 text-[15px] text-ink-2">
+            Here’s how your offers are doing. You have the lowest price on {d.cheapest_in_market} of {d.active_offers} hotels.
+          </p>
         </div>
-        <ButtonLink to="/company/offers/new" leadingIcon="plus">
+        <ButtonLink to="/company/offers/new" variant="accent" icon="plus">
           Add offer
         </ButtonLink>
       </div>
 
       <div className="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-[20px] border border-line bg-card p-5">
-            <p className="text-sm text-ink-2">{s.label}</p>
-            <p className="mt-2 font-display text-[32px] leading-none">{s.value}</p>
-            <p className="mt-2 text-[13px] text-ink-3">{s.sub}</p>
-          </div>
-        ))}
+        {stats.map((s) => {
+          const body = (
+            <>
+              <p className="text-sm text-ink-2">{s.label}</p>
+              <p className="mt-4 font-display text-[40px] leading-none">{s.value}</p>
+              <p className="mt-3 text-xs text-ink-3">{s.sub}</p>
+            </>
+          )
+          return 'to' in s && s.to ? (
+            <Link
+              key={s.label}
+              to={s.to}
+              className={`rounded-[20px] border bg-card p-5 hover:border-line-strong ${d.pending_bookings ? 'border-terracotta' : 'border-line'}`}
+            >
+              {body}
+            </Link>
+          ) : (
+            <div key={s.label} className="rounded-[20px] border border-line bg-card p-5">
+              {body}
+            </div>
+          )
+        })}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -74,15 +97,16 @@ export function DashboardPage() {
             <PageLoader />
           ) : ranked.length === 0 ? (
             <p className="mt-4 rounded-2xl bg-raised px-5 py-8 text-center text-[15px] text-ink-3">
-              No live offers yet. <Link to="/company/offers/new" className="font-bold text-terracotta">Add your first offer</Link>
+              No live offers yet.{' '}
+              <Link to="/company/offers/new" className="font-bold text-terracotta">
+                Add your first offer
+              </Link>
             </p>
           ) : (
             <ul className="mt-3">
               {ranked.map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3.5 first:border-t-0">
-                  <span className="hidden size-11 shrink-0 place-items-center rounded-xl bg-placeholder text-terracotta/70 sm:grid">
-                    <Icon name="bed" size={20} />
-                  </span>
+                  <img src={hotelPhoto(o.hotel_id)} alt="" className="hidden size-11 shrink-0 rounded-xl object-cover sm:block" />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{o.hotel_name}</p>
                     <p className="text-sm text-ink-2">
@@ -91,7 +115,12 @@ export function DashboardPage() {
                     </p>
                   </div>
                   <PositionChip offer={o} />
-                  <ButtonLink to={`/company/offers/${o.id}/edit`} size="sm" variant="outline" className={o.position && o.position > 1 ? '!border-terracotta !text-terracotta' : ''}>
+                  <ButtonLink
+                    to={`/company/offers/${o.id}/edit`}
+                    size="sm"
+                    variant="outline"
+                    className={o.position && o.position > 1 ? '!border-terracotta !text-terracotta' : ''}
+                  >
                     {o.position && o.position > 1 ? 'Update price' : 'View offer'}
                   </ButtonLink>
                 </li>

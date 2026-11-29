@@ -1,24 +1,27 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useCities, useInterests } from '@/api/queries'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/Button'
+import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Icon } from '@/components/ui/Icon'
 import { Logo } from '@/components/ui/Logo'
-import { plural } from '@/lib/format'
-import { BUDGETS, STEPS, stepDone, type PlanDraft, type StepKey } from './draft'
+import { STEPS, stepDone, type StepKey } from './draft'
 import { usePlan } from './PlanContext'
 
 interface StepFrameProps {
   step: StepKey
+  /** the question; `italic` is its second line, set in italics */
   title: string
+  italic: string
   subtitle: string
   hint: string
+  /** the arched photo under the question */
+  photo: string
   children: ReactNode
 }
 
-/** One preference step: sidebar with all steps, progress bar, question, and the Back / Continue footer. */
-export function StepFrame({ step, title, subtitle, hint, children }: StepFrameProps) {
+/** One planning step: top bar with the four steps, the question on the left, answers on the right, Back / Continue. */
+export function StepFrame({ step, title, italic, subtitle, hint, photo, children }: StepFrameProps) {
   const { draft } = usePlan()
   const { session } = useAuth()
   const navigate = useNavigate()
@@ -30,124 +33,76 @@ export function StepFrame({ step, title, subtitle, hint, children }: StepFramePr
   const back = () => navigate(`/plan/${STEPS[index - 1].key}`)
 
   return (
-    <div className="flex min-h-dvh">
-      <Sidebar current={step} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-1.5 bg-track" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={index + 1}>
-          <div className="h-full bg-terracotta transition-[width] duration-300" style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
-        </div>
-        <header className="flex items-center justify-between gap-4 px-4 pt-5 sm:px-10 lg:px-20 lg:pt-7">
-          <div className="lg:hidden">
-            <Logo size="sm" />
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="flex h-[72px] items-center gap-6 border-b border-line px-4 sm:px-12 lg:h-20 lg:px-16">
+        <Logo size="sm" />
+        <Progress current={index} />
+        <Link to={session ? '/trips' : '/'} className="ml-auto flex items-center gap-2 text-sm font-semibold text-ink hover:text-terracotta">
+          Save &amp; exit <Icon name="x" size={18} />
+        </Link>
+      </header>
+
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-10 px-4 pt-8 pb-12 sm:px-12 lg:grid-cols-[400px_1fr] lg:gap-16 lg:px-16 lg:pt-14">
+        <div className="flex flex-col">
+          <Eyebrow>
+            Step {index + 1} of {STEPS.length}
+          </Eyebrow>
+          <h1 className="mt-5 font-display text-[44px] leading-[1.08] sm:text-[64px]">
+            {title}
+            <br />
+            <em>{italic}</em>
+          </h1>
+          <p className="mt-5 max-w-[360px] text-[17px] text-ink-2">{subtitle}</p>
+          <div className="relative mt-auto hidden w-[170px] pt-12 lg:block" aria-hidden>
+            <img src={photo} alt="" className="arch h-[230px] w-[170px] object-cover" />
+            <span className="absolute -right-6 bottom-3 size-4 rounded-full bg-terracotta" />
           </div>
-          <p className="hidden text-sm font-bold tracking-[0.08em] text-ink-3 lg:block">
-            STEP {index + 1} OF {STEPS.length}
-          </p>
-          <Link to={session ? '/trips' : '/'} className="text-[15px] font-semibold text-ink-2 hover:text-ink">
-            Save &amp; exit
-          </Link>
-        </header>
+        </div>
+        <div className="min-w-0">{children}</div>
+      </main>
 
-        <main className="flex-1 px-4 pt-6 pb-10 sm:px-10 lg:px-20 lg:pt-10">
-          <p className="mb-2 text-xs font-bold tracking-[0.08em] text-ink-3 lg:hidden">
-            STEP {index + 1} OF {STEPS.length}
-          </p>
-          <h1 className="font-display text-[32px] leading-[1.1] tracking-[-0.01em] sm:text-[44px]">{title}</h1>
-          <p className="mt-3 text-base text-ink-2 sm:text-[17px]">{subtitle}</p>
-          <div className="mt-8">{children}</div>
-        </main>
-
-        <footer className="sticky bottom-0 flex items-center gap-4 border-t border-line bg-raised px-4 py-4 sm:px-10 lg:h-24 lg:px-20">
-          {index > 0 ? (
-            <Button variant="outline" leadingIcon="arrowL" onClick={back}>
+      <footer className="sticky bottom-0 z-10 border-t border-line bg-card">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 py-4 sm:px-12 lg:h-[104px] lg:px-16">
+          {index > 0 && (
+            <Button variant="outline" size="lg" icon="arrowL" onClick={back}>
               Back
             </Button>
-          ) : (
-            <span className="hidden sm:block sm:w-[101px]" />
           )}
-          <p className="hidden flex-1 text-center text-[15px] text-ink-2 sm:block">{hint}</p>
-          <Button
-            className="ml-auto sm:ml-0"
-            onClick={next}
-            disabled={!done}
-            icon={last ? undefined : 'arrowR'}
-            leadingIcon={last ? 'spark' : undefined}
-          >
+          <p className="ml-auto hidden text-sm text-ink-3 sm:block">{hint}</p>
+          <Button className="ml-auto sm:ml-4" size="lg" onClick={next} disabled={!done} icon={last ? 'spark' : 'arrowR'}>
             {last ? 'Build my trip' : 'Continue'}
           </Button>
-        </footer>
-      </div>
+        </div>
+      </footer>
     </div>
   )
 }
 
-function Sidebar({ current }: { current: StepKey }) {
+/** "01 Interests  02 Budget …" with a bar over each step; done and current steps are terracotta. */
+function Progress({ current }: { current: number }) {
   const { draft } = usePlan()
-  const summaries = useSummaries(draft)
-  const currentIndex = STEPS.findIndex((s) => s.key === current)
-
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[380px] shrink-0 flex-col bg-muted p-9 lg:flex">
-      <Logo size="md" />
-      <h2 className="mt-12 font-display text-[28px] leading-tight">Plan your trip</h2>
-      <p className="mt-1.5 text-[15px] text-ink-2">Four quick questions. You can change everything later.</p>
-
-      <nav aria-label="Steps" className="mt-8 flex flex-col gap-1">
-        {STEPS.map((s, i) => {
-          const isCurrent = s.key === current
-          const isDone = !isCurrent && stepDone(s.key, draft) && i < currentIndex
-          const reachable = STEPS.slice(0, i).every((p) => stepDone(p.key, draft))
-          const content = (
-            <>
-              <span
-                className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                  isCurrent
-                    ? 'bg-terracotta text-white'
-                    : isDone
-                      ? 'bg-nile text-white'
-                      : 'border-[1.5px] border-line-muted text-ink-3'
-                }`}
-              >
-                {isDone ? <Icon name="check" size={16} /> : i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-base font-bold text-ink">{s.title}</span>
-                {summaries[s.key] && <span className="block truncate text-[13px] text-ink-3">{summaries[s.key]}</span>}
-              </span>
-            </>
-          )
-          const cls = `flex items-center gap-3.5 rounded-xl px-3 py-3 ${isCurrent ? 'bg-raised' : ''}`
-          return reachable && !isCurrent ? (
-            <Link key={s.key} to={`/plan/${s.key}`} className={`${cls} hover:bg-raised/60`}>
-              {content}
-            </Link>
-          ) : (
-            <div key={s.key} className={cls} aria-current={isCurrent ? 'step' : undefined}>
-              {content}
-            </div>
-          )
-        })}
-      </nav>
-
-      <div className="mt-auto flex gap-3 rounded-2xl bg-raised p-4 text-sm text-ink-2">
-        <Icon name="shield" size={18} className="mt-0.5 text-nile" />
-        <p>Your first trip is a suggestion, not a booking. Nothing is paid until you choose to book.</p>
-      </div>
-    </aside>
+    <nav aria-label="Steps" className="mx-auto hidden gap-2 md:flex">
+      {STEPS.map((s, i) => {
+        const reachable = STEPS.slice(0, i).every((p) => stepDone(p.key, draft))
+        const label = (
+          <>
+            <span className={`block h-0.5 w-[120px] rounded-full ${i <= current ? 'bg-terracotta' : 'bg-sand'}`} />
+            <span className={`mt-2.5 block text-xs ${i === current ? 'text-ink' : i < current ? 'text-terracotta' : 'text-ink-4'}`}>
+              {String(i + 1).padStart(2, '0')} {s.title}
+            </span>
+          </>
+        )
+        return reachable && i !== current ? (
+          <Link key={s.key} to={`/plan/${s.key}`} className="hover:opacity-80">
+            {label}
+          </Link>
+        ) : (
+          <div key={s.key} aria-current={i === current ? 'step' : undefined}>
+            {label}
+          </div>
+        )
+      })}
+    </nav>
   )
-}
-
-function useSummaries(draft: PlanDraft): Partial<Record<StepKey, string>> {
-  const interests = useInterests().data ?? []
-  const cities = useCities().data ?? []
-  const names = (ids: number[], list: { id: number; name: string }[]) =>
-    ids.map((id) => list.find((x) => x.id === id)?.name).filter(Boolean).join(', ')
-  return {
-    interests: names(draft.interestIds, interests),
-    budget: draft.budgetTotal
-      ? `EGP ${draft.budgetTotal.toLocaleString('en-US')}`
-      : BUDGETS.find((b) => b.level === draft.budgetLevel)?.tier,
-    length: plural(draft.days, 'day'),
-    destinations: draft.suggest ? 'Suggest for me' : names(draft.cityIds, cities),
-  }
 }

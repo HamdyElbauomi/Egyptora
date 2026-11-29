@@ -26,18 +26,18 @@ export function PendingPage({ company }: { company: Company }) {
   ]
 
   return (
-    <div className="mx-auto max-w-[560px] rounded-[24px] border border-line bg-card p-7 sm:p-9">
-      <span className={`grid size-14 place-items-center rounded-full ${stopped ? 'bg-terracotta-soft text-terracotta' : 'bg-gold-soft text-warning'}`}>
-        <Icon name={stopped ? 'alert' : 'clock'} size={26} />
+    <div className="mx-auto max-w-[640px] rounded-[24px] border border-line bg-card p-7 shadow-card sm:p-12">
+      <span className={`grid size-[72px] place-items-center rounded-full ${stopped ? 'bg-terracotta-soft text-terracotta' : 'bg-gold-soft text-warning'}`}>
+        <Icon name={stopped ? 'alert' : 'clock'} size={32} />
       </span>
-      <h1 className="mt-5 font-display text-[30px] leading-tight">
+      <h1 className="mt-6 font-display text-[36px] leading-[1.15] sm:text-[44px]">
         {company.status === 'suspended'
           ? `${company.name} is suspended`
           : stopped
             ? `We couldn’t approve ${company.name} yet`
             : `Thanks — we’re reviewing ${company.name}`}
       </h1>
-      <p className="mt-3 text-[15px] text-ink-2">
+      <p className="mt-4 text-[17px] text-ink-2">
         {stopped
           ? 'Your offers are hidden from travelers. Upload a new license or contact the Egyptora team.'
           : 'Most applications are reviewed within a few business days. This page updates as soon as you’re approved.'}

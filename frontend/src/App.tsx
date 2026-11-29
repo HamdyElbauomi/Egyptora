@@ -19,6 +19,7 @@ import { DashboardPage } from '@/features/company/DashboardPage'
 import { OfferFormPage } from '@/features/company/OfferFormPage'
 import { OffersPage } from '@/features/company/OffersPage'
 import { ProfilePage } from '@/features/company/ProfilePage'
+import { BookingsPage as CompanyBookingsPage } from '@/features/company/BookingsPage'
 import { SharedTripPage } from '@/features/shared/SharedTripPage'
 import { MyTripsPage } from '@/features/trips/MyTripsPage'
 import { ChatPage } from '@/features/chat/ChatPage'
@@ -30,8 +31,14 @@ import { CompaniesPage } from '@/features/admin/CompaniesPage'
 import { HotelsPage as AdminHotelsPage } from '@/features/admin/HotelsPage'
 import { OverviewPage } from '@/features/admin/OverviewPage'
 import { PlacesPage } from '@/features/admin/PlacesPage'
+import { BookingsPage as AdminBookingsPage } from '@/features/admin/BookingsPage'
+import { ReadyTripsPage } from '@/features/admin/ReadyTripsPage'
 import { CompanyPage } from '@/features/companies/CompanyPage'
 import { HotelsPage } from '@/features/hotels/HotelsPage'
+import { HotelPage } from '@/features/hotels/HotelPage'
+import { BookingsPage } from '@/features/bookings/BookingsPage'
+import { BookingPage } from '@/features/bookings/BookingPage'
+import { PayPage } from '@/features/bookings/PayPage'
 import { MyScansPage } from '@/features/scan/MyScansPage'
 import { PlacePage } from '@/features/scan/PlacePage'
 import { ScanPage } from '@/features/scan/ScanPage'
@@ -91,14 +98,28 @@ export default function App() {
                 <Route path="/scans" element={<MyScansPage />} />
                 <Route path="/places/:placeId" element={<PlacePage />} />
                 <Route path="/hotels" element={<HotelsPage />} />
+                <Route path="/hotels/:hotelId" element={<HotelPage />} />
+                <Route path="/bookings" element={<BookingsPage />} />
+                <Route path="/bookings/:bookingId" element={<BookingPage />} />
                 <Route path="/trips/:tripId" element={<TripLayout />}>
                   <Route index element={<TripHome />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="scan" element={<ScanPage />} />
+                  <Route path="places/:placeId" element={<PlacePage />} />
                   <Route path="hotels" element={<HotelsPage />} />
+                  <Route path="hotels/:hotelId" element={<HotelPage />} />
                   <Route path="summary" element={<SummaryPage />} />
                 </Route>
               </Route>
+
+              <Route
+                path="/pay/:paymentId"
+                element={
+                  <RequireRole role="traveler">
+                    <PayPage />
+                  </RequireRole>
+                }
+              />
 
               <Route path="/partner/sign-up" element={<CompanySignUpPage />} />
               <Route
@@ -113,6 +134,7 @@ export default function App() {
                 <Route path="offers" element={<OffersPage />} />
                 <Route path="offers/new" element={<OfferFormPage />} />
                 <Route path="offers/:offerId/edit" element={<OfferFormPage />} />
+                <Route path="bookings" element={<CompanyBookingsPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>
               <Route
@@ -128,6 +150,8 @@ export default function App() {
                 <Route path="hotels" element={<AdminHotelsPage />} />
                 <Route path="places" element={<PlacesPage />} />
                 <Route path="catalog" element={<CatalogPage />} />
+                <Route path="bookings" element={<AdminBookingsPage />} />
+                <Route path="ready-trips" element={<ReadyTripsPage />} />
                 <Route path="ai" element={<AiQualityPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />

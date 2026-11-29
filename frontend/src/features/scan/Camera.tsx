@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon'
+import { PHOTOS } from '@/lib/photos'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -54,7 +55,10 @@ export function Camera({ onPhoto, busy, hint }: { onPhoto: (photo: Blob) => void
   }
 
   return (
-    <div className="relative flex min-h-[420px] flex-col overflow-hidden rounded-[24px] bg-inverse text-on-dark lg:min-h-[calc(100dvh-150px)]">
+    <div
+      className="relative flex min-h-[460px] flex-col overflow-hidden rounded-[28px] bg-cover bg-center text-on-dark lg:min-h-0"
+      style={{ backgroundImage: live || preview ? undefined : `linear-gradient(rgba(23,18,13,.35), rgba(23,18,13,.35)), url("${PHOTOS.abuSimbel}")` }}
+    >
       <div className="relative flex-1">
         <video
           ref={video}
@@ -71,18 +75,11 @@ export function Camera({ onPhoto, busy, hint }: { onPhoto: (photo: Blob) => void
             className="absolute inset-0 size-full object-cover"
           />
         )}
-        {!live && !preview && (
-          <div className="absolute inset-0 grid place-items-center p-8 text-center">
-            <div>
-              <span className="mx-auto grid size-16 place-items-center rounded-full bg-white/10">
-                <Icon name="camera" size={28} />
-              </span>
-              <p className="mt-4 text-[15px] text-on-dark-muted">Take or choose a photo of a monument, statue or inscription.</p>
-            </div>
-          </div>
-        )}
+        <p className="absolute top-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-inverse/75 px-4 py-2 text-sm whitespace-nowrap backdrop-blur">
+          <Icon name="spark" size={14} /> {hint}
+        </p>
         {/* viewfinder corners */}
-        <div aria-hidden className="pointer-events-none absolute inset-8 sm:inset-12">
+        <div aria-hidden className="pointer-events-none absolute inset-x-[25%] inset-y-[22%]">
           <span className="absolute top-0 left-0 size-9 border-t-[3px] border-l-[3px] border-white/90" />
           <span className="absolute top-0 right-0 size-9 border-t-[3px] border-r-[3px] border-white/90" />
           <span className="absolute bottom-0 left-0 size-9 border-b-[3px] border-l-[3px] border-white/90" />
@@ -98,37 +95,34 @@ export function Camera({ onPhoto, busy, hint }: { onPhoto: (photo: Blob) => void
         )}
       </div>
 
-      <div className="bg-black/30 px-6 pt-4 pb-6 text-center">
-        <p className="text-sm text-on-dark-muted">{hint}</p>
-        <div className="mt-4 flex items-center justify-center gap-10">
+      <div className="absolute inset-x-0 bottom-0 px-6 pb-6 text-center">
+        <div className="flex items-center justify-center gap-10">
           <button
             type="button"
             onClick={() => file.current?.click()}
             disabled={busy}
             aria-label="Choose a photo"
-            className="grid size-12 place-items-center rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 disabled:opacity-50"
+            className="grid size-12 place-items-center rounded-full bg-inverse/60 backdrop-blur hover:bg-inverse/80 disabled:opacity-50"
           >
-            <Icon name="image" size={22} />
+            <Icon name="upload" size={20} />
           </button>
           <button
             type="button"
             onClick={preview ? () => setPreview(null) : shoot}
             disabled={busy}
             aria-label={preview ? 'Scan again' : 'Take photo'}
-            className="grid size-[72px] place-items-center rounded-full border-4 border-white/90 disabled:opacity-50"
+            className="grid size-[84px] place-items-center rounded-full border-4 border-white/90 disabled:opacity-50"
           >
-            <span className="grid size-14 place-items-center rounded-full bg-gold text-ink">
-              {preview && <Icon name="camera" size={22} />}
-            </span>
+            <span className="grid size-[68px] place-items-center rounded-full bg-terracotta text-on-dark">{preview && <Icon name="camera" size={22} />}</span>
           </button>
           <button
             type="button"
             onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
             disabled={busy || !live}
             aria-label="Switch camera"
-            className="grid size-12 place-items-center rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 disabled:opacity-40"
+            className="grid size-12 place-items-center rounded-full bg-inverse/60 backdrop-blur hover:bg-inverse/80 disabled:opacity-40"
           >
-            <Icon name="flip" size={22} />
+            <Icon name="flip" size={20} />
           </button>
         </div>
         <input

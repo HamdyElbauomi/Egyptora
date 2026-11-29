@@ -1780,6 +1780,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Offers
+         * @description Why: a company's public page lists what it sells. Public, no login. Live offers only, cheapest first.
+         *     404 for companies that aren't approved (like GET /companies/{id}).
+         */
+        get: operations["company_offers_api_v1_companies__company_id__offers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/landing": {
         parameters: {
             query?: never;
@@ -3055,6 +3076,35 @@ export interface components {
             active_offers: number;
             /** Approved By */
             approved_by: number | null;
+        };
+        /**
+         * CompanyOfferOut
+         * @description One of a company's live offers, on its public page.
+         */
+        CompanyOfferOut: {
+            /** Offer Id */
+            offer_id: number;
+            /** Hotel Id */
+            hotel_id: number;
+            /** Hotel Name */
+            hotel_name: string;
+            /** Hotel Stars */
+            hotel_stars: number | null;
+            /** Hotel Image Url */
+            hotel_image_url: string | null;
+            /** City Name */
+            city_name: string;
+            /** Room Type */
+            room_type: string;
+            /**
+             * Board
+             * @enum {string}
+             */
+            board: "room_only" | "breakfast" | "half_board" | "all_inclusive";
+            /** Price Per Night */
+            price_per_night: number;
+            /** Free Cancellation */
+            free_cancellation: boolean;
         };
         /**
          * CompanyOut
@@ -8148,6 +8198,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HotelOffersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_offers_api_v1_companies__company_id__offers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOfferOut"][];
                 };
             };
             /** @description Validation Error */

@@ -72,7 +72,13 @@ export function OffersPage() {
       actions={[
         { label: 'Edit price and details', icon: 'edit', onSelect: () => navigate(`/company/offers/${o.id}/edit`) },
         ...(o.status === 'active' || o.status === 'paused'
-          ? [{ label: o.status === 'active' ? 'Pause' : 'Make live again', icon: o.status === 'active' ? ('clock' as const) : ('zap' as const), onSelect: () => togglePause(o) }]
+          ? [
+              {
+                label: o.status === 'active' ? 'Pause' : 'Make live again',
+                icon: o.status === 'active' ? ('clock' as const) : ('zap' as const),
+                onSelect: () => togglePause(o),
+              },
+            ]
           : []),
         { label: 'Delete', icon: 'x', danger: true, onSelect: () => setDeleting(o) },
       ]}
@@ -115,7 +121,12 @@ export function OffersPage() {
         <label className="ml-auto flex h-11 w-full items-center gap-2 rounded-xl border-[1.5px] border-line bg-card px-3 sm:w-64">
           <Icon name="search" size={18} className="text-ink-3" />
           <span className="sr-only">Search hotels</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search hotels" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search hotels"
+            className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+          />
         </label>
       </div>
 
@@ -211,8 +222,8 @@ export function OffersPage() {
           })
         }
       >
-        {deleting?.hotel_name} · {deleting?.room_type} will disappear for travelers. Trips that already picked it keep their night.
-        To hide it for a while instead, pause it.
+        {deleting?.hotel_name} · {deleting?.room_type} will disappear for travelers. Trips that already picked it keep their night. To hide it for a while
+        instead, pause it.
       </ConfirmDialog>
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
     </>
@@ -224,7 +235,12 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   return (
-    <Dialog open={open} onClose={onClose} title="Import offers from a CSV" description="A row for a hotel and room type you already sell updates that offer; other rows create new ones.">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Import offers from a CSV"
+      description="A row for a hotel and room type you already sell updates that offer; other rows create new ones."
+    >
       <ol className="space-y-2 text-[15px] text-ink-2">
         <li>1. Download the template and fill one row per hotel and room type.</li>
         <li>2. Hotel ids are shown when you add an offer by hand.</li>

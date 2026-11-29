@@ -65,3 +65,16 @@ def test_landing_stats_count_what_exists(client):
     stats = client.get(f"{API}/landing").json()["stats"]
     assert set(stats) == {"verified_companies", "hotels_with_offers", "places", "cities"}
     assert all(isinstance(v, int) and v >= 0 for v in stats.values())
+
+
+def test_company_public_offers(client, hotel, company):
+    h = hotel(f"Public Offers Hotel {uid()}")
+    seller, company_id = company(f"Public Seller {uid()}")
+    offer(client, seller, h["id"], 1200, board="half_board", room_type="Suite")
+    offer(client, seller, h["id"], 900)
+    res = client.get(f"{API}/companies/{company_id}/offers")
+    assert res.status_code == 200
+    rows = res.json()
+    assert [r["price_per_night"] for r in rows] == [900, 1200] and rows[1]["board"] == "half_board"
+    assert rows[0]["hotel_name"] == h["name"] and rows[0]["city_name"]
+    assert client.get(f"{API}/companies/999999/offers").status_code == 404

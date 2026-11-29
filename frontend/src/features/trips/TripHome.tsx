@@ -3,14 +3,12 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   useDeleteItem,
   useDeleteTrip,
-  useInterests,
   useRegenerateTrip,
   useReorderDay,
   type TripDay,
   type TripItem,
 } from '@/api/queries'
 import { Button, ButtonLink } from '@/components/ui/Button'
-import { Chip } from '@/components/ui/Chip'
 import { Icon } from '@/components/ui/Icon'
 import { Menu } from '@/components/ui/Menu'
 import { useToast } from '@/components/ui/Toast'
@@ -31,7 +29,6 @@ export function TripHome() {
   const fresh = Boolean((useLocation().state as { fresh?: boolean } | null)?.fresh)
   const [params, setParams] = useSearchParams()
   const dayNumber = Number(params.get('day')) || 1
-  const interests = useInterests().data ?? []
 
   const [editing, setEditing] = useState<TripItem | null>(null)
   const [addingTo, setAddingTo] = useState<TripDay | null>(null)
@@ -44,7 +41,6 @@ export function TripHome() {
   const regenerate = useRegenerateTrip(trip.id)
   const deleteTrip = useDeleteTrip()
 
-  const names = trip.interest_ids.map((id) => interests.find((i) => i.id === id)?.name).filter(Boolean)
   const busy = remove.isPending || reorder.isPending
 
   const move = (day: TripDay, index: number, by: -1 | 1) => {
@@ -60,7 +56,7 @@ export function TripHome() {
     })
 
   return (
-    <>
+    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-12 lg:px-16 lg:py-10">
       {fresh && (
         <p className="mb-6 flex items-center gap-3 rounded-2xl bg-nile-soft px-5 py-3.5 text-[15px] text-nile-strong">
           <Icon name="check" size={18} />
@@ -69,26 +65,9 @@ export function TripHome() {
       )}
       <TripView
         trip={trip}
-        eyebrow={trip.status === 'saved' ? 'Saved trip' : 'Suggested for you'}
-        chips={names.length > 0 && <Chip icon="spark">{names.join(' · ')}</Chip>}
         dayNumber={dayNumber}
         onDayChange={(n) => setParams({ day: String(n) }, { replace: true })}
-        actions={
-          <>
-            <ButtonLink to={`/trips/${trip.id}/chat`} leadingIcon="chat">
-              Adjust with chat
-            </ButtonLink>
-            <Menu
-              label="Trip options"
-              actions={[
-                { label: 'Edit trip details', icon: 'edit', onSelect: () => setDetails(true) },
-                { label: 'See the summary', icon: 'list', onSelect: () => navigate(`/trips/${trip.id}/summary`) },
-                { label: 'Make a new version', icon: 'flip', onSelect: () => setConfirm('regenerate') },
-                { label: 'Delete trip', icon: 'x', danger: true, onSelect: () => setConfirm('delete') },
-              ]}
-            />
-          </>
-        }
+        onAddStop={(day) => setAddingTo(day)}
         stopActions={(item, day, index) => (
           <Menu
             label={`Options for ${itemTitle(item)}`}
@@ -100,16 +79,34 @@ export function TripHome() {
             ]}
           />
         )}
-        dayFooter={(day) => (
-          <Button size="sm" variant="outline" leadingIcon="plus" onClick={() => setAddingTo(day)}>
-            Add a stop
-          </Button>
-        )}
         hotelAction={(day) => (
-          <Button variant="ghost" onClick={() => setHotelFor(day)}>
-            {day.hotel ? 'Change' : 'Choose'}
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setHotelFor(day)}>
+              {day.hotel ? 'Change hotel' : 'Choose a hotel'}
+            </Button>
+            {day.hotel && (
+              <ButtonLink size="sm" to={`/trips/${trip.id}/hotels/${day.hotel.hotel_id}`}>
+                Book
+              </ButtonLink>
+            )}
+          </div>
         )}
+        aside={
+          <>
+            <AskBox tripId={trip.id} />
+            <div className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm">
+              <button type="button" onClick={() => setDetails(true)} className="flex items-center gap-1.5 text-ink-2 hover:text-ink">
+                <Icon name="edit" size={16} /> Edit details
+              </button>
+              <button type="button" onClick={() => setConfirm('regenerate')} className="flex items-center gap-1.5 text-ink-2 hover:text-ink">
+                <Icon name="flip" size={16} /> New version
+              </button>
+              <button type="button" onClick={() => setConfirm('delete')} className="flex items-center gap-1.5 text-danger hover:text-terracotta-strong">
+                <Icon name="x" size={16} /> Delete trip
+              </button>
+            </div>
+          </>
+        }
       />
 
       <StopDialog tripId={trip.id} item={editing} onClose={() => setEditing(null)} />
@@ -153,6 +150,47 @@ export function TripHome() {
       >
         “{trip.title}” and its chat will be removed. This can’t be undone.
       </ConfirmDialog>
-    </>
+    </div>
+  )
+}
+
+const SUGGESTIONS = ['Make day 3 slower', 'Add a cooking class', 'Find a cheaper hotel tonight']
+
+/** "Change anything by asking": suggestions and a box that open the chat with the message ready to send. */
+function AskBox({ tripId }: { tripId: number }) {
+  const navigate = useNavigate()
+  const [text, setText] = useState('')
+  const ask = (message: string) => navigate(`/trips/${tripId}/chat`, { state: { draft: message } })
+  return (
+    <section className="rounded-[20px] bg-inverse p-6 text-on-dark">
+      <p className="flex items-center gap-2.5 text-lg font-medium">
+        <Icon name="spark" size={18} className="text-gold-light" /> Change anything by asking
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {SUGGESTIONS.map((s) => (
+          <button key={s} type="button" onClick={() => ask(s)} className="rounded-full border border-line-inverse px-3.5 py-2 text-sm text-on-dark-muted hover:border-on-dark-muted hover:text-on-dark">
+            “{s}”
+          </button>
+        ))}
+      </div>
+      <form
+        className="mt-4 flex items-center gap-2 rounded-full bg-card p-1.5 pl-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (text.trim()) ask(text.trim())
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Ask for any change…"
+          aria-label="Ask for a change"
+          className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-4"
+        />
+        <button type="submit" aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-terracotta text-on-dark hover:bg-terracotta-strong">
+          <Icon name="send" size={16} />
+        </button>
+      </form>
+    </section>
   )
 }

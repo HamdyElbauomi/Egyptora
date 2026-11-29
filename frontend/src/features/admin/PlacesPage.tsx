@@ -46,9 +46,19 @@ export function PlacesPage() {
         <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border-[1.5px] border-line bg-card px-3 sm:max-w-xs">
           <Icon name="search" size={16} className="text-ink-3" />
           <span className="sr-only">Search places</span>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search places" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search places"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
         </label>
-        <select aria-label="City" value={cityId ?? ''} onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : undefined)} className="h-11 rounded-xl border-[1.5px] border-line bg-card px-3 text-sm">
+        <select
+          aria-label="City"
+          value={cityId ?? ''}
+          onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : undefined)}
+          className="h-11 rounded-xl border-[1.5px] border-line bg-card px-3 text-sm"
+        >
           <option value="">All cities</option>
           {cities.map((c) => (
             <option key={c.id} value={c.id}>
@@ -56,7 +66,12 @@ export function PlacesPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)} className="h-11 rounded-xl border-[1.5px] border-line bg-card px-3 text-sm capitalize">
+        <select
+          aria-label="Type"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="h-11 rounded-xl border-[1.5px] border-line bg-card px-3 text-sm capitalize"
+        >
           <option value="">All types</option>
           {TYPES.map((t) => (
             <option key={t} value={t}>
@@ -77,7 +92,11 @@ export function PlacesPage() {
             <ul>
               {list.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => setSelectedId(p.id)} className={`${rowClass(selected?.id === p.id && selectedId !== 'new')} flex items-center gap-3`}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(p.id)}
+                    className={`${rowClass(selected?.id === p.id && selectedId !== 'new')} flex items-center gap-3`}
+                  >
                     {p.image_url ? (
                       <img src={p.image_url} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
                     ) : (
@@ -92,7 +111,9 @@ export function PlacesPage() {
                         {p.recognition_label ? ' · scannable' : ''}
                       </span>
                     </span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${isVerified(p) ? 'bg-nile-soft text-nile-strong' : 'bg-gold-soft text-warning'}`}>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${isVerified(p) ? 'bg-nile-soft text-nile-strong' : 'bg-gold-soft text-warning'}`}
+                    >
                       {isVerified(p) ? 'Verified' : 'Needs info'}
                     </span>
                   </button>
@@ -190,13 +211,44 @@ function PlaceEditor({ place, onSaved, onDeleted }: { place: AdminPlace | null; 
           <TextArea label="Short description" rows={2} value={v.short_description} onChange={set('short_description')} />
         </div>
         <div className="sm:col-span-2">
-          <TextArea label="Verified notes" rows={5} hint="Questions travelers ask are answered only from these notes." value={v.verified_info} onChange={set('verified_info')} />
+          <TextArea
+            label="Verified notes"
+            rows={5}
+            hint="Questions travelers ask are answered only from these notes."
+            value={v.verified_info}
+            onChange={set('verified_info')}
+          />
         </div>
-        <TextField className="sm:col-span-2" label="Source" type="url" placeholder="https://" value={v.source_url} onChange={set('source_url')} hint="Cited in the traveler app" />
-        <TextField label="Ticket" prefix="EGP" inputMode="numeric" value={v.ticket_price} onChange={(e) => setV((x) => ({ ...x, ticket_price: e.target.value.replace(/\D/g, '') }))} />
-        <TextField label="Visit length (minutes)" inputMode="numeric" value={v.visit_minutes} onChange={(e) => setV((x) => ({ ...x, visit_minutes: e.target.value.replace(/\D/g, '') }))} />
+        <TextField
+          className="sm:col-span-2"
+          label="Source"
+          type="url"
+          placeholder="https://"
+          value={v.source_url}
+          onChange={set('source_url')}
+          hint="Cited in the traveler app"
+        />
+        <TextField
+          label="Ticket"
+          prefix="EGP"
+          inputMode="numeric"
+          value={v.ticket_price}
+          onChange={(e) => setV((x) => ({ ...x, ticket_price: e.target.value.replace(/\D/g, '') }))}
+        />
+        <TextField
+          label="Visit length (minutes)"
+          inputMode="numeric"
+          value={v.visit_minutes}
+          onChange={(e) => setV((x) => ({ ...x, visit_minutes: e.target.value.replace(/\D/g, '') }))}
+        />
         <TextField label="Opening hours" placeholder="6:00–17:30" value={v.opening_hours} onChange={set('opening_hours')} />
-        <TextField label="Recognition label" placeholder="karnak_temple" hint="The recognizer’s class name" value={v.recognition_label} onChange={set('recognition_label')} />
+        <TextField
+          label="Recognition label"
+          placeholder="karnak_temple"
+          hint="The recognizer’s class name"
+          value={v.recognition_label}
+          onChange={set('recognition_label')}
+        />
         <TextField className="sm:col-span-2" label="Cover photo URL" type="url" value={v.image_url} onChange={set('image_url')} />
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-[15px] font-semibold text-ink-2">Interests</legend>
@@ -235,7 +287,10 @@ function PlaceEditor({ place, onSaved, onDeleted }: { place: AdminPlace | null; 
         title={`Delete ${place?.name}?`}
         confirmLabel="Delete place"
         busy={remove.isPending}
-        onConfirm={() => place && remove.mutate(place.id, { onSuccess: () => (toast('Place deleted'), setDeleting(false), onDeleted()), onError: (e) => toast(e.message, 'error') })}
+        onConfirm={() =>
+          place &&
+          remove.mutate(place.id, { onSuccess: () => (toast('Place deleted'), setDeleting(false), onDeleted()), onError: (e) => toast(e.message, 'error') })
+        }
       >
         It disappears from the catalog and new trips. Places already in trips can’t be deleted.
       </ConfirmDialog>

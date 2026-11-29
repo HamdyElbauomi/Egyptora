@@ -20,7 +20,7 @@ export function OverviewPage() {
   const tiles = [
     { label: 'Trips planned', value: formatNumber(s.trips.total), sub: `${s.trips.created_last_7_days} in the last 7 days` },
     { label: 'Live offers', value: formatNumber(s.offers.active), sub: `from ${plural(s.companies.approved, 'company', 'companies')}` },
-    { label: 'Pending approvals', value: formatNumber(s.companies.pending), sub: s.companies.pending ? 'companies waiting' : 'all caught up' },
+    { label: 'Bookings', value: formatNumber(s.bookings.total), sub: `${s.bookings.paid} paid · ${formatEgp(s.bookings.paid_revenue)}` },
     { label: 'AI answer success', value: pct(aiSuccess(s.ai)), sub: 'hotel search · chat · camera' },
   ]
 
@@ -138,17 +138,50 @@ function Destinations({ stats }: { stats: Stats }) {
 function Attention({ stats }: { stats: Stats }) {
   const n = stats.needs_attention
   const items: { count: number; icon: IconName; title: string; text: string; to: string }[] = [
-    { count: n.pending_companies, icon: 'briefcase', title: `${plural(n.pending_companies, 'company', 'companies')} waiting for approval`, text: 'Check the license and set the starting trust score', to: '/admin/companies' },
-    { count: n.failed_searches, icon: 'code', title: `${plural(n.failed_searches, 'hotel search', 'hotel searches')} failed`, text: 'Fix the SQL and add it to training', to: '/admin/ai' },
-    { count: n.scans_to_review, icon: 'camera', title: `${plural(n.scans_to_review, 'low-confidence scan')}`, text: 'Label the photo so the recognizer learns', to: '/admin/ai?tab=scans' },
-    { count: n.low_price_offers, icon: 'alert', title: `${plural(n.low_price_offers, 'offer')} look${n.low_price_offers === 1 ? 's' : ''} too cheap`, text: 'Under half of the market price', to: '/admin/hotels?tab=offers' },
+    {
+      count: n.pending_companies,
+      icon: 'briefcase',
+      title: `${plural(n.pending_companies, 'company', 'companies')} waiting for approval`,
+      text: 'Check the license and set the starting trust score',
+      to: '/admin/companies',
+    },
+    {
+      count: n.failed_searches,
+      icon: 'code',
+      title: `${plural(n.failed_searches, 'hotel search', 'hotel searches')} failed`,
+      text: 'Fix the SQL and add it to training',
+      to: '/admin/ai',
+    },
+    {
+      count: n.scans_to_review,
+      icon: 'camera',
+      title: `${plural(n.scans_to_review, 'low-confidence scan')}`,
+      text: 'Label the photo so the recognizer learns',
+      to: '/admin/ai?tab=scans',
+    },
+    {
+      count: n.stale_bookings,
+      icon: 'cal',
+      title: `${plural(n.stale_bookings, 'booking request')} unanswered for 2+ days`,
+      text: 'Remind the company or help the traveler',
+      to: '/admin/bookings?status=pending',
+    },
+    {
+      count: n.low_price_offers,
+      icon: 'alert',
+      title: `${plural(n.low_price_offers, 'offer')} look${n.low_price_offers === 1 ? 's' : ''} too cheap`,
+      text: 'Under half of the market price',
+      to: '/admin/hotels?tab=offers',
+    },
   ]
   const open = items.filter((i) => i.count > 0)
   return (
     <section className={`${card} p-5 sm:p-6`}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">Needs your attention</h2>
-        {open.length > 0 && <span className="grid size-7 place-items-center rounded-full bg-terracotta-soft text-sm font-bold text-terracotta-strong">{open.length}</span>}
+        {open.length > 0 && (
+          <span className="grid size-7 place-items-center rounded-full bg-terracotta-soft text-sm font-bold text-terracotta-strong">{open.length}</span>
+        )}
       </div>
       {open.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 rounded-2xl bg-nile-soft px-4 py-3 text-[15px] text-nile-strong">
@@ -165,7 +198,10 @@ function Attention({ stats }: { stats: Stats }) {
                 <p className="font-bold">{i.title}</p>
                 <p className="text-sm text-ink-3">{i.text}</p>
               </div>
-              <Link to={i.to} className="shrink-0 rounded-[10px] border-[1.5px] border-line-strong bg-card px-3.5 py-2 text-sm font-bold hover:border-line-muted">
+              <Link
+                to={i.to}
+                className="shrink-0 rounded-[10px] border-[1.5px] border-line-strong bg-card px-3.5 py-2 text-sm font-bold hover:border-line-muted"
+              >
                 Review
               </Link>
             </li>

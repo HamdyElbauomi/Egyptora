@@ -3,20 +3,23 @@ import { Link } from 'react-router-dom'
 import { Icon, type IconName } from './Icon'
 import { Spinner } from './Spinner'
 
-type Variant = 'primary' | 'outline' | 'dark' | 'ghost'
+/** primary and dark: ink pill · accent: terracotta pill · outline: sand border · light: on photos · ghost: text only */
+type Variant = 'primary' | 'accent' | 'outline' | 'dark' | 'light' | 'ghost'
 type Size = 'lg' | 'md' | 'sm'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-terracotta text-white hover:bg-terracotta-strong shadow-[0_1px_0_rgba(31,26,23,0.08)]',
-  outline: 'border-[1.5px] border-line-strong bg-card text-ink hover:border-line-muted',
+  primary: 'bg-inverse text-on-dark hover:bg-black',
   dark: 'bg-inverse text-on-dark hover:bg-black',
-  ghost: 'text-terracotta hover:text-terracotta-strong',
+  accent: 'bg-terracotta text-on-dark hover:bg-terracotta-strong',
+  outline: 'border border-line-strong bg-transparent text-ink hover:border-line-muted hover:bg-card',
+  light: 'bg-card text-ink hover:bg-white',
+  ghost: 'text-ink hover:text-terracotta',
 }
 
 const sizes: Record<Size, string> = {
-  lg: 'gap-3 rounded-[14px] px-7 py-[17px] text-[17px]',
-  md: 'gap-2.5 rounded-xl px-[26px] py-[15px] text-base',
-  sm: 'gap-2 rounded-[10px] px-4 py-2.5 text-[15px]',
+  lg: 'h-14 gap-2.5 px-8 text-base',
+  md: 'h-[46px] gap-2 px-6 text-[15px]',
+  sm: 'h-9 gap-1.5 px-4 text-[13px]',
 }
 
 interface Common {
@@ -32,17 +35,17 @@ interface Common {
 
 function classes({ variant = 'primary', size = 'md', className = '' }: Common) {
   return [
-    'inline-flex items-center justify-center font-bold leading-none whitespace-nowrap transition-colors',
+    'inline-flex items-center justify-center rounded-full font-semibold leading-none whitespace-nowrap transition-colors',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta',
     'disabled:opacity-50',
     variants[variant],
-    variant === 'ghost' ? 'px-0 py-1' : sizes[size],
+    variant === 'ghost' ? `${size === 'sm' ? 'gap-1.5 text-[13px]' : 'gap-2 text-[15px]'} px-0 py-1` : sizes[size],
     className,
   ].join(' ')
 }
 
 function Content({ icon, leadingIcon, loading, children, size = 'md' }: Common) {
-  const iconSize = size === 'lg' ? 20 : 18
+  const iconSize = size === 'lg' ? 20 : size === 'md' ? 18 : 16
   return (
     <>
       {loading ? <Spinner size={iconSize} /> : leadingIcon && <Icon name={leadingIcon} size={iconSize} />}

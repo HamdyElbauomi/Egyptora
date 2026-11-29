@@ -1,13 +1,15 @@
 import { Icon } from '@/components/ui/Icon'
-import { TextField } from '@/components/ui/TextField'
+import { PHOTOS } from '@/lib/photos'
 import { clampDays, lengthHint, MAX_DAYS, MIN_DAYS } from '../draft'
 import { usePlan } from '../PlanContext'
 import { StepFrame } from '../StepFrame'
 
 const QUICK = [
-  { label: 'Long weekend', days: 3 },
-  { label: 'One week', days: 7 },
-  { label: 'Two weeks', days: 14 },
+  { label: 'Weekend · 3', days: 3 },
+  { label: '5 days', days: 5 },
+  { label: 'A week · 7', days: 7 },
+  { label: '10 days', days: 10 },
+  { label: 'Two weeks · 14', days: 14 },
 ]
 
 function today(): string {
@@ -22,65 +24,76 @@ export function LengthStep() {
   return (
     <StepFrame
       step="length"
-      title="How many days do you have?"
+      title="How many days"
+      italic="do you have?"
+      photo={PHOTOS.aswan}
       subtitle="Count full days on the ground. We’ll plan travel between cities for you."
       hint="Travel days between cities are included"
     >
-      <div className="flex w-full max-w-[430px] items-center justify-between rounded-[22px] border-[1.5px] border-line bg-card px-6 py-8 sm:px-10">
-        <button
-          type="button"
-          aria-label="One day less"
-          onClick={() => setDays(draft.days - 1)}
-          disabled={draft.days <= MIN_DAYS}
-          className="grid size-16 place-items-center rounded-full border-[1.5px] border-line-strong bg-canvas text-ink hover:border-line-muted disabled:opacity-40"
-        >
-          <Icon name="minus" size={24} />
-        </button>
-        <div className="text-center" aria-live="polite">
-          <span className="block font-display text-[96px] leading-[0.9] text-terracotta">{draft.days}</span>
-          <span className="mt-1 block text-lg font-semibold text-ink-2">{draft.days === 1 ? 'day' : 'days'}</span>
+      <div className="flex flex-col items-center rounded-[20px] border border-line bg-card px-6 py-10 sm:py-12">
+        <div className="flex items-center gap-10 sm:gap-16">
+          <button
+            type="button"
+            aria-label="One day less"
+            onClick={() => setDays(draft.days - 1)}
+            disabled={draft.days <= MIN_DAYS}
+            className="grid size-16 place-items-center rounded-full border border-line-strong text-ink hover:border-line-muted disabled:opacity-40"
+          >
+            <Icon name="minus" size={22} />
+          </button>
+          <span aria-live="polite" className="w-28 text-center font-display text-[120px] leading-[0.9]">
+            {draft.days}
+          </span>
+          <button
+            type="button"
+            aria-label="One more day"
+            onClick={() => setDays(draft.days + 1)}
+            disabled={draft.days >= MAX_DAYS}
+            className="grid size-16 place-items-center rounded-full bg-inverse text-on-dark hover:bg-black disabled:opacity-40"
+          >
+            <Icon name="plus" size={22} />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-label="One more day"
-          onClick={() => setDays(draft.days + 1)}
-          disabled={draft.days >= MAX_DAYS}
-          className="grid size-16 place-items-center rounded-full bg-terracotta text-white hover:bg-terracotta-strong disabled:opacity-40"
-        >
-          <Icon name="plus" size={24} />
-        </button>
+        <p className="eyebrow mt-4 text-terracotta">{draft.days === 1 ? 'Day' : 'Days'} in Egypt</p>
+        <p className="mt-4 text-center text-sm text-ink-3">{lengthHint(draft.days)}</p>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-2.5">
-        <span className="mr-1 text-[15px] font-semibold text-ink-3">Quick pick</span>
+      <p className="mt-6 text-sm font-medium">Quick pick</p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
         {QUICK.map((q) => (
           <button
             key={q.days}
             type="button"
             aria-pressed={draft.days === q.days}
             onClick={() => setDays(q.days)}
-            className={`rounded-full border-[1.5px] px-4 py-2 text-[15px] font-medium ${
-              draft.days === q.days ? 'border-terracotta bg-selected text-terracotta-strong' : 'border-line-strong bg-card text-ink'
+            className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+              draft.days === q.days ? 'border-inverse bg-inverse text-on-dark' : 'border-line-strong bg-card text-ink hover:border-line-muted'
             }`}
           >
-            {q.label} · {q.days}
+            {q.label}
           </button>
         ))}
       </div>
 
-      <p className="mt-8 inline-flex items-center gap-3 rounded-2xl bg-nile-soft px-5 py-4 text-base text-nile-strong">
-        <Icon name="spark" size={18} />
-        {lengthHint(draft.days)}
-      </p>
-
-      <TextField
-        className="mt-8 w-full sm:w-[320px]"
-        label="Start date (optional)"
-        type="date"
-        min={today()}
-        value={draft.startDate ?? ''}
-        onChange={(e) => update({ startDate: e.target.value || null })}
-      />
+      <div className="mt-6 flex flex-col gap-4 rounded-[20px] border border-line bg-card p-6 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <p className="text-lg font-semibold">Start date (optional)</p>
+          <p className="mt-1 text-sm text-ink-3">Add it now or later — we’ll use it for opening hours and hotel prices.</p>
+        </div>
+        <label className="block sm:w-[320px]">
+          <span className="mb-2 block text-sm font-medium">From</span>
+          <span className="flex h-[52px] items-center gap-3 rounded-xl border border-line-strong bg-canvas px-4 focus-within:border-terracotta focus-within:ring-1 focus-within:ring-terracotta">
+            <Icon name="cal" size={18} className="text-ink-3" />
+            <input
+              type="date"
+              min={today()}
+              value={draft.startDate ?? ''}
+              onChange={(e) => update({ startDate: e.target.value || null })}
+              className="h-full w-full bg-transparent text-base outline-none"
+            />
+          </span>
+        </label>
+      </div>
     </StepFrame>
   )
 }

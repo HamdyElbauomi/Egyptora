@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useDecideChange, useMessages, useSendMessage, type ChatMessage, type Trip, type TripChange } from '@/api/queries'
-import logo from '@/assets/logo.svg'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Icon } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
-import { formatEgp, formatNumber } from '@/lib/format'
-import { itemTitle } from '../trips/tripMath'
+import { Eyebrow } from '@/components/ui/Eyebrow'
+import { formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
+import { placePhoto } from '@/lib/photos'
+import { itemDuration, itemTitle } from '../trips/tripMath'
 import { useCurrentTrip } from '../trips/TripLayout'
 
 /** Change the trip by asking. Each proposed change waits for Keep or Undo. */
@@ -20,6 +22,9 @@ export function ChatPage() {
   const [pending, setPending] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
+  const location = useLocation()
+  const navigate = useNavigate()
+  const draft = (location.state as { draft?: string } | null)?.draft
   const list = useMemo(() => messages.data ?? [], [messages.data])
   const latest = [...list].reverse().find((m) => m.change)?.change ?? null
 
@@ -41,6 +46,16 @@ export function ChatPage() {
     })
   }
 
+  // a message typed in the trip page's "change anything by asking" box is sent once on arrival
+  const sentDraft = useRef(false)
+  useEffect(() => {
+    if (!draft || sentDraft.current || !messages.isSuccess) return
+    sentDraft.current = true
+    navigate('.', { replace: true, state: null })
+    ask(draft)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, messages.isSuccess])
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     ask(text)
@@ -54,81 +69,85 @@ export function ChatPage() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <section aria-label="Chat" className="flex min-h-[calc(100dvh-160px)] min-w-0 flex-col">
-        <MobileTotal trip={trip} change={latest} />
-        <div className="flex-1">
-          {messages.isPending ? (
-            <PageLoader label="Loading the conversation…" />
-          ) : messages.isError ? (
-            <ErrorState title="We couldn’t load the chat" action={<Button onClick={() => messages.refetch()}>Try again</Button>} />
-          ) : list.length === 0 && !pending ? (
-            <Welcome title={trip.title} />
-          ) : (
-            <ol className="flex flex-col gap-6 pb-6">
-              {list.map((m) => (
-                <li key={m.id}>{m.role === 'user' ? <UserBubble text={m.content} /> : <AssistantMessage tripId={trip.id} message={m} />}</li>
-              ))}
-              {pending && (
-                <>
-                  <li>
-                    <UserBubble text={pending} />
-                  </li>
-                  <li className="flex items-start gap-3.5">
-                    <Avatar />
-                    <p className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-3 text-[15px] text-ink-2">
-                      <span className="flex gap-1" aria-hidden>
-                        <span className="size-1.5 animate-bounce rounded-full bg-terracotta" />
-                        <span className="size-1.5 animate-bounce rounded-full bg-gold [animation-delay:120ms]" />
-                        <span className="size-1.5 animate-bounce rounded-full bg-nile [animation-delay:240ms]" />
-                      </span>
-                      Working on your trip…
-                    </p>
-                  </li>
-                </>
-              )}
-            </ol>
-          )}
-          <div ref={end} />
-        </div>
-
-        <div className="sticky bottom-0 -mx-4 bg-canvas/95 px-4 pt-3 pb-4 backdrop-blur sm:mx-0 sm:px-0">
-          <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
-            {suggestions(trip).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => ask(s)}
-                disabled={send.isPending}
-                className="shrink-0 rounded-full border-[1.5px] border-line-strong bg-card px-4 py-2 text-[15px] font-medium hover:border-line-muted disabled:opacity-50"
-              >
-                {s}
-              </button>
-            ))}
+    <div className="grid lg:min-h-[calc(100dvh-220px)] lg:grid-cols-[minmax(0,1fr)_400px]">
+      <section aria-label="Chat" className="flex min-w-0 flex-col px-4 pt-8 sm:px-12 lg:px-16">
+        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col">
+          <MobileTotal trip={trip} change={latest} />
+          <div className="flex-1">
+            {messages.isPending ? (
+              <PageLoader label="Loading the conversation…" />
+            ) : messages.isError ? (
+              <ErrorState title="We couldn’t load the chat" action={<Button onClick={() => messages.refetch()}>Try again</Button>} />
+            ) : (
+              <ol className="flex flex-col gap-5 pb-6">
+                <li>
+                  <Welcome title={trip.title} />
+                </li>
+                {list.map((m) => (
+                  <li key={m.id}>{m.role === 'user' ? <UserBubble text={m.content} /> : <AssistantMessage tripId={trip.id} message={m} />}</li>
+                ))}
+                {pending && (
+                  <>
+                    <li>
+                      <UserBubble text={pending} />
+                    </li>
+                    <li className="flex items-end gap-3">
+                      <Avatar />
+                      <p className="flex items-center gap-2.5 rounded-2xl rounded-bl-md bg-muted px-4 py-3 text-[15px] text-ink-2">
+                        <span className="flex gap-1" aria-hidden>
+                          <span className="size-1.5 animate-bounce rounded-full bg-terracotta" />
+                          <span className="size-1.5 animate-bounce rounded-full bg-sand [animation-delay:120ms]" />
+                          <span className="size-1.5 animate-bounce rounded-full bg-nile [animation-delay:240ms]" />
+                        </span>
+                        Working on your trip…
+                      </p>
+                    </li>
+                  </>
+                )}
+              </ol>
+            )}
+            <div ref={end} />
           </div>
-          <form onSubmit={submit} className="flex items-end gap-2 rounded-[18px] border-[1.5px] border-terracotta bg-card p-2 pl-4">
-            <label htmlFor="chat-input" className="sr-only">
-              Ask for any change
-            </label>
-            <textarea
-              id="chat-input"
-              rows={1}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKey}
-              maxLength={1000}
-              placeholder="Ask for any change…"
-              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-base outline-none placeholder:text-ink-4"
-            />
-            <button
-              type="submit"
-              aria-label="Send"
-              disabled={!text.trim() || send.isPending}
-              className="grid size-11 shrink-0 place-items-center rounded-xl bg-terracotta text-white hover:bg-terracotta-strong disabled:opacity-40"
-            >
-              <Icon name="send" size={20} />
-            </button>
-          </form>
+
+          <div className="sticky bottom-0 -mx-4 bg-canvas/95 px-4 pt-3 pb-6 backdrop-blur sm:mx-0 sm:px-0">
+            <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+              {suggestions(trip).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => ask(s)}
+                  disabled={send.isPending}
+                  className="flex shrink-0 items-center gap-2 rounded-full border border-line-strong bg-card px-4 py-2 text-sm font-medium hover:border-line-muted disabled:opacity-50"
+                >
+                  <Icon name="spark" size={14} />
+                  {s}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={submit} className="flex items-end gap-2 rounded-[28px] border border-line bg-card p-2 pl-5 shadow-card">
+              <label htmlFor="chat-input" className="sr-only">
+                Ask for any change
+              </label>
+              <textarea
+                id="chat-input"
+                rows={1}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                maxLength={1000}
+                placeholder="Ask for any change… Arabic works too"
+                className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[15px] outline-none placeholder:text-ink-4"
+              />
+              <button
+                type="submit"
+                aria-label="Send"
+                disabled={!text.trim() || send.isPending}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-terracotta text-white hover:bg-terracotta-strong disabled:opacity-40"
+              >
+                <Icon name="send" size={18} />
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -150,40 +169,45 @@ function suggestions(trip: Trip): string[] {
 }
 
 function Avatar() {
-  return <img src={logo} alt="" width={36} height={36} className="shrink-0 rounded-[10px]" />
+  return (
+    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-terracotta text-on-dark" aria-hidden>
+      <Icon name="spark" size={14} />
+    </span>
+  )
 }
 
 function UserBubble({ text }: { text: string }) {
   return (
-    <p className="ml-auto w-fit max-w-[85%] rounded-[18px] rounded-br-md bg-terracotta px-[18px] py-3 text-base whitespace-pre-wrap text-white">
-      {text}
-    </p>
+    <p className="ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md bg-inverse px-4 py-3 text-[15px] whitespace-pre-wrap text-on-dark">{text}</p>
   )
 }
 
 function AssistantMessage({ tripId, message }: { tripId: number; message: ChatMessage }) {
+  if (message.change) return <ChangeCard tripId={tripId} change={message.change} text={message.content} />
   return (
-    <div className="flex items-start gap-3.5">
+    <div className="flex items-end gap-3">
       <Avatar />
-      <div className="min-w-0 flex-1">
-        <p className="pt-1.5 text-base leading-relaxed whitespace-pre-wrap">{message.content}</p>
-        {message.change && <ChangeCard tripId={tripId} change={message.change} />}
-      </div>
+      <p className="max-w-[85%] rounded-[20px] rounded-bl-md bg-muted px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap">{message.content}</p>
     </div>
   )
 }
 
 function Delta({ amount }: { amount: number }) {
-  if (amount === 0) return <span className="font-bold text-ink-3">±0</span>
+  if (amount === 0) return <span className="ml-1 text-base font-medium text-ink-3">±0</span>
   return (
-    <span className={`font-bold tabular-nums ${amount < 0 ? 'text-nile' : 'text-terracotta'}`}>
-      {amount < 0 ? '−' : '+'}
-      {formatNumber(Math.abs(amount))}
+    <span className={`ml-1 text-base font-medium tabular-nums ${amount < 0 ? 'text-nile' : 'text-terracotta'}`}>
+      {amount < 0 ? '−' : '+'} EGP {formatNumber(Math.abs(amount))}
     </span>
   )
 }
 
-function ChangeCard({ tripId, change }: { tripId: number; change: TripChange }) {
+const STATUS: Record<string, { label: string; cls: string }> = {
+  proposed: { label: 'Suggested', cls: 'bg-gold-soft text-ink' },
+  kept: { label: 'Updated', cls: 'bg-nile-soft text-nile-strong' },
+  undone: { label: 'Undone', cls: 'bg-muted text-ink-3' },
+}
+
+function ChangeCard({ tripId, change, text }: { tripId: number; change: TripChange; text: string }) {
   const decide = useDecideChange(tripId)
   const toast = useToast()
   const act = (decision: 'keep' | 'undo') =>
@@ -194,51 +218,46 @@ function ChangeCard({ tripId, change }: { tripId: number; change: TripChange }) 
         onError: (err) => toast(err.message, 'error'),
       },
     )
-  const days = change.day_numbers.length ? `Day ${change.day_numbers.join(', ')}` : null
+  const days = change.day_numbers.length ? `Day ${change.day_numbers.join(' & Day ')}` : null
+  const status = STATUS[change.status] ?? STATUS.proposed
 
   return (
-    <div className="mt-3 max-w-[620px]">
-      <div className={`rounded-[18px] border bg-card ${change.status === 'undone' ? 'border-line opacity-60' : 'border-line'}`}>
-        <div className="flex items-start gap-3.5 p-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-nile-soft text-nile">
-            <Icon name="edit" size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className={`font-bold ${change.status === 'undone' ? 'line-through' : ''}`}>{change.summary}</p>
-            {change.explanation && <p className="mt-1 text-[15px] text-ink-2">{change.explanation}</p>}
-            {days && <p className="mt-1 text-[13px] text-ink-3">{days}</p>}
-          </div>
-          <Delta amount={change.cost_delta} />
+    <div className="flex items-end gap-3">
+      <Avatar />
+      <div className={`max-w-[460px] flex-1 rounded-[20px] border border-line bg-card p-5 shadow-card ${change.status === 'undone' ? 'opacity-60' : ''}`}>
+        <div className="flex items-center gap-2 text-xs">
+          <span className={`rounded-full px-2.5 py-1 font-medium ${status.cls}`}>{status.label}</span>
+          {days && <span className="text-ink-3">{days}</span>}
         </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        {change.status === 'proposed' && (
-          <>
-            <button
-              type="button"
-              onClick={() => act('keep')}
-              disabled={decide.isPending}
-              className="inline-flex items-center gap-2 rounded-xl bg-nile px-5 py-3 text-[15px] font-bold text-white hover:bg-nile-strong disabled:opacity-50"
-            >
-              <Icon name="check" size={18} />
-              Keep changes
-            </button>
-            <Button variant="outline" size="sm" className="!py-3" onClick={() => act('undo')} disabled={decide.isPending}>
+        <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-wrap">{text}</p>
+        <div className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm">
+          <p className={`flex items-start gap-2.5 font-medium ${change.status === 'undone' ? 'line-through' : ''}`}>
+            <Icon name="edit" size={16} className="mt-0.5 shrink-0 text-ink-3" />
+            {change.summary}
+          </p>
+          {change.explanation && <p className="mt-1.5 pl-[26px] text-ink-2">{change.explanation}</p>}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="mr-auto text-sm text-ink-3">
+            Per person <Delta amount={change.cost_delta} />
+          </p>
+          {change.status === 'proposed' && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => act('undo')} disabled={decide.isPending}>
+                Undo
+              </Button>
+              <Button size="sm" icon="check" onClick={() => act('keep')} loading={decide.isPending}>
+                Keep it
+              </Button>
+            </>
+          )}
+          {change.status === 'kept' && (
+            <Button variant="ghost" size="sm" onClick={() => act('undo')} disabled={decide.isPending}>
               Undo
             </Button>
-          </>
-        )}
-        {change.status === 'kept' && (
-          <>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-nile-soft px-3 py-1.5 text-sm font-semibold text-nile-strong">
-              <Icon name="check" size={15} /> Kept
-            </span>
-            <Button variant="ghost" onClick={() => act('undo')} disabled={decide.isPending}>
-              Undo
-            </Button>
-          </>
-        )}
-        {change.status === 'undone' && <span className="text-sm font-semibold text-ink-3">Undone — your trip is as it was.</span>}
+          )}
+          {change.status === 'undone' && <span className="text-sm text-ink-3">Your trip is as it was.</span>}
+        </div>
       </div>
     </div>
   )
@@ -246,70 +265,82 @@ function ChangeCard({ tripId, change }: { tripId: number; change: TripChange }) 
 
 function Welcome({ title }: { title: string }) {
   return (
-    <div className="flex items-start gap-3.5 pt-2">
+    <div className="flex items-end gap-3">
       <Avatar />
-      <div className="pt-1.5">
-        <p className="text-base leading-relaxed">
-          Hi! Ask me to change <strong>{title}</strong> in plain words — a cheaper hotel, a lighter day, a place to add or
-          remove. I’ll show you exactly what changes and what it costs before anything is kept.
-        </p>
-      </div>
+      <p className="max-w-[85%] rounded-[20px] rounded-bl-md bg-muted px-4 py-3 text-[15px] leading-relaxed">
+        Your {title} trip is ready. Ask me to change anything — days, places, hotels or budget — or ask about a place. I’ll show what changes and
+        what it costs before anything is kept.
+      </p>
     </div>
   )
 }
 
+const dayDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** The day the latest change touched (or day 1), its stops and hotel, and the running total. */
 function LivePanel({ trip, change }: { trip: Trip; change: TripChange | null }) {
   const pending = change?.status === 'proposed' ? change : null
-  const changed = new Set(change && change.status !== 'undone' ? change.day_numbers : [])
+  const focus = change && change.status !== 'undone' ? change.day_numbers[0] : undefined
+  const day = trip.itinerary.find((d) => d.day_number === focus) ?? trip.itinerary[0]
 
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-[96px] flex max-h-[calc(100dvh-120px)] flex-col">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-[26px]">Your trip, live</h2>
-          {change?.status === 'kept' && (
-            <span className="rounded-full bg-nile-soft px-3 py-1 text-[13px] font-semibold text-nile-strong">Updated</span>
-          )}
-        </div>
-        <div className="mt-4 rounded-[20px] border border-line bg-card p-5">
-          <p className="text-[15px] text-ink-2">Per person</p>
-          <p className="mt-1 font-display text-[34px] leading-none">{formatEgp(trip.total_cost)}</p>
-          {pending && pending.cost_delta !== 0 && (
-            <p className="mt-3 inline-block rounded-full bg-gold-soft px-3 py-1 text-[13px] font-semibold text-warning">
-              {formatEgp(trip.total_cost + pending.cost_delta)} if you keep the change
-            </p>
-          )}
-          {trip.budget_total !== null && trip.budget_total !== undefined && (
-            <p className={`mt-3 text-sm font-semibold ${trip.over_budget ? 'text-terracotta' : 'text-nile'}`}>
-              {trip.over_budget
-                ? `${formatEgp(trip.total_cost - trip.budget_total)} over your budget`
-                : `${formatEgp(trip.budget_total - trip.total_cost)} under your budget`}
-            </p>
-          )}
-        </div>
-        <ol className="mt-4 flex min-h-0 flex-col gap-2 overflow-y-auto">
-          {trip.itinerary.map((d) => {
-            const isChanged = changed.has(d.day_number)
-            return (
-              <li
-                key={d.id}
-                className={`flex items-center gap-4 rounded-2xl border px-4 py-3 ${isChanged ? 'border-gold/40 bg-gold-soft' : 'border-line bg-card'}`}
-              >
-                <span className="w-11 shrink-0 text-sm font-semibold text-ink-2">Day {d.day_number}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-bold">{d.city_name}</span>
-                  <span className="block truncate text-[13px] text-ink-2">
-                    {d.items.length ? d.items.map(itemTitle).join(', ') : 'Free day'}
-                  </span>
+    <aside className="hidden border-l border-line bg-card lg:block">
+      <div className="sticky top-[73px] flex h-[calc(100dvh-73px)] flex-col p-7">
+        <Eyebrow>Your trip, live</Eyebrow>
+        {day && (
+          <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+            <h2 className="font-display text-[26px] leading-tight">
+              Day {day.day_number}
+              {day.date && ` · ${dayDate.format(new Date(`${day.date}T00:00:00Z`))}`}
+            </h2>
+            <p className="mt-2 flex items-center gap-2 text-sm text-ink-2">
+              {day.city_name} · {plural(day.items.length, 'stop')}
+              {focus === day.day_number && (
+                <span className={`rounded-full px-2 py-0.5 text-xs ${pending ? 'bg-gold-soft text-ink' : 'bg-nile-soft text-nile-strong'}`}>
+                  {pending ? 'Changing' : 'Changed'}
                 </span>
-                {isChanged && <span className="shrink-0 text-[13px] font-bold text-warning">{pending ? 'Changing' : 'Changed'}</span>}
-              </li>
-            )
-          })}
-        </ol>
-        <ButtonLink to={`/trips/${trip.id}`} variant="outline" icon="arrowR" className="mt-4 w-full">
-          View full plan
-        </ButtonLink>
+              )}
+            </p>
+            <ol className="mt-4 space-y-2.5">
+              {day.items.map((item) => (
+                <li key={item.id} className="flex items-center gap-3.5 rounded-2xl border border-line p-2.5">
+                  <img src={placePhoto(itemTitle(item), day.city_name, item.place_image_url)} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
+                  <span className="min-w-0">
+                    <span className="block text-xs text-ink-3">{[formatTime(item.start_time), itemDuration(item)].filter(Boolean).join(' · ')}</span>
+                    <span className="block truncate font-medium">{itemTitle(item)}</span>
+                  </span>
+                </li>
+              ))}
+              {day.hotel && (
+                <li className="flex items-center gap-3.5 rounded-2xl border border-nile p-2.5">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-nile-soft text-nile-strong">
+                    <Icon name="bed" size={20} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs text-ink-3">Tonight</span>
+                    <span className="block truncate font-medium">
+                      {day.hotel.hotel_name} {day.hotel.stars ? '★'.repeat(day.hotel.stars) : ''}
+                    </span>
+                  </span>
+                </li>
+              )}
+            </ol>
+            <ButtonLink to={`/trips/${trip.id}?day=${day.day_number}`} variant="ghost" size="sm" icon="arrowR" className="mt-4">
+              Open the full plan
+            </ButtonLink>
+          </div>
+        )}
+        <div className="mt-5 flex items-center justify-between rounded-2xl bg-muted p-5">
+          <div>
+            <p className="text-xs text-ink-3">Estimated per person</p>
+            <p className="mt-1 font-display text-[28px] leading-none">{formatEgp(trip.total_cost + (pending?.cost_delta ?? 0))}</p>
+          </div>
+          {pending && pending.cost_delta !== 0 && (
+            <span className={`rounded-full px-2.5 py-1 text-xs ${pending.cost_delta > 0 ? 'bg-terracotta-soft text-terracotta-strong' : 'bg-nile-soft text-nile-strong'}`}>
+              {pending.cost_delta > 0 ? '+' : '−'} EGP {formatNumber(Math.abs(pending.cost_delta))}
+            </span>
+          )}
+        </div>
       </div>
     </aside>
   )
