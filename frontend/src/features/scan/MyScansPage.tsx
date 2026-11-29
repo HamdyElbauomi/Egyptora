@@ -47,9 +47,7 @@ export function MyScansPage() {
                     <img src={s.image_url} alt="" className="aspect-[4/3] w-full rounded-t-[18px] bg-placeholder object-cover" />
                     <div className="p-3.5">
                       <p className="font-bold">{s.place_name ?? 'Not recognized'}</p>
-                      <p className="mt-0.5 text-[13px] text-ink-3">
-                        {[s.city_name, formatDate(s.created_at.slice(0, 10), true)].filter(Boolean).join(' · ')}
-                      </p>
+                      <p className="mt-0.5 text-[13px] text-ink-3">{[s.city_name, formatDate(s.created_at.slice(0, 10), true)].filter(Boolean).join(' · ')}</p>
                     </div>
                   </>
                 )

@@ -14,6 +14,7 @@ export function TravelerShell() {
   const inTrip = useMatch('/trips/:tripId/*')
   const onScan = useMatch('/scan')
   const onHotels = useMatch('/hotels/*')
-  const wide = Boolean(inTrip || onScan || onHotels)
+  const onPlace = useMatch('/places/:placeId')
+  const wide = Boolean(inTrip || onScan || onHotels || onPlace)
   return <AppShell nav={NAV} home="/trips" wide={wide} />
 }

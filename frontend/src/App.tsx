@@ -102,6 +102,7 @@ export default function App() {
                   <Route index element={<TripHome />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="scan" element={<ScanPage />} />
+                  <Route path="places/:placeId" element={<PlacePage />} />
                   <Route path="hotels" element={<HotelsPage />} />
                   <Route path="hotels/:hotelId" element={<HotelPage />} />
                   <Route path="summary" element={<SummaryPage />} />

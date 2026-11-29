@@ -1,91 +1,102 @@
 import { useCallback } from 'react'
-import { Link } from 'react-router-dom'
-import { useScan } from '@/api/scans'
-import { Button } from '@/components/ui/Button'
+import { Link, useNavigate } from 'react-router-dom'
+import { useMyScans, useScan } from '@/api/scans'
+import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Icon } from '@/components/ui/Icon'
 import { useToast } from '@/components/ui/Toast'
+import { formatDate } from '@/lib/format'
 import { useOptionalTrip } from '../trips/TripLayout'
 import { Camera } from './Camera'
-import { PlacePanel } from './PlacePanel'
 
-/** Point the camera at a monument: name, verified story, and questions answered from verified notes. */
+/** T11 · Point the camera at a monument. A recognized photo opens the place; otherwise we say we’re not sure. */
 export function ScanPage() {
   const trip = useOptionalTrip()
   const scan = useScan()
   const toast = useToast()
+  const navigate = useNavigate()
   const { mutate } = scan
 
   const onPhoto = useCallback(
-    (photo: Blob) => mutate(photo, { onError: (err) => toast(err.message, 'error') }),
-    [mutate, toast],
+    (photo: Blob) =>
+      mutate(photo, {
+        onSuccess: (r) => {
+          if (r.status === 'recognized' && r.place)
+            navigate(trip ? `/trips/${trip.id}/places/${r.place.id}` : `/places/${r.place.id}`, { state: { confidence: r.confidence } })
+        },
+        onError: (err) => toast(err.message, 'error'),
+      }),
+    [mutate, navigate, toast, trip],
   )
 
-  const result = scan.data
+  const notSure = scan.data && scan.data.status !== 'recognized' ? scan.data : null
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-8">
-      <Camera onPhoto={onPhoto} busy={scan.isPending} hint="Point at a monument, statue or inscription" />
-      <section aria-live="polite" className="min-w-0">
-        {!result ? (
-          <Intro />
-        ) : result.status === 'recognized' && result.place ? (
-          <PlacePanel
-            place={result.place}
-            trip={trip}
-            badge={
-              <p className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-nile-soft px-3 py-1 text-sm font-semibold text-nile-strong">
-                  <Icon name="check" size={15} /> Recognized
-                </span>
-                <span className="text-sm text-ink-3">{Math.round(result.confidence * 100)}% sure</span>
+    <div className="bg-inverse text-on-dark">
+      <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-6 sm:px-12 lg:min-h-[calc(100dvh-73px)] lg:grid-cols-[minmax(0,1fr)_360px] lg:px-12 lg:py-8">
+        <Camera onPhoto={onPhoto} busy={scan.isPending} hint="Point at a monument — we’ll tell you its story" />
+        <aside aria-live="polite" className="space-y-4">
+          {notSure && (
+            <div className="rounded-[20px] bg-gold-soft p-5 text-ink">
+              <p className="flex items-center gap-2 font-medium">
+                <Icon name="alert" size={18} /> Not sure what this is
               </p>
-            }
-          />
-        ) : (
-          <NotSure message={result.message} />
-        )}
-      </section>
+              <p className="mt-2 text-sm text-ink-2">{notSure.message}</p>
+              <p className="mt-2 text-xs text-ink-3">Our team looks at photos we couldn’t recognize, so the app gets better at them.</p>
+            </div>
+          )}
+          <Recent />
+          <div className="rounded-[20px] border border-line-inverse p-5">
+            <p className="text-sm font-medium">Works best with</p>
+            <p className="mt-2 text-sm text-on-dark-muted">Daylight, the whole monument in frame, and no people in front of it.</p>
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }
 
-function Intro() {
+function Recent() {
+  const scans = useMyScans(1)
+  const list = scans.data?.data.slice(0, 4) ?? []
   return (
-    <div className="rounded-[22px] border border-line bg-card p-6">
-      <span className="grid size-12 place-items-center rounded-2xl bg-terracotta-soft text-terracotta">
-        <Icon name="camera" size={24} />
-      </span>
-      <h1 className="mt-4 font-display text-[30px] leading-tight">Scan a monument</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-        Take a photo, or choose one from your phone. We’ll tell you what it is, its verified story, and answer your
-        questions about it.
-      </p>
-      <ul className="mt-5 space-y-2.5 text-[15px] text-ink-2">
-        {['Fill the frame with the monument', 'Daylight works best', 'Front views are easier than close-ups'].map((tip) => (
-          <li key={tip} className="flex items-center gap-2.5">
-            <Icon name="check" size={16} className="text-nile" />
-            {tip}
-          </li>
-        ))}
-      </ul>
-      <Link to="/scans" className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-bold text-terracotta hover:text-terracotta-strong">
-        <Icon name="history" size={16} /> My earlier scans
+    <section>
+      <Eyebrow tone="light">Your scans</Eyebrow>
+      <h2 className="mt-3 font-display text-[32px]">Recent</h2>
+      {list.length === 0 ? (
+        <p className="mt-3 text-sm text-on-dark-muted">Your scans will show up here.</p>
+      ) : (
+        <ul className="mt-4 space-y-2.5">
+          {list.map((s) => {
+            const sure = s.place_id !== null
+            const body = (
+              <>
+                <img src={s.image_url} alt="" className="size-14 shrink-0 rounded-xl bg-white/10 object-cover" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{s.place_name ?? 'Not sure'}</span>
+                  <span className="block text-xs text-on-dark-muted">{[s.city_name, formatDate(s.created_at.slice(0, 10))].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${sure ? 'bg-card text-ink' : 'bg-gold-soft text-ink'}`}>
+                  {sure && s.confidence !== null ? `${Math.round(s.confidence * 100)}% match` : 'Try closer'}
+                </span>
+              </>
+            )
+            return (
+              <li key={s.id}>
+                {sure ? (
+                  <Link to={`/places/${s.place_id}`} className="flex items-center gap-3.5 rounded-2xl bg-white/5 p-2.5 pr-3.5 hover:bg-white/10">
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-3.5 rounded-2xl bg-white/5 p-2.5 pr-3.5">{body}</div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Link to="/scans" className="mt-3 inline-flex items-center gap-1.5 text-sm text-on-dark-muted hover:text-on-dark">
+        All my scans <Icon name="arrowR" size={15} />
       </Link>
-    </div>
-  )
-}
-
-function NotSure({ message }: { message: string }) {
-  return (
-    <div className="rounded-[22px] border border-line bg-card p-6">
-      <span className="grid size-12 place-items-center rounded-2xl bg-gold-soft text-warning">
-        <Icon name="alert" size={24} />
-      </span>
-      <h1 className="mt-4 font-display text-[28px] leading-tight">We’re not sure what this is</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{message}</p>
-      <p className="mt-3 text-sm text-ink-3">Our team looks at photos we couldn’t recognize, so the app gets better at them.</p>
-      <Button className="mt-5" variant="outline" leadingIcon="camera" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-        Try another photo
-      </Button>
-    </div>
+    </section>
   )
 }
