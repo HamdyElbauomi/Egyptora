@@ -13,6 +13,7 @@ export function TravelerShell() {
   // the scan screen and trip pages run edge to edge and handle their own padding
   const inTrip = useMatch('/trips/:tripId/*')
   const onScan = useMatch('/scan')
-  const wide = Boolean(inTrip || onScan)
+  const onHotels = useMatch('/hotels/*')
+  const wide = Boolean(inTrip || onScan || onHotels)
   return <AppShell nav={NAV} home="/trips" wide={wide} />
 }

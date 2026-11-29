@@ -53,9 +53,7 @@ export function HotelRow({
         )}
         <span className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
           <span className="block font-display text-[19px] leading-tight sm:text-[21px]">{hotel.name}</span>
-          <span className="mt-1 block text-sm text-ink-2">
-            {[hotel.address, hotel.stars ? `${hotel.stars}★` : null].filter(Boolean).join(' · ')}
-          </span>
+          <span className="mt-1 block text-sm text-ink-2">{[hotel.address, hotel.stars ? `${hotel.stars}★` : null].filter(Boolean).join(' · ')}</span>
           {hotel.amenities.length > 0 && <span className="mt-0.5 block text-[13px] text-ink-3">{amenityText(hotel.amenities)}</span>}
         </span>
         <span className="flex w-full shrink-0 items-baseline justify-between gap-3 sm:block sm:w-auto sm:text-right">

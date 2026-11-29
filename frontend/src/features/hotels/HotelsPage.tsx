@@ -1,38 +1,45 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useFilteredHotels, useHotelSearch, type HotelFilters } from '@/api/hotels'
-import { useChooseOffer, useCities, type HotelCard, type HotelOffer, type Trip } from '@/api/queries'
+import { useChooseOffer, useHotelOffers, type HotelCard, type HotelOffer, type Trip } from '@/api/queries'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/ErrorState'
-import { Select } from '@/components/ui/fields'
-import { Icon } from '@/components/ui/Icon'
+import { Eyebrow } from '@/components/ui/Eyebrow'
+import { Icon, type IconName } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
-import { TextField } from '@/components/ui/TextField'
 import { useToast } from '@/components/ui/Toast'
 import { formatEgp, plural } from '@/lib/format'
+import { hotelPhoto } from '@/lib/photos'
 import { useOptionalTrip } from '../trips/TripLayout'
-import { ChooseButton, HotelRow } from './HotelOffers'
 
-const EXAMPLES = ['3-star in Luxor under 1,500', 'Hotels in Aswan with free cancellation', 'Luxury hotel in Cairo']
+const EXAMPLES = ['4-star hotel in Luxor under 2,000 with breakfast', 'Hotels in Aswan with free cancellation', 'فندق رخيص في القاهرة']
 
-/** Search hotels in plain words, or with filters; compare companies; pick one for the trip. */
+const SORTS: { key: HotelFilters['sort']; label: string }[] = [
+  { key: 'price', label: 'Lowest price' },
+  { key: 'stars', label: 'Most stars' },
+  { key: 'name', label: 'Name' },
+]
+
+const PAGE = 10
+
+/** T9 · Search hotels in plain words (or browse a city), see the two best offers per hotel, open one to compare. */
 export function HotelsPage() {
   const trip = useOptionalTrip()
   const search = useHotelSearch()
   const [question, setQuestion] = useState('')
-  const [mode, setMode] = useState<'search' | 'filters'>('filters')
+  const [mode, setMode] = useState<'search' | 'browse'>('browse')
   const [filters, setFilters] = useState<HotelFilters>({ city_id: trip?.itinerary[0]?.city_id, sort: 'price' })
-  const filtered = useFilteredHotels(filters, mode === 'filters')
-  const [open, setOpen] = useState<number | null>(null)
-  const [choosing, setChoosing] = useState<{ hotel: HotelCard; offer: HotelOffer } | null>(null)
+  const browse = useFilteredHotels(filters, mode === 'browse')
+  const [shown, setShown] = useState(PAGE)
 
   const ask = (q: string) => {
     const text = q.trim()
     if (!text) return
     setQuestion(text)
     setMode('search')
-    setOpen(null)
-    search.mutate({ question: text, trip_id: trip?.id ?? null }, { onSuccess: (r) => r.fallback && setMode('filters') })
+    setShown(PAGE)
+    search.mutate({ question: text, trip_id: trip?.id ?? null }, { onSuccess: (r) => r.fallback && setMode('browse') })
   }
 
   const submit = (e: FormEvent) => {
@@ -41,166 +48,279 @@ export function HotelsPage() {
   }
 
   const result = mode === 'search' ? search.data : undefined
-  const hotels = mode === 'search' ? (result?.results ?? []) : (filtered.data?.data ?? [])
-  const loading = mode === 'search' ? search.isPending : filtered.isPending
-  const tripCities = new Set(trip?.itinerary.map((d) => d.city_id))
+  const all = mode === 'search' ? (result?.results ?? []) : (browse.data?.data ?? [])
+  const hotels = sortHotels(all, filters.sort)
+  const loading = mode === 'search' ? search.isPending : browse.isPending
+  const understood = result?.understood ? result.understood.split(/\s*·\s*|,\s*/).filter(Boolean) : []
+  const cityName = hotels[0] && hotels.every((h) => h.city_id === hotels[0].city_id) ? hotels[0].city_name : null
+  const base = trip ? `/trips/${trip.id}/hotels` : '/hotels'
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
-      <div className="min-w-0">
-        <form onSubmit={submit} className="flex items-center gap-2 rounded-[18px] border-[1.5px] border-terracotta bg-card p-2 pl-4">
-          <Icon name="search" size={22} className="text-terracotta" />
-          <label htmlFor="hotel-q" className="sr-only">
-            Describe the hotel you want
-          </label>
-          <input
-            id="hotel-q"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            maxLength={300}
-            placeholder="hotel in Luxor under 1,500 a night with breakfast"
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-[17px] outline-none placeholder:text-ink-4"
-          />
-          <Button type="submit" loading={search.isPending} disabled={!question.trim()}>
-            Search
-          </Button>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {mode === 'search' && result?.understood ? (
-            <>
-              <span className="text-[15px] text-ink-3">Understood as</span>
-              <span className="rounded-full bg-muted px-3.5 py-1.5 text-[15px] font-semibold">{result.understood}</span>
-            </>
-          ) : (
-            <>
-              <span className="text-[15px] text-ink-3">Try</span>
-              {EXAMPLES.map((ex) => (
-                <button
-                  key={ex}
-                  type="button"
-                  onClick={() => ask(ex)}
-                  className="rounded-full border-[1.5px] border-line-strong bg-card px-3.5 py-1.5 text-sm font-medium hover:border-line-muted"
-                >
-                  {ex}
+    <>
+      <section className="bg-muted">
+        <div className="mx-auto max-w-[1440px] px-4 pt-10 pb-8 sm:px-12 lg:px-24 lg:pt-14">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <Eyebrow>Hotels</Eyebrow>
+              <h1 className="mt-4 font-display text-[44px] leading-[1.08] sm:text-[56px]">
+                Search like you’d
+                <br />
+                <em>ask a friend.</em>
+              </h1>
+            </div>
+            <ul className="hidden text-right text-sm text-ink-2 md:block">
+              <li>Name a city: “in Aswan”</li>
+              <li>Add a price: “under 2,000”</li>
+              <li>Stars or style: “4-star”, “luxury”</li>
+              <li>Arabic works too: “فندق 4 نجوم في الأقصر”</li>
+            </ul>
+          </div>
+          <form onSubmit={submit} className="mt-6 flex items-center gap-3 rounded-full bg-card p-2 pl-6 shadow-float">
+            <Icon name="search" size={22} className="shrink-0 text-terracotta" />
+            <label htmlFor="hotel-q" className="sr-only">
+              Describe the hotel you want
+            </label>
+            <input
+              id="hotel-q"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={300}
+              placeholder="4-star hotel in Luxor under 2,000 a night with breakfast"
+              className="min-w-0 flex-1 bg-transparent py-3 text-lg outline-none placeholder:text-ink-4"
+            />
+            <Button type="submit" size="lg" loading={search.isPending} disabled={!question.trim()}>
+              Search
+            </Button>
+          </form>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            {mode === 'search' && understood.length > 0 ? (
+              <>
+                <span className="text-ink-2">Understood as</span>
+                {understood.map((u) => (
+                  <span key={u} className="flex items-center gap-1.5 rounded-full bg-inverse px-3.5 py-1.5 text-on-dark">
+                    <Icon name={chipIcon(u)} size={14} />
+                    {u}
+                  </span>
+                ))}
+                <button type="button" onClick={() => setMode('browse')} className="ml-2 text-terracotta hover:text-terracotta-strong">
+                  Clear
                 </button>
-              ))}
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setMode(mode === 'filters' ? 'search' : 'filters')}
-            disabled={mode === 'search' && !search.data && !search.isPending}
-            className="ml-auto inline-flex items-center gap-1.5 text-[15px] font-bold text-terracotta disabled:opacity-0"
-          >
-            <Icon name="sliders" size={16} />
-            {mode === 'filters' ? 'Back to search results' : 'Use filters'}
-          </button>
+              </>
+            ) : (
+              <>
+                <span className="text-ink-2">Try</span>
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => ask(ex)}
+                    className="rounded-full border border-line-strong bg-card px-3.5 py-1.5 hover:border-line-muted"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+          {search.data?.fallback && mode === 'browse' && <p className="mt-4 rounded-2xl bg-gold-soft px-4 py-3 text-sm text-ink">{search.data.message}</p>}
         </div>
+      </section>
 
-        {search.data?.fallback && mode === 'filters' && (
-          <p className="mt-4 rounded-2xl bg-gold-soft px-4 py-3 text-[15px] text-warning">{search.data.message}</p>
-        )}
-        {mode === 'filters' && <FilterBar filters={filters} onChange={setFilters} />}
+      <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-10 sm:px-12 lg:grid-cols-[230px_minmax(0,1fr)] lg:px-24">
+        <aside className="space-y-8">
+          <RadioGroup
+            title="Sort by"
+            options={SORTS.map((s) => ({ key: s.key, label: s.label }))}
+            value={filters.sort}
+            onChange={(sort) => setFilters({ ...filters, sort: sort as HotelFilters['sort'] })}
+          />
+          {mode === 'browse' && (
+            <RadioGroup
+              title="Stars"
+              options={[{ key: '', label: 'Any' }, ...[5, 4, 3].map((n) => ({ key: String(n), label: `${n} stars` }))]}
+              value={filters.stars ? String(filters.stars) : ''}
+              onChange={(v) => setFilters({ ...filters, stars: v ? Number(v) : undefined })}
+            />
+          )}
+          {trip && <TripNights trip={trip} />}
+          <p className="rounded-2xl bg-nile-soft p-5 text-sm text-ink-2">
+            <Icon name="shield" size={20} className="mb-2 text-ink" />
+            Every company here is verified by Egyptora. Prices are per room, per night.
+          </p>
+        </aside>
 
-        <div className="mt-5">
+        <section className="min-w-0">
           {loading ? (
             <PageLoader label="Finding hotels…" />
-          ) : mode === 'filters' && filtered.isError ? (
-            <ErrorState title="We couldn’t load hotels" action={<Button onClick={() => filtered.refetch()}>Try again</Button>} />
+          ) : mode === 'browse' && browse.isError ? (
+            <ErrorState title="We couldn’t load hotels" action={<Button onClick={() => browse.refetch()}>Try again</Button>} />
           ) : (
             <>
-              <p className="mb-3 text-[15px] text-ink-2">
-                <strong className="text-ink">{plural(hotels.length, 'hotel')}</strong>
-                {mode === 'search' && result?.message ? ` · ${result.message}` : ' match'}
-              </p>
-              <div className="flex flex-col gap-3">
-                {hotels.map((hotel) => (
-                  <HotelRow
-                    key={hotel.id}
-                    hotel={hotel}
-                    expanded={open === hotel.id}
-                    onToggle={() => setOpen(open === hotel.id ? null : hotel.id)}
-                    highlight={trip?.itinerary.some((d) => d.hotel?.hotel_id === hotel.id)}
-                    renderOfferAction={(offer) =>
-                      !trip ? null : trip.itinerary.some((d) => d.hotel?.offer_id === offer.offer_id) ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-nile-soft px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-nile-strong">
-                          <Icon name="check" size={15} /> In your trip
-                        </span>
-                      ) : tripCities.has(hotel.city_id) ? (
-                        <ChooseButton onClick={() => setChoosing({ hotel, offer })} />
-                      ) : (
-                        <span className="text-[13px] text-ink-3">Not in your trip’s cities</span>
-                      )
-                    }
-                  />
-                ))}
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="font-display text-[28px]">
+                  {plural(hotels.length, 'hotel')}
+                  {cityName ? ` in ${cityName}` : ''}
+                </h2>
+                <p className="text-sm text-ink-3">
+                  {mode === 'search' && result?.message ? result.message : `Showing ${Math.min(shown, hotels.length)} of ${hotels.length}`}
+                </p>
               </div>
+              {hotels.length === 0 ? (
+                <p className="mt-6 rounded-[20px] border border-dashed border-line-strong p-10 text-center text-ink-2">
+                  No hotels match. Try another city or a higher price.
+                </p>
+              ) : (
+                <ul className="mt-5 space-y-4">
+                  {hotels.slice(0, shown).map((hotel) => (
+                    <li key={hotel.id}>
+                      <HotelResult hotel={hotel} to={`${base}/${hotel.id}`} inTrip={trip?.itinerary.some((d) => d.hotel?.hotel_id === hotel.id)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {shown < hotels.length && (
+                <div className="mt-6 text-center">
+                  <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>
+                    Show more hotels
+                  </Button>
+                </div>
+              )}
             </>
           )}
-        </div>
+        </section>
       </div>
-
-      <aside className="flex flex-col gap-5">
-        {trip ? <TripNights trip={trip} /> : <SearchTips />}
-      </aside>
-      {trip && <ChooseNights trip={trip} choice={choosing} onClose={() => setChoosing(null)} />}
-    </div>
+    </>
   )
 }
 
-function FilterBar({ filters, onChange }: { filters: HotelFilters; onChange: (f: HotelFilters) => void }) {
-  const cities = useCities().data ?? []
-  const [price, setPrice] = useState(filters.max_price ? String(filters.max_price) : '')
+function sortHotels(list: HotelCard[], sort: HotelFilters['sort']): HotelCard[] {
+  const copy = [...list]
+  if (sort === 'price') copy.sort((a, b) => (a.min_price ?? Infinity) - (b.min_price ?? Infinity))
+  if (sort === 'stars') copy.sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0))
+  if (sort === 'name') copy.sort((a, b) => a.name.localeCompare(b.name))
+  return copy
+}
+
+function chipIcon(text: string): IconName {
+  if (/★|star/i.test(text)) return 'star'
+  if (/egp|under|max|price|cheap/i.test(text)) return 'sliders'
+  if (/breakfast|board/i.test(text)) return 'food'
+  if (/cancel/i.test(text)) return 'check'
+  return 'pin'
+}
+
+function RadioGroup({
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  title: string
+  options: { key: string; label: string }[]
+  value: string
+  onChange: (v: string) => void
+}) {
   return (
-    <div className="mt-4 grid grid-cols-2 gap-3 rounded-[18px] border border-line bg-card p-4 sm:grid-cols-4">
-      <Select label="City" value={filters.city_id ?? ''} onChange={(e) => onChange({ ...filters, city_id: e.target.value ? Number(e.target.value) : undefined })}>
-        <option value="">All cities</option>
-        {cities.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
+    <fieldset>
+      <legend className="eyebrow text-ink-3">{title}</legend>
+      <div className="mt-3 space-y-1">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            type="button"
+            role="radio"
+            aria-checked={value === o.key}
+            onClick={() => onChange(o.key)}
+            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm ${value === o.key ? 'bg-card font-medium' : 'text-ink-2 hover:bg-card/60'}`}
+          >
+            <span className={`grid size-4 place-items-center rounded-full ${value === o.key ? '' : 'border border-line-strong'}`}>
+              {value === o.key && <span className="size-2 rounded-full bg-terracotta" />}
+            </span>
+            {o.label}
+          </button>
         ))}
-      </Select>
-      <Select label="Stars" value={filters.stars ?? ''} onChange={(e) => onChange({ ...filters, stars: e.target.value ? Number(e.target.value) : undefined })}>
-        <option value="">Any</option>
-        {[5, 4, 3, 2].map((n) => (
-          <option key={n} value={n}>
-            {n}★
-          </option>
-        ))}
-      </Select>
-      <TextField
-        label="Max per night"
-        prefix="EGP"
-        inputMode="numeric"
-        value={price}
-        onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))}
-        onBlur={() => onChange({ ...filters, max_price: price ? Number(price) : undefined })}
-        onKeyDown={(e) => e.key === 'Enter' && onChange({ ...filters, max_price: price ? Number(price) : undefined })}
-      />
-      <Select label="Sort" value={filters.sort} onChange={(e) => onChange({ ...filters, sort: e.target.value as HotelFilters['sort'] })}>
-        <option value="price">Lowest price</option>
-        <option value="stars">Most stars</option>
-        <option value="name">Name</option>
-      </Select>
-    </div>
+      </div>
+    </fieldset>
+  )
+}
+
+const AMENITY: Record<string, string> = { wifi: 'Wi-Fi' }
+
+/** A hotel with its two best offers (lowest and best value) and a link to compare all of them. */
+function HotelResult({ hotel, to, inTrip }: { hotel: HotelCard; to: string; inTrip?: boolean }) {
+  const offers = useHotelOffers(hotel.offers_count ? hotel.id : undefined, 'lowest').data?.offers ?? []
+  const top = [offers.find((o) => o.is_lowest), offers.find((o) => o.is_best_value && !o.is_lowest)].filter((o): o is HotelOffer => Boolean(o))
+  const amenities = hotel.amenities.slice(0, 3).map((a) => AMENITY[a] ?? a.charAt(0).toUpperCase() + a.slice(1))
+  return (
+    <article
+      className={`grid overflow-hidden rounded-[20px] border bg-card md:grid-cols-[240px_minmax(0,1fr)_300px] ${inTrip ? 'border-nile' : 'border-line'}`}
+    >
+      <img src={hotelPhoto(hotel.id, hotel.image_url)} alt="" className="h-48 w-full object-cover md:h-full md:min-h-[200px]" />
+      <div className="p-6">
+        {hotel.stars ? <p className="text-sm tracking-wider text-gold">{'★'.repeat(hotel.stars)}</p> : null}
+        <h3 className="mt-2 font-display text-[26px] leading-tight">
+          <Link to={to} className="hover:text-terracotta">
+            {hotel.name}
+          </Link>
+        </h3>
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-2">
+          <Icon name="pin" size={15} />
+          {[hotel.city_name, hotel.address].filter(Boolean).join(' · ')}
+        </p>
+        {amenities.length > 0 && <p className="mt-2 text-sm text-ink-3">{amenities.join(' · ')}</p>}
+        {inTrip && (
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-nile-soft px-2.5 py-1 text-xs font-medium text-nile-strong">
+            <Icon name="check" size={13} /> In your trip
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col justify-center gap-3 border-t border-line p-5 md:border-t-0 md:border-l">
+        {top.length > 0 ? (
+          top.map((o) => (
+            <div key={o.offer_id} className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+                  {[o.is_lowest && 'Lowest', o.is_best_value && 'Best value'].filter(Boolean).join(' & ').replace('Lowest & Best value', 'Lowest & best value')}
+                </span>
+                <p className="mt-1 truncate text-xs text-ink-2">
+                  {o.company.name}
+                  {o.company.trust_score ? ` · ★ ${o.company.trust_score.toFixed(1)}` : ''}
+                </p>
+              </div>
+              <p className="shrink-0 text-lg font-medium">
+                {formatEgp(o.price_per_night)} <span className="text-xs font-normal text-ink-3">/ night</span>
+              </p>
+            </div>
+          ))
+        ) : hotel.min_price ? (
+          <p className="text-lg font-medium">from {formatEgp(hotel.min_price)}</p>
+        ) : (
+          <p className="text-sm text-ink-3">No offers right now</p>
+        )}
+        {hotel.offers_count > 0 && (
+          <Link
+            to={to}
+            className="mt-1 flex items-center justify-center gap-2 rounded-full border border-line-strong py-2.5 text-sm font-medium hover:border-line-muted"
+          >
+            Compare {plural(hotel.offers_count, 'offer')} <Icon name="arrowR" size={16} />
+          </Link>
+        )}
+      </div>
+    </article>
   )
 }
 
 function TripNights({ trip }: { trip: Trip }) {
   return (
-    <section className="rounded-[22px] bg-nile-soft p-5">
-      <p className="text-sm font-semibold text-nile-strong">For your trip</p>
-      <ul className="mt-2 flex flex-col gap-2.5">
+    <section>
+      <p className="eyebrow text-ink-3">Your nights</p>
+      <ul className="mt-3 space-y-2 text-sm">
         {trip.itinerary.map((d) => (
-          <li key={d.id} className="text-[15px]">
-            <span className="font-semibold">
-              Day {d.day_number} · {d.city_name}
+          <li key={d.id} className="rounded-xl bg-card px-3.5 py-2.5">
+            <span className="font-medium">
+              Night {d.day_number} · {d.city_name}
             </span>
-            <span className="block text-sm text-ink-2">
-              {d.hotel ? `${d.hotel.hotel_name} via ${d.hotel.company_name} · ${formatEgp(d.hotel.price_per_night)}` : 'No hotel yet'}
-            </span>
+            <span className="block truncate text-xs text-ink-3">{d.hotel ? d.hotel.hotel_name : 'No hotel yet'}</span>
           </li>
         ))}
       </ul>
@@ -208,24 +328,14 @@ function TripNights({ trip }: { trip: Trip }) {
   )
 }
 
-function SearchTips() {
+export function ChooseNights({ trip, choice, onClose }: { trip: Trip; choice: { hotel: HotelCard; offer: HotelOffer } | null; onClose: () => void }) {
   return (
-    <section className="rounded-[22px] border border-line bg-card p-5">
-      <h2 className="font-bold">Search like you’d ask a friend</h2>
-      <ul className="mt-3 space-y-2 text-[15px] text-ink-2">
-        <li>Name a city: “in Aswan”</li>
-        <li>Add a price: “under 2,000”</li>
-        <li>Stars or style: “4-star”, “luxury”, “cheap”</li>
-        <li>Extras: “with free cancellation”</li>
-      </ul>
-      <p className="mt-3 text-sm text-ink-3">Arabic works too: “فندق 4 نجوم في الأقصر”.</p>
-    </section>
-  )
-}
-
-function ChooseNights({ trip, choice, onClose }: { trip: Trip; choice: { hotel: HotelCard; offer: HotelOffer } | null; onClose: () => void }) {
-  return (
-    <Dialog open={choice !== null} onClose={onClose} title={choice ? `${choice.hotel.name}` : ''} description={choice ? `via ${choice.offer.company.name} · ${formatEgp(choice.offer.price_per_night)} / night` : undefined}>
+    <Dialog
+      open={choice !== null}
+      onClose={onClose}
+      title={choice ? `${choice.hotel.name}` : ''}
+      description={choice ? `via ${choice.offer.company.name} · ${formatEgp(choice.offer.price_per_night)} / night` : undefined}
+    >
       {choice && <NightsForm key={choice.offer.offer_id} trip={trip} choice={choice} onDone={onClose} />}
     </Dialog>
   )

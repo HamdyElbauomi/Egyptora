@@ -479,7 +479,7 @@ function OfferOfTheWeek() {
   const details = [offer.city_name, BOARD[offer.board], offer.free_cancellation && 'free cancellation'].filter(Boolean).join(' · ')
   return (
     <Link
-      to={`/hotels?hotel=${offer.hotel_id}`}
+      to={`/hotels/${offer.hotel_id}`}
       className="block w-full max-w-[360px] overflow-hidden rounded-[20px] bg-card shadow-float transition-transform hover:-translate-y-0.5"
     >
       <img src={hotelPhoto(offer.hotel_id, offer.hotel_image_url)} alt="" className="h-36 w-full object-cover" />

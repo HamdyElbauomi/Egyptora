@@ -32,6 +32,10 @@ import { OverviewPage } from '@/features/admin/OverviewPage'
 import { PlacesPage } from '@/features/admin/PlacesPage'
 import { CompanyPage } from '@/features/companies/CompanyPage'
 import { HotelsPage } from '@/features/hotels/HotelsPage'
+import { HotelPage } from '@/features/hotels/HotelPage'
+import { BookingsPage } from '@/features/bookings/BookingsPage'
+import { BookingPage } from '@/features/bookings/BookingPage'
+import { PayPage } from '@/features/bookings/PayPage'
 import { MyScansPage } from '@/features/scan/MyScansPage'
 import { PlacePage } from '@/features/scan/PlacePage'
 import { ScanPage } from '@/features/scan/ScanPage'
@@ -91,14 +95,27 @@ export default function App() {
                 <Route path="/scans" element={<MyScansPage />} />
                 <Route path="/places/:placeId" element={<PlacePage />} />
                 <Route path="/hotels" element={<HotelsPage />} />
+                <Route path="/hotels/:hotelId" element={<HotelPage />} />
+                <Route path="/bookings" element={<BookingsPage />} />
+                <Route path="/bookings/:bookingId" element={<BookingPage />} />
                 <Route path="/trips/:tripId" element={<TripLayout />}>
                   <Route index element={<TripHome />} />
                   <Route path="chat" element={<ChatPage />} />
                   <Route path="scan" element={<ScanPage />} />
                   <Route path="hotels" element={<HotelsPage />} />
+                  <Route path="hotels/:hotelId" element={<HotelPage />} />
                   <Route path="summary" element={<SummaryPage />} />
                 </Route>
               </Route>
+
+              <Route
+                path="/pay/:paymentId"
+                element={
+                  <RequireRole role="traveler">
+                    <PayPage />
+                  </RequireRole>
+                }
+              />
 
               <Route path="/partner/sign-up" element={<CompanySignUpPage />} />
               <Route

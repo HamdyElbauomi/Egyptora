@@ -104,6 +104,9 @@ function AccountMenu() {
               <MenuLink to="/trips" icon="list" onClick={() => setOpen(false)}>
                 My trips
               </MenuLink>
+              <MenuLink to="/bookings" icon="bed" onClick={() => setOpen(false)}>
+                My bookings
+              </MenuLink>
               <MenuLink to="/scans" icon="camera" onClick={() => setOpen(false)}>
                 My scans
               </MenuLink>
