@@ -5,11 +5,21 @@ import { useAuth } from '@/auth/AuthProvider'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Icon } from '@/components/ui/Icon'
+import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Logo } from '@/components/ui/Logo'
+import { useCities } from '@/api/queries'
+import { plural } from '@/lib/format'
+import { PHOTOS } from '@/lib/photos'
+import { BUDGETS } from './draft'
 import { firstOpenStep, saveDraft, toGenerateBody } from './draft'
 import { usePlan } from './PlanContext'
 
-const STAGES = ['Matching places to your interests', 'Fitting your days and travel time', 'Choosing hotels within budget']
+const STAGES = [
+  'Picking places that match your interests',
+  'Putting them in order, around opening hours',
+  'Finding the best hotel offer for each night',
+  'Adding up the costs',
+]
 
 /** Builds the trip from the saved answers, then opens it. Signing in comes first if needed. */
 export function BuildPage() {
@@ -21,6 +31,19 @@ export function BuildPage() {
   const [stage, setStage] = useState(0)
   const open = firstOpenStep(draft)
   const canBuild = session?.role === 'traveler' && !open
+  const cities = useCities().data ?? []
+  const summary = [
+    plural(draft.days, 'day'),
+    draft.suggest
+      ? 'cities we suggest'
+      : draft.cityIds
+          .map((id) => cities.find((c) => c.id === id)?.name)
+          .filter(Boolean)
+          .join(', '),
+    BUDGETS.find((b) => b.level === draft.budgetLevel)?.tier && `${BUDGETS.find((b) => b.level === draft.budgetLevel)?.tier} budget`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   const { mutate } = generate
   const build = useCallback(
@@ -41,7 +64,7 @@ export function BuildPage() {
   }, [canBuild, build])
 
   useEffect(() => {
-    const timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 900)
+    const timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 1100)
     return () => clearInterval(timer)
   }, [])
 
@@ -49,7 +72,7 @@ export function BuildPage() {
   if (open) return <Navigate to={`/plan/${open}`} replace />
 
   return (
-    <div className="flex min-h-dvh flex-col px-4 py-6 sm:px-10">
+    <div className="flex min-h-dvh flex-col bg-canvas px-4 py-6 sm:px-12">
       <Logo size="md" />
       <main className="flex flex-1 items-center justify-center">
         {session.role !== 'traveler' ? (
@@ -76,26 +99,38 @@ export function BuildPage() {
             {generate.error.message}
           </ErrorState>
         ) : (
-          <div className="flex max-w-md flex-col items-center text-center" aria-live="polite">
-            <span className="relative grid size-20 place-items-center rounded-[26px] bg-terracotta text-white">
-              <span className="absolute inset-0 animate-ping rounded-[26px] bg-terracotta/30" />
-              <Icon name="spark" size={34} />
-            </span>
-            <h1 className="mt-8 font-display text-[34px] leading-tight">Building your trip…</h1>
-            <ul className="mt-6 space-y-2.5 text-left text-base">
-              {STAGES.map((text, i) => (
-                <li key={text} className={`flex items-center gap-3 ${i <= stage ? 'text-ink' : 'text-ink-4'}`}>
-                  <span
-                    className={`grid size-6 place-items-center rounded-full ${
-                      i < stage ? 'bg-nile text-white' : i === stage ? 'bg-terracotta-soft text-terracotta' : 'bg-muted'
-                    }`}
+          <div className="grid items-center gap-16 lg:grid-cols-[380px_480px]" aria-live="polite">
+            <div className="relative mx-auto hidden size-[380px] lg:block" aria-hidden>
+              <span className="absolute inset-x-0 top-10 mx-auto size-[360px] rounded-full bg-sand-soft" />
+              <span className="absolute -top-2 right-6 size-[120px] animate-spin rounded-full border border-terracotta border-b-transparent border-l-transparent [animation-duration:3s]" />
+              <img src={PHOTOS.luxor} alt="" className="arch absolute inset-x-0 top-4 mx-auto h-[420px] w-[260px] object-cover" />
+            </div>
+            <div>
+              <Eyebrow>Almost there</Eyebrow>
+              <h1 className="mt-5 font-display text-[48px] leading-[1.08] sm:text-[64px]">
+                Building
+                <br />
+                <em>your trip…</em>
+              </h1>
+              {summary && <p className="mt-5 text-sm text-ink-2">{summary}</p>}
+              <ul className="mt-6 space-y-1">
+                {STAGES.map((text, i) => (
+                  <li
+                    key={text}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] ${i === stage ? 'bg-card font-medium text-ink' : i < stage ? 'text-ink' : 'text-ink-4'}`}
                   >
-                    {i < stage ? <Icon name="check" size={14} /> : <span className="size-1.5 rounded-full bg-current" />}
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
+                    <span
+                      className={`grid size-5 shrink-0 place-items-center rounded-full ${
+                        i < stage ? 'bg-nile text-white' : i === stage ? 'border-[1.5px] border-terracotta' : 'border-[1.5px] border-line-strong'
+                      }`}
+                    >
+                      {i < stage ? <Icon name="check" size={12} /> : i === stage && <span className="size-2 rounded-full bg-terracotta" />}
+                    </span>
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
       </main>

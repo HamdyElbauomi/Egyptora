@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clampDays,
-  emptyDraft,
-  firstOpenStep,
-  recommendedCityCount,
-  tierForAmount,
-  toGenerateBody,
-  toggleId,
-  type PlanDraft,
-} from './draft'
+import { clampDays, emptyDraft, firstOpenStep, recommendedCityCount, tierForAmount, toGenerateBody, toggleId, type PlanDraft } from './draft'
 
 const ready: PlanDraft = { ...emptyDraft, interestIds: [1, 3], budgetLevel: 'mid', days: 4, suggest: false, cityIds: [1, 2] }
 
 describe('plan draft', () => {
   it('maps an exact amount to its budget card', () => {
-    expect(tierForAmount(9_999)).toBe('low')
-    expect(tierForAmount(10_000)).toBe('mid')
-    expect(tierForAmount(25_000)).toBe('mid')
-    expect(tierForAmount(25_001)).toBe('high')
+    expect(tierForAmount(14_999)).toBe('low')
+    expect(tierForAmount(15_000)).toBe('mid')
+    expect(tierForAmount(30_000)).toBe('mid')
+    expect(tierForAmount(30_001)).toBe('high')
   })
 
   it('keeps days between 1 and 21', () => {

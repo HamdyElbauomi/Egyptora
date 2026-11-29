@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
 import { toggleId } from '../draft'
 import { isIconName } from '@/components/ui/icons'
+import { PHOTOS } from '@/lib/photos'
 import { usePlan } from '../PlanContext'
 import { StepFrame } from '../StepFrame'
 
@@ -15,7 +16,9 @@ export function InterestsStep() {
   return (
     <StepFrame
       step="interests"
-      title="What do you enjoy?"
+      title="What do"
+      italic="you enjoy?"
+      photo={PHOTOS.luxor}
       subtitle="Pick as many as you like — we’ll balance the days around them."
       hint={draft.interestIds.length ? `${draft.interestIds.length} selected` : 'Choose at least one'}
     >
@@ -26,39 +29,39 @@ export function InterestsStep() {
           Check your connection and try again.
         </ErrorState>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-4">
-          {interests.data.map((interest) => {
-            const selected = draft.interestIds.includes(interest.id)
-            return (
-              <button
-                key={interest.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => update({ interestIds: toggleId(draft.interestIds, interest.id) })}
-                className={`relative flex flex-col items-start rounded-[18px] border-[1.5px] p-4 text-left sm:p-[22px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
-                  selected ? 'border-terracotta bg-selected' : 'border-line bg-card hover:border-line-strong'
-                }`}
-              >
-                <span
-                  className={`grid size-10 place-items-center rounded-xl sm:size-12 sm:rounded-[14px] ${
-                    selected ? 'bg-terracotta text-white' : 'bg-muted text-terracotta'
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            {interests.data.map((interest) => {
+              const selected = draft.interestIds.includes(interest.id)
+              return (
+                <button
+                  key={interest.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => update({ interestIds: toggleId(draft.interestIds, interest.id) })}
+                  className={`relative flex min-h-[180px] flex-col items-start rounded-[20px] border p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta sm:p-6 ${
+                    selected ? 'border-terracotta bg-selected' : 'border-line bg-card hover:border-line-strong'
                   }`}
                 >
-                  <Icon name={isIconName(interest.icon) ? interest.icon : 'spark'} size={24} />
-                </span>
-                {selected && (
-                  <span className="absolute top-3 right-3 grid size-[26px] sm:top-[18px] sm:right-[18px] place-items-center rounded-full bg-terracotta text-white">
-                    <Icon name="check" size={15} />
+                  <span className={`grid size-12 place-items-center rounded-full ${selected ? 'bg-terracotta text-white' : 'bg-muted text-ink'}`}>
+                    <Icon name={isIconName(interest.icon) ? interest.icon : 'spark'} size={22} />
                   </span>
-                )}
-                <span className="mt-3.5 text-base leading-snug font-bold sm:mt-[18px] sm:text-lg text-ink">{interest.name}</span>
-                {interest.description && (
-                  <span className="mt-1.5 text-[13px] leading-normal text-ink-3 sm:mt-2.5 sm:text-sm">{interest.description}</span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+                  <span
+                    className={`absolute top-6 right-6 grid size-6 place-items-center rounded-full ${selected ? 'bg-terracotta text-white' : 'border-[1.5px] border-line-strong'}`}
+                  >
+                    {selected && <Icon name="check" size={14} />}
+                  </span>
+                  <span className="mt-5 text-lg leading-snug font-semibold text-ink">{interest.name}</span>
+                  {interest.description && <span className="mt-1.5 text-sm leading-normal text-ink-2">{interest.description}</span>}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-4 flex items-center gap-3 rounded-2xl bg-nile-soft px-5 py-3.5 text-sm text-ink-2">
+            <Icon name="spark" size={16} className="shrink-0 text-ink" />
+            Not sure? Pick two or three — you can add more later just by asking in chat.
+          </p>
+        </>
       )}
     </StepFrame>
   )

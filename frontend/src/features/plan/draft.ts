@@ -32,22 +32,40 @@ export const emptyDraft: PlanDraft = {
 export const STEPS = [
   { key: 'interests', title: 'Interests' },
   { key: 'budget', title: 'Budget' },
-  { key: 'length', title: 'Trip length' },
+  { key: 'length', title: 'Length' },
   { key: 'destinations', title: 'Destinations' },
 ] as const
 
 export type StepKey = (typeof STEPS)[number]['key']
 
-export const BUDGETS: { level: BudgetLevel; tier: string; price: string; description: string }[] = [
-  { level: 'low', tier: 'Budget-friendly', price: 'Under EGP 10,000', description: 'Guesthouses, trains, local food spots' },
-  { level: 'mid', tier: 'Comfortable', price: 'EGP 10k–25k', description: '3–4★ hotels, a domestic flight or two' },
-  { level: 'high', tier: 'Premium', price: 'EGP 25,000+', description: '5★ hotels, private guides and drivers' },
+export const BUDGETS: { level: BudgetLevel; tier: string; price: string; description: string; typical: number }[] = [
+  {
+    level: 'low',
+    tier: 'Easy on the wallet',
+    price: 'EGP 8,000 – 15,000',
+    description: 'Guesthouses and 3-star hotels, trains between cities, the big sights.',
+    typical: 12_000,
+  },
+  {
+    level: 'mid',
+    tier: 'Comfortable',
+    price: 'EGP 15,000 – 30,000',
+    description: '4-star hotels with breakfast, short flights where they save a day.',
+    typical: 22_000,
+  },
+  {
+    level: 'high',
+    tier: 'Treat yourself',
+    price: 'EGP 30,000+',
+    description: 'Nile-view 5-star stays, private guides, a cruise night or two.',
+    typical: 40_000,
+  },
 ]
 
 /** The budget card an exact amount falls into. */
 export function tierForAmount(amount: number): BudgetLevel {
-  if (amount < 10_000) return 'low'
-  if (amount <= 25_000) return 'mid'
+  if (amount < 15_000) return 'low'
+  if (amount <= 30_000) return 'mid'
   return 'high'
 }
 
