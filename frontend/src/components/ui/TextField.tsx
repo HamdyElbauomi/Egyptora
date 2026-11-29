@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Icon, type IconName } from './Icon'
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
@@ -6,9 +7,11 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string
   /** text shown inside the field before the value, e.g. "EGP" */
   prefix?: string
+  /** icon at the start of the field */
+  icon?: IconName
 }
 
-export function TextField({ label, hint, error, prefix, className = '', ...input }: TextFieldProps) {
+export function TextField({ label, hint, error, prefix, icon, className = '', ...input }: TextFieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
   return (
@@ -21,6 +24,7 @@ export function TextField({ label, hint, error, prefix, className = '', ...input
           error ? 'border-terracotta' : 'border-line-strong'
         }`}
       >
+        {icon && <Icon name={icon} size={18} className="shrink-0 text-ink-3" />}
         {prefix && <span className="text-[15px] font-semibold text-ink-3">{prefix}</span>}
         <input
           id={id}

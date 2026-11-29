@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { Logo } from '@/components/ui/Logo'
 import { TextField } from '@/components/ui/TextField'
-import pattern from '@/assets/pattern-mashrabiya.svg'
+import { Eyebrow } from '@/components/ui/Eyebrow'
+import { PHOTOS } from '@/lib/photos'
 
 const DEMO: { label: string; email: string }[] = [
   { label: 'Traveler', email: 'traveler1@egyptora.dev' },
@@ -35,7 +36,6 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   if (session && !busy) return <Navigate to={next ?? homeFor(session.role)} replace />
 
   const isUp = mode === 'sign-up'
-  const switchTo = `${isUp ? '/sign-in' : '/sign-up'}${next ? `?next=${encodeURIComponent(next)}` : ''}`
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -50,32 +50,75 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     }
   }
 
+  const tabs = [
+    { to: `/sign-in${next ? `?next=${encodeURIComponent(next)}` : ''}`, label: 'Sign in', active: !isUp },
+    { to: `/sign-up${next ? `?next=${encodeURIComponent(next)}` : ''}`, label: 'Create account', active: isUp },
+  ]
+
   return (
-    <div className="flex min-h-dvh">
-      <div className="flex flex-1 flex-col px-4 py-6 sm:px-10 lg:px-20">
-        <Logo />
-        <main className="flex flex-1 items-center py-10">
-          <div className="w-full max-w-[440px]">
+    <div className="flex min-h-dvh bg-canvas">
+      <aside
+        className="relative hidden w-[42.5%] shrink-0 flex-col justify-between bg-cover bg-center p-12 lg:flex"
+        style={{ backgroundImage: `linear-gradient(180deg, rgba(23,18,13,.35), rgba(23,18,13,0) 30%, rgba(23,18,13,0) 55%, rgba(23,18,13,.75)), url("${PHOTOS.philae}")` }}
+      >
+        <Logo tone="light" />
+        <div className="max-w-[440px]">
+          <p className="font-display text-[40px] leading-[1.12] text-on-dark italic">“Make day 3 slower and find a hotel by the Nile.”</p>
+          <p className="mt-5 text-[15px] text-on-dark-muted">Change your trip by asking. Egyptora shows exactly what changed — and what it costs.</p>
+        </div>
+      </aside>
+
+      <div className="flex flex-1 flex-col px-4 py-6 sm:px-10">
+        <div className="lg:hidden">
+          <Logo />
+        </div>
+        <main className="flex flex-1 items-center justify-center py-10">
+          <div className="w-full max-w-[400px]">
             {fromPlan && (
-              <p className="mb-6 flex gap-3 rounded-2xl bg-nile-soft px-4 py-3.5 text-[15px] text-nile-strong">
-                <Icon name="check" size={18} className="mt-0.5" />
+              <p className="mb-8 flex gap-3 rounded-2xl bg-nile-soft px-4 py-3.5 text-[15px] text-nile-strong">
+                <Icon name="check" size={18} className="mt-0.5 shrink-0" />
                 Your answers are saved. {isUp ? 'Create an account' : 'Sign in'} and we’ll build your trip.
               </p>
             )}
-            <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.01em]">
-              {isUp ? 'Create your account' : 'Welcome back'}
-            </h1>
-            <p className="mt-3 text-[17px] text-ink-2">
-              {isUp ? 'Save your trips and change them any time.' : 'Sign in to see your trips.'}
-            </p>
-
-            <form onSubmit={submit} className="mt-8 flex flex-col gap-5" noValidate={false}>
-              {isUp && (
-                <TextField label="Your name" autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
+            <Eyebrow>{isUp ? 'Start planning' : 'Welcome back'}</Eyebrow>
+            <h1 className="mt-5 font-display text-[48px] leading-[1.08] sm:text-[60px]">
+              {isUp ? (
+                <>
+                  Create your
+                  <br />
+                  account.
+                </>
+              ) : (
+                <>
+                  Sign in to
+                  <br />
+                  your trips.
+                </>
               )}
-              <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </h1>
+
+            <nav aria-label="Sign in or create an account" className="mt-8 grid grid-cols-2 rounded-full bg-muted p-1">
+              {tabs.map((t) => (
+                <Link
+                  key={t.label}
+                  to={t.to}
+                  replace
+                  aria-current={t.active ? 'page' : undefined}
+                  className={`rounded-full py-2.5 text-center text-sm transition-colors ${t.active ? 'bg-card font-semibold text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
+                >
+                  {t.label}
+                </Link>
+              ))}
+            </nav>
+
+            <form onSubmit={submit} className="mt-7 flex flex-col gap-5">
+              {isUp && (
+                <TextField label="Your name" icon="user" autoComplete="name" required minLength={2} placeholder="Sara Ali" value={name} onChange={(e) => setName(e.target.value)} />
+              )}
+              <TextField label="Email" icon="user" type="email" autoComplete="email" required placeholder="sara@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               <TextField
                 label="Password"
+                icon="shield"
                 type="password"
                 autoComplete={isUp ? 'new-password' : 'current-password'}
                 required
@@ -86,33 +129,32 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               />
               {error && (
                 <p role="alert" className="flex gap-2 rounded-xl bg-terracotta-soft px-4 py-3 text-[15px] text-terracotta-strong">
-                  <Icon name="alert" size={18} className="mt-0.5" />
+                  <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
                   {error}
                 </p>
               )}
-              <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
+              <Button type="submit" size="lg" icon="arrowR" loading={busy} className="mt-1 w-full">
                 {isUp ? 'Create account' : 'Sign in'}
               </Button>
             </form>
 
-            <p className="mt-6 text-[15px] text-ink-2">
-              {isUp ? 'Already have an account?' : 'New to Egyptora?'}{' '}
-              <Link to={switchTo} className="font-bold text-terracotta hover:text-terracotta-strong">
-                {isUp ? 'Sign in' : 'Create an account'}
+            <div className="my-6 flex items-center gap-4 text-xs text-ink-4">
+              <span className="h-px flex-1 bg-line-divider" />
+              or
+              <span className="h-px flex-1 bg-line-divider" />
+            </div>
+            <p className="flex items-center gap-2 text-sm text-ink-2">
+              <Icon name="briefcase" size={18} />
+              Tourism company?
+              <Link to="/partner/sign-up" className="font-semibold text-terracotta hover:text-terracotta-strong">
+                List your hotel offers
               </Link>
             </p>
-            {!isUp && (
-              <p className="mt-2 text-[15px] text-ink-2">
-                Run a travel company?{' '}
-                <Link to="/partner/sign-up" className="font-bold text-terracotta hover:text-terracotta-strong">
-                  List your hotel offers
-                </Link>
-              </p>
-            )}
+            {!isUp && <p className="mt-1.5 pl-[26px] text-xs text-ink-4">Partners sign in with the form above.</p>}
 
             {import.meta.env.DEV && !isUp && (
               <div className="mt-8 rounded-2xl border border-dashed border-line-strong p-4">
-                <p className="text-xs font-bold tracking-[0.08em] text-ink-3">DEMO ACCOUNTS (DEV ONLY)</p>
+                <p className="eyebrow text-ink-3">Demo accounts (dev only)</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {DEMO.map((d) => (
                     <Button
@@ -133,17 +175,6 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           </div>
         </main>
       </div>
-      <aside
-        className="relative m-4 hidden w-[44%] max-w-[600px] overflow-hidden rounded-[32px] bg-terracotta lg:block"
-        style={{ backgroundImage: `url("${pattern}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-        aria-hidden
-      >
-        <div className="absolute -top-16 -right-16 size-[220px] rounded-full bg-gold" />
-        <div className="absolute right-10 bottom-10 left-10 rounded-3xl bg-card p-7 shadow-[0_20px_50px_rgba(31,26,23,0.22)]">
-          <p className="font-display text-[26px] leading-snug">“Make day 3 slower and find a hotel by the Nile.”</p>
-          <p className="mt-3 text-[15px] text-ink-2">Change your trip by asking. Egyptora shows exactly what changed.</p>
-        </div>
-      </aside>
     </div>
   )
 }

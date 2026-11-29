@@ -18,6 +18,7 @@ export interface CompanySignUp {
   license_no: string
   phone?: string
   website?: string
+  city?: string
   license_file: File
 }
 
