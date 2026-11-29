@@ -61,3 +61,11 @@ export function useHotel(hotelId: number) {
     enabled: Number.isFinite(hotelId),
   })
 }
+
+export function useCompanyOffers(companyId: number) {
+  return useQuery({
+    queryKey: ['company-public-offers', companyId],
+    queryFn: async () => unwrap(await api.GET('/api/v1/companies/{company_id}/offers', { params: { path: { company_id: companyId } } })),
+    enabled: Number.isFinite(companyId),
+  })
+}

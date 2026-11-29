@@ -176,3 +176,18 @@ class HotelOffersOut(BaseModel):
 
 class ChooseOfferIn(BaseModel):
     offer_id: int | None = Field(description="Null removes the hotel from that night")
+
+
+class CompanyOfferOut(BaseModel):
+    """One of a company's live offers, on its public page."""
+
+    offer_id: int
+    hotel_id: int
+    hotel_name: str
+    hotel_stars: int | None
+    hotel_image_url: str | None
+    city_name: str
+    room_type: str
+    board: Board
+    price_per_night: int
+    free_cancellation: bool

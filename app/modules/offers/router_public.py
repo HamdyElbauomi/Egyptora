@@ -14,7 +14,7 @@ from app.modules.companies.service import to_public_out
 from app.modules.hotels.service import get_hotel_or_404
 from app.modules.offers.models import Offer
 from app.modules.offers.ranking import OfferForRanking, rank
-from app.modules.offers.schemas import HotelOffersOut, PublicOfferOut
+from app.modules.offers.schemas import CompanyOfferOut, HotelOffersOut, PublicOfferOut
 from app.modules.offers.service import live_conditions
 
 router = APIRouter(tags=["T8 · Compare offers"])
@@ -70,3 +70,37 @@ def hotel_offers(
         for o, c in (by_id[i] for i in order)
     ]
     return HotelOffersOut(hotel_id=hotel.id, hotel_name=hotel.name, offers=offers)
+
+
+@router.get("/companies/{company_id}/offers", response_model=list[CompanyOfferOut])
+def company_offers(company_id: int, db: Session = Depends(get_db)) -> list[CompanyOfferOut]:
+    """Why: a company's public page lists what it sells. Public, no login. Live offers only, cheapest first.
+    404 for companies that aren't approved (like GET /companies/{id})."""
+    from app.modules.catalog.models import City
+    from app.modules.companies.router_public import get_public_company
+    from app.modules.hotels.models import Hotel
+
+    get_public_company(db, company_id)
+    rows = db.execute(
+        select(Offer, Hotel, City.name)
+        .join(Company, Company.id == Offer.company_id)
+        .join(Hotel, Hotel.id == Offer.hotel_id)
+        .join(City, City.id == Hotel.city_id)
+        .where(Offer.company_id == company_id, live_conditions())
+        .order_by(Offer.price_per_night, Offer.id)
+    ).all()
+    return [
+        CompanyOfferOut(
+            offer_id=o.id,
+            hotel_id=h.id,
+            hotel_name=h.name,
+            hotel_stars=h.stars,
+            hotel_image_url=h.image_url,
+            city_name=city,
+            room_type=o.room_type,
+            board=o.board,
+            price_per_night=o.price_per_night,
+            free_cancellation=o.free_cancellation,
+        )
+        for o, h, city in rows
+    ]
