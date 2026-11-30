@@ -4,21 +4,31 @@ Owner: Person 1 (shared — ask before changing).
 """
 
 from functools import lru_cache
+from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+# The development JWT secret is public (it is in this file and .env.example), so production refuses it.
+DEV_JWT_SECRET = "dev-only-secret-change-me-in-.env-0123456789"
+MIN_JWT_SECRET_LENGTH = 32
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Egyptora API"
-    environment: str = "dev"  # dev | test | prod
+    # prod turns on check_production at startup: the app refuses to start with development values.
+    environment: Literal["dev", "test", "prod"] = "dev"
 
     database_url: str = "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora"
     # Read-only user for running AI-generated SQL (Person 5). Falls back to the main URL in dev.
     readonly_database_url: str | None = None
 
-    jwt_secret: str = "dev-only-secret-change-me-in-.env-0123456789"
+    jwt_secret: str = DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
     refresh_token_days: int = 14
@@ -78,9 +88,58 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
 
+def _is_local(url: str) -> bool:
+    return (urlsplit(url).hostname or "") in LOCAL_HOSTS
+
+
+class UnsafeSettingsError(RuntimeError):
+    """Raised at startup when ENVIRONMENT=prod and a setting still has a development value."""
+
+
+def check_production(s: Settings) -> None:
+    """Why: the defaults above are for a laptop. In production a forgotten variable must stop the app,
+    not run it with a public JWT secret, fake AI or open test routes. Lists every problem at once.
+    A plain error, not a pydantic one: pydantic would print the input values, secrets included."""
+    if s.environment != "prod":
+        return
+    problems = production_problems(s)
+    if problems:
+        raise UnsafeSettingsError("ENVIRONMENT=prod refuses these settings:\n- " + "\n- ".join(problems))
+
+
+def production_problems(s: Settings) -> list[str]:
+    """Each problem names the variable to fix. Secret values are never repeated in the message."""
+    problems = []
+    if s.jwt_secret == DEV_JWT_SECRET or len(s.jwt_secret) < MIN_JWT_SECRET_LENGTH:
+        problems.append(
+            f"JWT_SECRET must be a new random value of at least {MIN_JWT_SECRET_LENGTH} characters, not the "
+            'development one (python -c "import secrets; print(secrets.token_urlsafe(48))")'
+        )
+    if s.ai_mock:
+        problems.append("AI_MOCK must be false (it returns fixed sample answers)")
+    if s.expose_ai_routes:
+        problems.append("EXPOSE_AI_ROUTES must be false (the /api/v1/ai/* test routes have no login)")
+    try:
+        db_password = make_url(s.database_url).password
+    except ArgumentError:
+        problems.append("DATABASE_URL is not a valid database URL")
+    else:
+        if db_password in (None, "", "egyptora"):
+            problems.append("DATABASE_URL must not use the development database password")
+    bad_origins = [o for o in s.cors_origins if o == "*" or _is_local(o) or not o.startswith("https://")]
+    if not s.cors_origins or bad_origins:
+        problems.append("CORS_ORIGINS must list only the site's https:// addresses (no localhost, no *)")
+    for name, url in (("FRONTEND_URL", s.frontend_url), ("PUBLIC_API_URL", s.public_api_url)):
+        if _is_local(url) or not url.startswith("https://"):
+            problems.append(f"{name} must be the public https:// address, not localhost")
+    return problems
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    loaded = Settings()
+    check_production(loaded)
+    return loaded
 
 
 settings = get_settings()
