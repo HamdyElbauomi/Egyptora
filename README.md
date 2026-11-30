@@ -199,7 +199,7 @@ tests/             test suite
 ## Testing
 
 ```bash
-pytest                              # test suite (uses a separate egyptora_test database)
+pytest                              # test suite: drops and rebuilds the egyptora_test database
 ruff check . && ruff format --check .
 alembic check                       # models and migrations are in sync
 
@@ -207,6 +207,8 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 All of these run on every pull request.
+
+The tests use `TEST_DATABASE_URL` (default: `egyptora_test` on the local Docker database) and never `DATABASE_URL`. They refuse to start unless the database name ends with `_test`, because each run drops every table.
 
 ## Status
 
