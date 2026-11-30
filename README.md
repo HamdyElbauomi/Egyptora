@@ -189,6 +189,13 @@ Setting up a server, after the settings above are in place:
 | 4 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
 | 5 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
 
+### Uploaded files
+
+Uploads are stored under `UPLOAD_DIR`. Only place photos (`places/`) are public, at `/uploads/places/...`.
+Company licences and travelers' scan photos are private: the API sends them only to the owner and admins, as a
+signed link (`/api/v1/files/...?expires=...&signature=...`) that works without a login header and expires after
+15 to 30 minutes. A new upload folder is private unless it is added to `PUBLIC_FOLDERS` in `app/core/storage.py`.
+
 ## Project structure
 
 ```

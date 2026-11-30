@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.limits import LongText, ShortText, Url
+from app.core.storage import FileUrl
 
 PLACE_TYPE_PATTERN = "^(monument|museum|activity|food|nature)$"
 
@@ -110,14 +111,14 @@ class ScanOut(BaseModel):
     scan_id: int
     status: str  # "recognized" | "not_sure"
     confidence: float
-    image_url: str
+    image_url: FileUrl  # private: sent as a signed link
     place: PlaceDetailOut | None  # null when not sure
     message: str
 
 
 class ScanListItem(BaseModel):
     id: int
-    image_url: str
+    image_url: FileUrl  # private: sent as a signed link
     confidence: float | None
     place_id: int | None
     place_name: str | None

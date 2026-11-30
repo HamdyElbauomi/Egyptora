@@ -10,7 +10,7 @@ from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
 from app.ai.rag import router as knowledge_admin
 from app.core.config import settings
 from app.core.deps import require_role
-from app.core.storage import URL_PREFIX, upload_root
+from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
 from app.modules.ai_quality import router_admin as ai_quality_admin
@@ -22,6 +22,7 @@ from app.modules.chat import router as chat
 from app.modules.companies import router_admin as companies_admin
 from app.modules.companies import router_portal as companies_portal
 from app.modules.companies import router_public as companies_public
+from app.modules.files import router as files
 from app.modules.hotels import router as hotels
 from app.modules.hotels import router_admin as hotels_admin
 from app.modules.landing import router_admin as landing_admin
@@ -87,12 +88,17 @@ ROUTERS = [
     payments.router,
     # AI knowledge (retrieval index)
     knowledge_admin.router,
+    # private files through signed links
+    files.router,
 ]
 for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)
 
-# Uploaded files (place photos, scans, documents) are served from here.
-app.mount(URL_PREFIX, StaticFiles(directory=upload_root()), name="uploads")
+# Public uploads only (place photos): each public folder is served on its own, so a folder that isn't listed
+# (company licences, scan photos) is never reachable here. Private files go through /api/v1/files (SEC-006).
+for folder in PUBLIC_FOLDERS:
+    (upload_root() / folder).mkdir(parents=True, exist_ok=True)
+    app.mount(f"{URL_PREFIX}/{folder}", StaticFiles(directory=upload_root() / folder), name=f"uploads-{folder}")
 
 # The AI pieces' own test routes, for the AI owners in Swagger. Admin-only: each call can spend model quota,
 # and the NL-to-SQL one shows generated SQL. The app's features reach the AI through their own routes.

@@ -40,7 +40,7 @@ def test_register_creates_pending_company_and_logs_in(client):
     body = res.json()
     assert body["role"] == "company"
     assert body["company"]["status"] == "pending"
-    assert body["company"]["license_doc_url"].startswith("/uploads/companies/")
+    assert body["company"]["license_doc_url"].startswith(f"{API}/files/companies/")  # signed link (SEC-006)
     assert client.get(body["company"]["license_doc_url"]).status_code == 200
 
     me = client.get(f"{API}/company/me", headers=company_headers(res)).json()
