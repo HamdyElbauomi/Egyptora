@@ -214,9 +214,9 @@ def test_paymob_checkout_and_signed_callback(client, stay, paymob, db):
     url, headers, body = paymob[0]
     assert url.endswith("/v1/intention/") and headers["Authorization"] == "Token sk_test"
     assert body["amount"] == 600000 and body["payment_methods"] == [12345]
-    # the test card page can't complete a real payment
+    # with real payments on, the test card endpoint doesn't exist
     fake = client.post(f"{API}/payments/{start['id']}/fake-complete", json={"success": True}, headers=stay["me"])
-    assert fake.status_code == 409
+    assert fake.status_code == 404
 
     ref = db.get(Payment, start["id"]).provider_ref
     obj, signature = callback(ref)
@@ -236,8 +236,15 @@ def test_paymob_checkout_and_signed_callback(client, stay, paymob, db):
     }
 
 
-def test_paymob_needs_every_key(monkeypatch):
+def test_provider_is_the_one_named_never_a_fallback(paymob):
+    assert providers.current_provider().name == "paymob"
+
+
+def test_fake_payment_left_over_after_switching_to_paymob_cannot_be_completed(client, stay, monkeypatch):
+    booking = confirmed(client, stay)
+    start = client.post(f"{API}/bookings/{booking['id']}/pay", headers=stay["me"]).json()
+    assert start["provider"] == "fake"
     monkeypatch.setattr(settings, "payment_provider", "paymob")
-    monkeypatch.setattr(settings, "paymob_secret_key", "sk")
-    monkeypatch.setattr(settings, "paymob_public_key", None)
-    assert providers.current_provider().name == "fake"
+    res = client.post(f"{API}/payments/{start['id']}/fake-complete", json={"success": True}, headers=stay["me"])
+    assert res.status_code == 404
+    assert client.get(f"{API}/bookings/{booking['id']}", headers=stay["me"]).json()["status"] == "confirmed"

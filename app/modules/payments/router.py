@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.modules.accounts.models import User
@@ -58,7 +59,10 @@ def fake_complete(
     payment_id: int, body: FakeCompleteIn, user: User = Depends(traveler), db: Session = Depends(get_db)
 ) -> PaymentOut:
     """Why: the test card page finishes a fake payment: success=true pays the booking, false declines.
-    Only for payments made with the fake provider (409 otherwise), so it can't mark a real payment as paid."""
+    404 unless PAYMENT_PROVIDER=fake, so a site taking real money has no such endpoint. Only for payments
+    made with the fake provider (409 otherwise), so it can't mark a real payment as paid."""
+    if settings.payment_provider != "fake":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
     payment = get_own_payment(db, user, payment_id)
     if payment.provider != "fake":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only test payments can be completed here")
