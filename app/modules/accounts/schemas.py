@@ -2,21 +2,23 @@
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.core.limits import Language, NewPassword, Password
+
 
 class RegisterIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=8)
-    language: str = "en"
+    password: NewPassword
+    language: Language = "en"
 
 
 class LoginIn(BaseModel):
     email: EmailStr
-    password: str
+    password: Password
 
 
 class RefreshIn(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(max_length=4096)
 
 
 class TokensOut(BaseModel):
@@ -38,6 +40,6 @@ class UserOut(BaseModel):
 
 class UpdateMeIn(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
-    language: str | None = None
-    current_password: str | None = None
-    new_password: str | None = Field(default=None, min_length=8)
+    language: Language | None = None
+    current_password: Password | None = None
+    new_password: NewPassword | None = None

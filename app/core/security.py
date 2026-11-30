@@ -9,6 +9,7 @@ import bcrypt
 import jwt
 
 from app.core.config import settings
+from app.core.limits import MAX_PASSWORD_BYTES
 
 
 def hash_password(password: str) -> str:
@@ -16,6 +17,9 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
+    # bcrypt refuses passwords over 72 bytes with an error; no stored password can be that long, so it's a miss
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        return False
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 

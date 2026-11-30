@@ -4,14 +4,16 @@ from datetime import date, datetime, time
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.limits import Text
+
 
 class GenerateTripIn(BaseModel):
-    interest_ids: list[int] = Field(min_length=1)
+    interest_ids: list[int] = Field(min_length=1, max_length=20)
     budget_level: str = Field(pattern="^(low|mid|high)$")
     budget_total: int | None = Field(default=None, ge=0, description="Whole trip budget in EGP (optional)")
     days: int = Field(ge=1, le=21)
     start_date: date | None = None
-    city_ids: list[int] = Field(default=[], description="Chosen cities in visiting order")
+    city_ids: list[int] = Field(default=[], max_length=21, description="Chosen cities in visiting order")
     suggest: bool = Field(default=False, description="true = let Egyptora pick cities (when city_ids is empty)")
     travelers: int = Field(default=1, ge=1, le=20, description="How many people travel. Costs stay per person.")
 
@@ -40,7 +42,7 @@ class AddItemIn(BaseModel):
     type: str = Field(default="visit", pattern="^(visit|meal|transport|free_time)$")
     start_time: time | None = Field(default=None, description="Empty = right after the day's last item")
     end_time: time | None = Field(default=None, description="Empty = start + the place's visit length")
-    note: str | None = None
+    note: Text | None = None
     cost: int | None = Field(default=None, ge=0, description="Empty = the place's ticket price")
 
     @model_validator(mode="after")
@@ -54,12 +56,12 @@ class AddItemIn(BaseModel):
 class UpdateItemIn(BaseModel):
     start_time: time | None = None
     end_time: time | None = None
-    note: str | None = None
+    note: Text | None = None
     cost: int | None = Field(default=None, ge=0)
 
 
 class ReorderIn(BaseModel):
-    item_ids: list[int] = Field(description="Every item id of the day, in the new order")
+    item_ids: list[int] = Field(max_length=100, description="Every item id of the day, in the new order")
 
 
 class ChooseOfferIn(BaseModel):

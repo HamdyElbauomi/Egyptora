@@ -4589,8 +4589,9 @@ export interface components {
             /**
              * Language
              * @default en
+             * @enum {string}
              */
-            language: string;
+            language: "en" | "ar";
         };
         /** ReorderIn */
         ReorderIn: {
@@ -5183,7 +5184,7 @@ export interface components {
             /** Name */
             name?: string | null;
             /** Language */
-            language?: string | null;
+            language?: ("en" | "ar") | null;
             /** Current Password */
             current_password?: string | null;
             /** New Password */

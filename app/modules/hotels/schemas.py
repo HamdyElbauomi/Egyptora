@@ -1,20 +1,25 @@
 """Request/response shapes for hotels and search."""
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.limits import ShortText, Text, Url
+
+Amenity = Annotated[str, Field(min_length=1, max_length=60)]
 
 
 class HotelIn(BaseModel):
     city_id: int = Field(examples=[2])
     name: str = Field(min_length=2, max_length=160, examples=["Theban Palms Hotel"])
     stars: int | None = Field(default=None, ge=1, le=5, examples=[4])
-    address: str | None = Field(default=None, examples=["Corniche El Nile, Luxor"])
+    address: ShortText | None = Field(default=None, examples=["Corniche El Nile, Luxor"])
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
-    description: str | None = None
-    amenities: list[str] = Field(default=[], examples=[["pool", "wifi", "nile view"]])
-    image_url: str | None = None
+    description: Text | None = None
+    amenities: list[Amenity] = Field(default=[], max_length=40, examples=[["pool", "wifi", "nile view"]])
+    image_url: Url | None = None
 
 
 class HotelUpdateIn(BaseModel):
@@ -23,12 +28,12 @@ class HotelUpdateIn(BaseModel):
     city_id: int | None = None
     name: str | None = Field(default=None, min_length=2, max_length=160)
     stars: int | None = Field(default=None, ge=1, le=5)
-    address: str | None = None
+    address: ShortText | None = None
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
-    description: str | None = None
-    amenities: list[str] | None = None
-    image_url: str | None = None
+    description: Text | None = None
+    amenities: list[Amenity] | None = Field(default=None, max_length=40)
+    image_url: Url | None = None
 
 
 class HotelOut(BaseModel):
@@ -84,5 +89,6 @@ class HotelSearchOut(BaseModel):
 class FixSqlIn(BaseModel):
     sql: str = Field(
         min_length=6,
+        max_length=5000,
         examples=["SELECT hotel_id FROM hotel_best_price WHERE city_id = 2 AND stars = 4 ORDER BY min_price"],
     )
