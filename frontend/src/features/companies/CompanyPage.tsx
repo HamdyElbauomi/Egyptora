@@ -188,7 +188,7 @@ function WriteReview({ companyId }: { companyId: number }) {
     e.preventDefault()
     if (!rating) return
     add.mutate(
-      { rating, comment: comment.trim() || null, trip_id: null },
+      { rating, comment: comment.trim() || null },
       {
         onSuccess: () => {
           setDone(true)
@@ -209,9 +209,9 @@ function WriteReview({ companyId }: { companyId: number }) {
     )
 
   return (
-    <form onSubmit={submit} className="rounded-[22px] border border-line bg-card p-6">
+    <form id="review" onSubmit={submit} className="scroll-mt-24 rounded-[22px] border border-line bg-card p-6">
       <h2 className="font-bold">Rate your stay</h2>
-      <p className="mt-1 text-sm text-ink-2">For travelers who booked a night with this company in one of their trips.</p>
+      <p className="mt-1 text-sm text-ink-2">For travelers whose paid stay with this company has ended. One review per stay.</p>
       <div className="mt-4">
         <StarInput value={rating} onChange={setRating} />
       </div>

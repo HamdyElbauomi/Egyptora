@@ -108,7 +108,9 @@ class AnalyzeReviewsOut(SentimentOut):
 
 
 class ReviewIn(BaseModel):
-    trip_id: int | None = None
+    booking_id: int | None = Field(
+        default=None, description="The finished, paid stay being reviewed. Empty = the latest one not reviewed yet."
+    )
     rating: int = Field(ge=1, le=5)
     comment: Text | None = None
 

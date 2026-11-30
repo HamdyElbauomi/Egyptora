@@ -51,13 +51,16 @@ class Company(IdMixin, CreatedAtMixin, Base):
 class Review(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "reviews"
     __table_args__ = (
-        UniqueConstraint("user_id", "trip_id", "company_id", name="uq_review_once_per_trip"),
+        UniqueConstraint("user_id", "trip_id", "company_id", name="uq_review_once_per_trip"),  # older reviews
+        UniqueConstraint("booking_id", name="uq_review_once_per_booking"),
         CheckConstraint("rating BETWEEN 1 AND 5", name="ck_review_rating"),
     )
 
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     trip_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("trips.id", ondelete="SET NULL"))
+    # the paid, finished stay this review is about (BL-001); one review per booking
+    booking_id: Mapped[int | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
     rating: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str | None] = mapped_column(Text)
     sentiment: Mapped[str | None] = mapped_column(Enum(*SENTIMENTS, name="review_sentiment"))

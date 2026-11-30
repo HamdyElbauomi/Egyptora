@@ -152,7 +152,7 @@ Going from the demo to real bookings: set `DEMO_MODE=false`, `PAYMENT_PROVIDER=p
 The seed has two parts:
 
 - **Catalog** — real reference data, no accounts: cities, interests, places with verified info, hotel-search training examples and the landing page's ready-made trips. `python -m scripts.seed --catalog` seeds only this, in any environment.
-- **Sample data** — fake: travelers, companies, an admin, hotels with made-up names, offers and a sample trip. `python -m scripts.seed` seeds the catalog plus this.
+- **Sample data** — fake: travelers, companies, an admin, hotels with made-up names, offers, a sample trip and a finished paid stay to review. `python -m scripts.seed` seeds the catalog plus this.
 
 Sample accounts get the development password only when `ENVIRONMENT` is `dev` or `test`. With `ENVIRONMENT=prod`, the full seed is refused unless `DEMO_MODE=true`; on a demo server it needs `SEED_PASSWORD` (12+ characters, set only for that command) and seeds no admin.
 

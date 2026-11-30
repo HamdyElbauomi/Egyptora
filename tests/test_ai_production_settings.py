@@ -11,6 +11,7 @@ import pytest
 from app.ai import fallback
 from app.core.config import Settings, check_settings, settings
 from tests.conftest import API
+from tests.test_reviews_stats import finished_stay
 from tests.test_scans import admin as scans_admin  # noqa: F401  (pytest fixtures)
 from tests.test_scans import monument, photo, traveler  # noqa: F401
 from tests.test_trips import admin, generate, make_company, me, uid, world  # noqa: F401
@@ -77,8 +78,8 @@ def test_review_sentiment_reads_the_text(client, admin, production_ai):  # noqa:
     assert out["positive_share"] == round(1 / 3, 3)
 
 
-def test_a_traveler_can_review_with_a_comment(client, me, world, production_ai):  # noqa: F811
-    generate(client, me, world)  # low budget: every night is with company one
+def test_a_traveler_can_review_with_a_comment(client, me, world, db, production_ai):  # noqa: F811
+    finished_stay(client, db, me, world["co1"], world["offer_a_cheap"])
     company_id = client.get(f"{API}/company/me", headers=world["co1"]).json()["id"]
     body = {"rating": 2, "comment": "Pickup was late and the guide was rude"}
     res = client.post(f"{API}/companies/{company_id}/reviews", json=body, headers=me)

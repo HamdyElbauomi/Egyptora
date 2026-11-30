@@ -34,6 +34,8 @@ function BookingView({ booking: b }: { booking: Booking }) {
   const s = STATUS[b.status]
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const refundable = b.free_cancellation_until !== null && b.free_cancellation_until >= today
+  const checkOut = addDays(b.check_in, b.nights)
+  const canReview = b.status === 'paid' && checkOut <= today
 
   const startPay = () =>
     pay.mutate(undefined, {
@@ -82,6 +84,14 @@ function BookingView({ booking: b }: { booking: Booking }) {
             {s.text}
             {b.reject_reason && <span className="mt-1 block text-ink-2">Reason: {b.reject_reason}</span>}
           </p>
+          {canReview && (
+            <p className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 text-[15px]">
+              Your stay has ended. How was it?
+              <Link to={`/companies/${b.company_id}#review`} className="font-medium text-terracotta hover:text-terracotta-strong">
+                Rate {b.company_name}
+              </Link>
+            </p>
+          )}
 
           <ol className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
             {steps.map((st) => (
@@ -179,4 +189,11 @@ function BookingView({ booking: b }: { booking: Booking }) {
       </ConfirmDialog>
     </div>
   )
+}
+
+/** "2026-12-01" plus n days, as "YYYY-MM-DD". */
+function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
 }

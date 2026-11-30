@@ -1,5 +1,7 @@
 """Company logic shared by the portal, admin and public routes."""
 
+from datetime import date, timedelta
+
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -115,20 +117,43 @@ def to_review_out(review: Review, reviewer_name: str) -> ReviewOut:
     )
 
 
-def trips_with_company(db: Session, user_id: int, company_id: int) -> list[int]:
-    """The traveler's trips where at least one night is booked with this company's offer, newest first."""
-    from app.modules.trips.models import Trip, TripDay  # local import: trips depends on companies
+def reviewable_booking(db: Session, user_id: int, company_id: int, booking_id: int | None, today: date | None = None):
+    """BL-001: the booking a traveler may review this company for: theirs, with this company, paid, and the stay
+    has ended (check-out day or later). Without booking_id, the latest such stay not reviewed yet.
+    Raises 403 (no such stay) or 409 (already reviewed)."""
+    from app.modules.bookings.models import Booking  # local import: bookings depends on companies
 
-    return list(
+    today = today or date.today()
+    if booking_id is not None:
+        booking = db.get(Booking, booking_id)
+        if booking is None or booking.user_id != user_id or booking.company_id != company_id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "That booking isn't yours with this company")
+        if booking.status != "paid":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only paid stays can be reviewed")
+        if booking.check_in + timedelta(days=booking.nights) > today:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can review this stay from your check-out day")
+        if db.scalar(select(Review.id).where(Review.booking_id == booking.id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed this stay")
+        return booking
+    finished = list(
         db.scalars(
-            select(Trip.id)
-            .join(TripDay, TripDay.trip_id == Trip.id)
-            .join(Offer, Offer.id == TripDay.offer_id)
-            .where(Trip.user_id == user_id, Offer.company_id == company_id)
-            .group_by(Trip.id)
-            .order_by(func.max(Trip.created_at).desc(), Trip.id.desc())
+            select(Booking)
+            .where(
+                Booking.user_id == user_id,
+                Booking.company_id == company_id,
+                Booking.status == "paid",
+                Booking.check_in + Booking.nights <= today,  # date + integer days in PostgreSQL
+            )
+            .order_by(Booking.check_in.desc(), Booking.id.desc())
         )
     )
+    if not finished:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can review a company after a paid stay with it has ended")
+    reviewed = set(db.scalars(select(Review.booking_id).where(Review.booking_id.in_([b.id for b in finished]))))
+    for booking in finished:
+        if booking.id not in reviewed:
+            return booking
+    raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed every stay with this company")
 
 
 def review_insights(db: Session, company: Company) -> ReviewInsightsOut:
