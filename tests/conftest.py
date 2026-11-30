@@ -1,18 +1,41 @@
 """Test setup: a separate database (egyptora_test) rebuilt for each test session.
 
 Run: pytest
+
+The session drops and recreates every table, so it only ever runs on a database whose name ends with "_test"
+(DB-001). The database comes from TEST_DATABASE_URL, never from DATABASE_URL: an exported DATABASE_URL (a
+server, staging, your dev data) is ignored here.
 """
 
 import os
 import tempfile
 
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora_test")
+import pytest
+from sqlalchemy.engine import make_url
+
+DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora_test"
+
+
+def check_test_database_url(url: str) -> None:
+    """Stops the run before anything connects unless the database name ends with _test."""
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        pytest.exit(
+            f'Refusing to run: the tests drop every table, and the database "{name}" is not a test database. '
+            'Set TEST_DATABASE_URL to a database whose name ends with "_test".',
+            returncode=2,
+        )
+
+
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
+check_test_database_url(TEST_DATABASE_URL)
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["READONLY_DATABASE_URL"] = TEST_DATABASE_URL  # AI-written SQL reads the test data too
 os.environ["AI_MOCK"] = "true"
 os.environ["USE_LLM"] = "false"  # tests never call a real model; test_llm.py fakes one
 os.environ["EXPOSE_AI_ROUTES"] = "true"  # mounted (admin-only) so tests can check them, whatever .env says
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="egyptora-uploads-")
 
-import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
@@ -27,6 +50,9 @@ REAL_TABLES = [t for t in Base.metadata.sorted_tables if not t.info.get("is_view
 
 @pytest.fixture(scope="session", autouse=True)
 def database():
+    # Second check, on what the app actually connected to, right before the first DROP.
+    with engine.connect() as conn:
+        check_test_database_url(str(engine.url.set(database=conn.scalar(text("SELECT current_database()")))))
     with engine.begin() as conn:
         conn.execute(text("DROP VIEW IF EXISTS hotel_best_price"))
     Base.metadata.drop_all(engine, tables=REAL_TABLES)
