@@ -3,14 +3,16 @@
 Why: decides which places go on which day, in what order, and which hotel offer fits the budget.
 Then: POST /trips/generate saves the returned plan into trip_days and trip_items.
 
-AI_MOCK=true uses plan_with_rules() below: a simple, predictable planner the app can rely on
-until the LLM agent is ready. The real agent must return the same PlanOut shape.
+plan_with_rules() below is the planner today, in every environment (AI_MOCK has no effect here): a simple,
+predictable planner built only from the traveler's own choices (interests, cities, days, budget) and the real
+places and hotel offers in those cities. An LLM agent can be added in front of it later; it must return the
+same PlanOut shape and fall back to the rules when it fails.
 """
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.core.config import settings
+from app.ai.fallback import record_fallback
 
 router = APIRouter(prefix="/ai", tags=["AI (internal)"])
 
@@ -159,10 +161,12 @@ def plan_with_rules(body: PlanIn) -> PlanOut:
 
 
 def plan_trip(body: PlanIn) -> PlanOut:
-    if settings.ai_mock:
-        return plan_with_rules(body)
-    # TODO(Person 2): call the LLM agent here. It gets the same candidates and must return PlanOut.
-    raise NotImplementedError
+    # TODO(Person 2): an LLM agent can go first here with the same candidates; keep the rules as its fallback.
+    record_fallback(
+        "trip planner", "rule-based planner", "no model planner yet",
+        days=body.days, cities=len(body.city_ids), places=len(body.places), offers=len(body.offers),
+    )  # fmt: skip
+    return plan_with_rules(body)
 
 
 @router.post("/plan", response_model=PlanOut, summary="Trip planner (AI)")

@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Egyptora API"
-    # prod turns on check_production at startup: the app refuses to start with development values.
+    # prod turns on the production checks in check_settings (run by get_settings at startup): the app refuses
+    # to start with development values.
     environment: Literal["dev", "test", "prod"] = "dev"
 
     database_url: str = "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora"
@@ -33,7 +34,9 @@ class Settings(BaseSettings):
     access_token_minutes: int = 30
     refresh_token_days: int = 14
 
-    # When true, every AI function returns fixed sample data instead of calling a model.
+    # Fixed sample answers for development and tests where no real rule exists: today only monument recognition
+    # (every photo is the same monument). Refused in production. Trip planning, review sentiment, chat, hotel
+    # search and place Q&A don't depend on it: they use their rule-based versions whenever no model answers.
     ai_mock: bool = True
     # Mounts the /api/v1/ai/* test routes so AI owners can try their piece in Swagger. Off unless set, admin-only
     # when on (sign in as admin with Swagger's Authorize button), and refused in production (SEC-003).
@@ -137,9 +140,9 @@ def production_problems(s: Settings) -> list[str]:
             'development one (python -c "import secrets; print(secrets.token_urlsafe(48))")'
         )
     if s.ai_mock:
-        problems.append("AI_MOCK must be false (it returns fixed sample answers)")
+        problems.append("AI_MOCK must be false (it gives fixed sample answers: every scan is the same monument)")
     if s.expose_ai_routes:
-        problems.append("EXPOSE_AI_ROUTES must be false (the /api/v1/ai/* test routes have no login)")
+        problems.append("EXPOSE_AI_ROUTES must be false (the /api/v1/ai/* routes are developer test routes)")
     try:
         db_password = make_url(s.database_url).password
     except ArgumentError:

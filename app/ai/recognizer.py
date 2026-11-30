@@ -9,9 +9,11 @@ How it decides, in order:
    and picks one of the monuments we know (places with a recognition_label), or none. Labels it invents are
    refused. Its confidence is its own estimate, not a calibrated probability, which is why low answers still
    go to the admin review queue. If the model can't be reached, the answer is "not sure" (never a guess).
-2. AI_MOCK=true: every photo is "karnak_temple" with confidence 0.91, unless the file contains the text
-   `egyptora-mock:<label>:<confidence>` (tests use this to try other labels and the "not sure" path).
-3. Otherwise: "not sure".
+2. AI_MOCK=true (development and tests only, refused in production): every photo is "karnak_temple" with
+   confidence 0.91, unless the file contains the text `egyptora-mock:<label>:<confidence>` (tests use this to try
+   other labels and the "not sure" path). This is a fixed sample answer, not a recognition.
+3. Otherwise: "not sure", and the scan goes to the admin's review queue. There is no rule-based recognizer:
+   guessing a monument without a model would be made up.
 
 A model trained on our own photos (place_images where used_for_training is true) can replace step 1 later:
 it only has to return the same RecognizeOut.
@@ -27,6 +29,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.fallback import record_fallback
 from app.core.config import settings
 from app.core.database import get_db
 
@@ -121,6 +124,8 @@ def recognize(image_bytes: bytes, candidates: list[Candidate] | None = None) -> 
             return NOT_SURE
     if settings.ai_mock:
         return mock_recognize(image_bytes)
+    reason = "no vision model configured" if not settings.llm_ready else "no known monuments to choose from"
+    record_fallback("monument recognition", "'not sure' answer", reason, candidates=len(candidates or []))
     return NOT_SURE
 
 
