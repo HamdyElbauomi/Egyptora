@@ -1,17 +1,22 @@
-"""Fill a fresh database with sample data (fake companies, hotels, offers, trips).
+"""Fill a database with the catalog and, outside a live site, sample data.
 
-    python -m scripts.seed
+    python -m scripts.seed              # catalog + sample data (development, tests, a DEMO_MODE server)
+    python -m scripts.seed --catalog    # catalog only: what a live site needs, runs anywhere
 
-Where it runs (seed_plan):
+The catalog is real reference data with no accounts: cities, interests, places with verified info,
+hotel-search training examples and the landing page's ready-made trips.
+Sample data is fake: travelers, companies, an admin, hotels with made-up names, offers and a sample trip.
+
+Where sample data may go (seed_plan):
 - ENVIRONMENT=dev or test: every sample account, admin included, gets the development password from the README.
 - ENVIRONMENT=prod with DEMO_MODE=true (a public demo): every sample account gets SEED_PASSWORD (12+ characters,
   set it only for this command), and no admin is seeded: create it with python -m scripts.create_admin.
-- ENVIRONMENT=prod without DEMO_MODE: refused. A live site starts empty.
+- ENVIRONMENT=prod without DEMO_MODE: refused. A live site gets the catalog only (--catalog).
 
-Order matters: users and companies, then cities, then places/hotels, then offers, then trips.
 Each seed function must be safe to run twice (check before inserting).
 """
 
+import argparse
 import os
 import sys
 from dataclasses import dataclass
@@ -46,8 +51,8 @@ def seed_plan(s: Settings, env: dict[str, str]) -> SeedPlan:
         return SeedPlan(accounts_seed.DEV_PASSWORD, with_admin=True)
     if not s.demo_mode:
         raise SeedRefused(
-            "ENVIRONMENT=prod without DEMO_MODE: a live site starts empty, with no sample data. "
-            "Create the first admin with: python -m scripts.create_admin"
+            "ENVIRONMENT=prod without DEMO_MODE: a live site gets no sample data. Seed the catalog with "
+            "python -m scripts.seed --catalog, and create the first admin with python -m scripts.create_admin"
         )
     password = env.get("SEED_PASSWORD", "")
     if len(password) < MIN_SEED_PASSWORD_LENGTH or password == accounts_seed.DEV_PASSWORD:
@@ -58,32 +63,43 @@ def seed_plan(s: Settings, env: dict[str, str]) -> SeedPlan:
     return SeedPlan(password, with_admin=False)
 
 
-# After accounts + companies (Person 1), which main() seeds first with the plan's password.
-STEPS = [
+# Real reference data, in dependency order. No accounts.
+CATALOG_STEPS = [
     ("cities + interests (Person 3)", catalog_seed.seed),
     ("places (Person 4)", places_seed.seed),
-    ("hotels (Person 5)", hotels_seed.seed),
     ("search training examples (Person 5)", ai_quality_seed.seed),
+    ("ready-made trips for the landing page", landing_seed.seed),
+]
+# Fake data, after the accounts + companies that main() seeds first with the plan's password.
+SAMPLE_STEPS = [
+    ("hotels (Person 5)", hotels_seed.seed),
     ("offers (Person 6)", offers_seed.seed),
     ("sample trip (Person 2)", trips_seed.seed),
-    ("ready-made trips for the landing page", landing_seed.seed),
 ]
 
 
-def main() -> None:
-    try:
-        plan = seed_plan(settings, dict(os.environ))
-    except SeedRefused as exc:
-        sys.exit(f"seed refused: {exc}")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m scripts.seed", description=__doc__.split("\n")[0])
+    parser.add_argument("--catalog", action="store_true", help="only the catalog (no accounts, no fake data)")
+    catalog_only = parser.parse_args(argv).catalog
+    plan = None
+    if not catalog_only:
+        try:
+            plan = seed_plan(settings, dict(os.environ))
+        except SeedRefused as exc:
+            sys.exit(f"seed refused: {exc}")
     with SessionLocal() as db:
-        accounts_seed.seed(db, password=plan.password, with_admin=plan.with_admin)
-        db.commit()
-        print("seeded: accounts + companies (Person 1)")
-        for label, step in STEPS:
+        steps = CATALOG_STEPS
+        if plan is not None:
+            accounts_seed.seed(db, password=plan.password, with_admin=plan.with_admin)
+            db.commit()
+            print("seeded: accounts + companies (Person 1)")
+            steps = CATALOG_STEPS + SAMPLE_STEPS
+        for label, step in steps:
             step(db)
             db.commit()
             print(f"seeded: {label}")
-    if not plan.with_admin:
+    if plan is not None and not plan.with_admin:
         print("no admin seeded: create one with python -m scripts.create_admin")
 
 
