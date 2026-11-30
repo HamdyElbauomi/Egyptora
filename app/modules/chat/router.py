@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.ai.chat_agent import chat
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.chat import service
 from app.modules.chat.models import ChatMessage, TripChange
@@ -32,7 +33,12 @@ def list_messages(trip_id: int, user: User = Depends(traveler), db: Session = De
     return [service.to_message_out(m, changes.get(m.id)) for m in messages]
 
 
-@router.post("/trips/{trip_id}/messages", status_code=201, response_model=ChatReplyOut)
+@router.post(
+    "/trips/{trip_id}/messages",
+    status_code=201,
+    response_model=ChatReplyOut,
+    dependencies=[Depends(by_user("chat", "chat-daily"))],
+)
 def send_message(
     trip_id: int, body: MessageIn, user: User = Depends(traveler), db: Session = Depends(get_db)
 ) -> ChatReplyOut:

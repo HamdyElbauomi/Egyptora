@@ -5,6 +5,7 @@ If you add a new models file, import it here.
 
 from app.ai.rag.models import KnowledgeChunk
 from app.core.database import Base
+from app.core.rate_limit import RateLimitHit
 from app.modules.accounts.models import User
 from app.modules.ai_quality.models import NLQuery, TrainingExample
 from app.modules.bookings.models import Booking
@@ -34,6 +35,7 @@ __all__ = [
     "PlaceImage",
     "PlaceInterest",
     "PriceAlert",
+    "RateLimitHit",
     "Review",
     "Scan",
     "TrainingExample",

@@ -33,6 +33,7 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["READONLY_DATABASE_URL"] = TEST_DATABASE_URL  # AI-written SQL reads the test data too
 os.environ["AI_MOCK"] = "true"
 os.environ["USE_LLM"] = "false"  # tests never call a real model; test_llm.py fakes one
+os.environ["RATE_LIMITS_ENABLED"] = "false"  # tests sign in hundreds of times; test_rate_limits.py turns it on
 os.environ["EXPOSE_AI_ROUTES"] = "true"  # mounted (admin-only) so tests can check them, whatever .env says
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="egyptora-uploads-")
 

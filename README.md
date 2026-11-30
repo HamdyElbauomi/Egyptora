@@ -139,6 +139,7 @@ With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when 
 - `AI_MOCK` or `EXPOSE_AI_ROUTES` is `true`
 - `DATABASE_URL` has no password or the development password
 - `READONLY_DATABASE_URL` is missing, or uses the same user as `DATABASE_URL`
+- `RATE_LIMITS_ENABLED` is `false`
 - `CORS_ORIGINS`, `FRONTEND_URL` or `PUBLIC_API_URL` is not an `https://` address, or points at localhost (`CORS_ORIGINS` must not be `*`)
 - `PAYMENT_PROVIDER` is `fake` and `DEMO_MODE` is not `true`
 
@@ -188,6 +189,37 @@ Setting up a server, after the settings above are in place:
 | 3 | `python -m scripts.seed --catalog` | `SEED_PASSWORD=... python -m scripts.seed` |
 | 4 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
 | 5 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
+
+### Rate limits
+
+Every limit is in `LIMITS` in `app/core/rate_limit.py`. Over a limit the API answers **429** with a `Retry-After`
+header and a message saying when to try again. Counters are kept in PostgreSQL (`rate_limit_hits`, hashed keys,
+no IPs or emails stored), so all workers and servers share them.
+
+| Limit | Allowed | Counted per |
+| --- | --- | --- |
+| `login` | 20 per minute | IP |
+| `register` | 10 per hour | IP |
+| `company-register` | 5 per hour | IP |
+| `refresh` | 60 per minute | IP |
+| `chat` | 20 per minute | user |
+| `chat-daily` | 300 per day | user |
+| `hotel-search` | 20 per minute | user |
+| `hotel-search-daily` | 300 per day | user |
+| `scan` | 10 per minute | user |
+| `scan-daily` | 100 per day | user |
+| `place-question` | 20 per minute | user |
+| `place-question-daily` | 300 per day | user |
+| `trip-plan` | 10 per minute | user |
+| `trip-plan-daily` | 100 per day | user |
+| `booking` | 10 per hour | user |
+| `review` | 10 per hour | user |
+| `password-change` | 5 per hour | user |
+| `company-documents` | 10 per hour | user |
+| wrong passwords for one account | 10 per 15 minutes, then that account can't sign in until the window ends | email |
+
+`RATE_LIMITS_ENABLED=false` turns them off (the tests do); production refuses that. Behind a load balancer, run
+uvicorn with `--proxy-headers --forwarded-allow-ips=<the balancer's addresses>` so limits see the traveler's IP.
 
 ### Uploaded files
 

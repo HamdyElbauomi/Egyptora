@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.rate_limit import LIMITS, by_ip, check, check_login_lock, record_login_failure
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -38,7 +39,7 @@ def _tokens(user: User) -> TokensOut:
     )
 
 
-@router.post("/auth/register", response_model=TokensOut, status_code=201)
+@router.post("/auth/register", response_model=TokensOut, status_code=201, dependencies=[Depends(by_ip("register"))])
 def register(body: RegisterIn, db: Session = Depends(get_db)) -> TokensOut:
     """Why: a traveler needs an account to save trips and chat history.
     Then: login, and every trip gets a user_id."""
@@ -57,17 +58,19 @@ def register(body: RegisterIn, db: Session = Depends(get_db)) -> TokensOut:
     return _tokens(user)
 
 
-@router.post("/auth/login", response_model=TokensOut)
+@router.post("/auth/login", response_model=TokensOut, dependencies=[Depends(by_ip("login"))])
 def login(body: LoginIn, db: Session = Depends(get_db)) -> TokensOut:
     """Why: returns the token every protected endpoint checks.
     Then: all other people use this token in their routes."""
+    check_login_lock(body.email)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
+        record_login_failure(body.email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
     return _tokens(user)
 
 
-@router.post("/auth/refresh", response_model=TokensOut)
+@router.post("/auth/refresh", response_model=TokensOut, dependencies=[Depends(by_ip("refresh"))])
 def refresh(body: RefreshIn, db: Session = Depends(get_db)) -> TokensOut:
     """Why: access tokens expire quickly for safety.
     Then: the front end stays logged in without asking for the password again."""
@@ -103,6 +106,7 @@ def update_me(body: UpdateMeIn, user: User = Depends(get_current_user), db: Sess
     if body.language is not None:
         user.language = body.language
     if body.new_password is not None:
+        check(LIMITS["password-change"], f"user:{user.id}")
         if not body.current_password or not verify_password(body.current_password, user.password_hash):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is wrong")
         user.password_hash = hash_password(body.new_password)

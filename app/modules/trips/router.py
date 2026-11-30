@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.places.models import Place
 from app.modules.trips.models import Trip, TripDay, TripItem
@@ -62,7 +63,12 @@ def saved(db: Session, trip: Trip) -> TripOut:
 # ---------- T3 · build ----------
 
 
-@router.post("/trips/generate", status_code=201, response_model=TripOut)
+@router.post(
+    "/trips/generate",
+    status_code=201,
+    response_model=TripOut,
+    dependencies=[Depends(by_user("trip-plan", "trip-plan-daily"))],
+)
 def generate(body: GenerateTripIn, user: User = Depends(traveler), db: Session = Depends(get_db)) -> TripOut:
     """AI. Why: the main promise of Egyptora: preferences in, complete trip out.
     How: picks the cities (yours, or the best match for your interests when suggest=true),
@@ -76,7 +82,11 @@ def generate(body: GenerateTripIn, user: User = Depends(traveler), db: Session =
     return to_trip_out(db, trip)
 
 
-@router.post("/trips/{trip_id}/regenerate", response_model=TripOut)
+@router.post(
+    "/trips/{trip_id}/regenerate",
+    response_model=TripOut,
+    dependencies=[Depends(by_user("trip-plan", "trip-plan-daily"))],
+)
 def regenerate(trip_id: int, user: User = Depends(traveler), db: Session = Depends(get_db)) -> TripOut:
     """AI. Why: the traveler doesn't like the plan and wants another version.
     How: same preferences (interests, cities, days, budget), a different plan. Hand edits are replaced.
