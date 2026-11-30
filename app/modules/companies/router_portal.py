@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.limits import MAX_PASSWORD_BYTES, NewPassword
 from app.core.pagination import Page, PageParams, paginate_rows
+from app.core.rate_limit import by_ip, by_user
 from app.core.security import create_access_token, create_refresh_token, hash_password
 from app.core.storage import delete_file, save_document
 from app.modules.accounts.models import User
@@ -28,7 +29,12 @@ _email = TypeAdapter(EmailStr)
 _password = TypeAdapter(NewPassword)
 
 
-@router.post("/register", response_model=CompanyRegisteredOut, status_code=201)
+@router.post(
+    "/register",
+    response_model=CompanyRegisteredOut,
+    status_code=201,
+    dependencies=[Depends(by_ip("company-register"))],
+)
 async def register_company(
     license_file: UploadFile = File(..., description="Tourism license: PDF, JPEG, PNG or WebP, up to 10 MB"),
     owner_name: str = Form(..., min_length=2, max_length=120),
@@ -103,7 +109,7 @@ def update_my_company(
     return to_out(company)
 
 
-@router.post("/me/documents", response_model=CompanyOut)
+@router.post("/me/documents", response_model=CompanyOut, dependencies=[Depends(by_user("company-documents"))])
 async def upload_document(
     file: UploadFile = File(..., description="New license: PDF, JPEG, PNG or WebP, up to 10 MB"),
     user: User = Depends(company_role),

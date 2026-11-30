@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.pagination import Page, PageParams
+from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.ai_quality.service import search
 from app.modules.hotels.models import Hotel
@@ -17,7 +18,9 @@ from app.modules.trips.service import get_own_trip, trip_city_ids
 router = APIRouter(prefix="/hotels", tags=["T7 · Hotels"])
 
 
-@router.post("/search", response_model=HotelSearchOut)
+@router.post(
+    "/search", response_model=HotelSearchOut, dependencies=[Depends(by_user("hotel-search", "hotel-search-daily"))]
+)
 def search_hotels(
     body: HotelSearchIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> HotelSearchOut:

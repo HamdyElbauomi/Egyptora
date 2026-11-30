@@ -91,6 +91,10 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
+    # Rate limits and daily quotas (app/core/rate_limit.py). Off only for tests and local runs; production refuses
+    # RATE_LIMITS_ENABLED=false.
+    rate_limits_enabled: bool = True
+
 
 def _is_local(url: str) -> bool:
     return (urlsplit(url).hostname or "") in LOCAL_HOSTS
@@ -165,6 +169,8 @@ def production_problems(s: Settings) -> list[str]:
         else:
             if readonly_user == main_user:
                 problems.append("READONLY_DATABASE_URL must use its own read-only user, not the DATABASE_URL user")
+    if not s.rate_limits_enabled:
+        problems.append("RATE_LIMITS_ENABLED must be true (sign-in and AI limits)")
     bad_origins = [o for o in s.cors_origins if o == "*" or _is_local(o) or not o.startswith("https://")]
     if not s.cors_origins or bad_origins:
         problems.append("CORS_ORIGINS must list only the site's https:// addresses (no localhost, no *)")

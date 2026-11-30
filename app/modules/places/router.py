@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate_rows
+from app.core.rate_limit import by_user
 from app.core.storage import save_image
 from app.modules.accounts.models import User
 from app.modules.places.models import Place, Scan
@@ -22,7 +23,7 @@ router = APIRouter(tags=["T6 · Scan a monument"])
 traveler = require_role("traveler")
 
 
-@router.post("/scans", status_code=201, response_model=ScanOut)
+@router.post("/scans", status_code=201, response_model=ScanOut, dependencies=[Depends(by_user("scan", "scan-daily"))])
 async def scan(
     photo: UploadFile = File(..., description="JPEG, PNG or WebP, up to 5 MB"),
     user: User = Depends(traveler),
@@ -107,7 +108,11 @@ def place_detail(place_id: int, db: Session = Depends(get_db)) -> PlaceDetailOut
     return to_detail(db, get_place_or_404(db, place_id))
 
 
-@router.post("/places/{place_id}/ask", response_model=AnswerOut)
+@router.post(
+    "/places/{place_id}/ask",
+    response_model=AnswerOut,
+    dependencies=[Depends(by_user("place-question", "place-question-daily"))],
+)
 def ask_about_place(
     place_id: int, body: AskIn, user: User = Depends(traveler), db: Session = Depends(get_db)
 ) -> AnswerOut:

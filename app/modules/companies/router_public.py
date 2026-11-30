@@ -8,6 +8,7 @@ from app.ai.sentiment import analyze
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate_rows
+from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.companies.models import Review
 from app.modules.companies.schemas import CompanyPublicOut, ReviewAddedOut, ReviewIn, ReviewOut
@@ -47,7 +48,12 @@ def company_reviews(company_id: int, params: PageParams = Depends(), db: Session
     return Page(data=[to_review_out(*r) for r in rows], page=params.page, limit=params.limit, total=total)
 
 
-@router.post("/{company_id}/reviews", status_code=201, response_model=ReviewAddedOut)
+@router.post(
+    "/{company_id}/reviews",
+    status_code=201,
+    response_model=ReviewAddedOut,
+    dependencies=[Depends(by_user("review"))],
+)
 def add_review(
     company_id: int, body: ReviewIn, user: User = Depends(require_role("traveler")), db: Session = Depends(get_db)
 ) -> ReviewAddedOut:

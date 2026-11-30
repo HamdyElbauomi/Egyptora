@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingIn, BookingOut, BookingStatus, CancelIn
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/bookings", tags=["T13 · Bookings"])
 traveler = require_role("traveler")
 
 
-@router.post("", response_model=BookingOut, status_code=201)
+@router.post("", response_model=BookingOut, status_code=201, dependencies=[Depends(by_user("booking"))])
 def book(body: BookingIn, user: User = Depends(traveler), db: Session = Depends(get_db)) -> BookingOut:
     """Why: the traveler asks the company for this offer's room on these dates.
     The price and cancellation policy are copied now, so later offer changes don't touch the booking.
