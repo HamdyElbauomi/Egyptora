@@ -145,12 +145,14 @@ In every environment, `PAYMENT_PROVIDER=paymob` with a missing `PAYMOB_` key, or
 
 Going from the demo to real bookings: set `DEMO_MODE=false`, `PAYMENT_PROVIDER=paymob` and the four `PAYMOB_` keys, and start on a new database, so the demo's hotels, companies and test bookings stay in the demo.
 
-### Sample data and the first admin on a server
+### Catalog, sample data and the first admin on a server
 
-`python -m scripts.seed` gives every sample account the development password only when `ENVIRONMENT` is `dev` or `test`. With `ENVIRONMENT=prod`:
+The seed has two parts:
 
-- without `DEMO_MODE`, the seed refuses to run: a live site starts empty;
-- with `DEMO_MODE=true`, it needs `SEED_PASSWORD` (12+ characters, set only for that command) for the sample travelers and companies, and seeds no admin.
+- **Catalog** — real reference data, no accounts: cities, interests, places with verified info, hotel-search training examples and the landing page's ready-made trips. `python -m scripts.seed --catalog` seeds only this, in any environment.
+- **Sample data** — fake: travelers, companies, an admin, hotels with made-up names, offers and a sample trip. `python -m scripts.seed` seeds the catalog plus this.
+
+Sample accounts get the development password only when `ENVIRONMENT` is `dev` or `test`. With `ENVIRONMENT=prod`, the full seed is refused unless `DEMO_MODE=true`; on a demo server it needs `SEED_PASSWORD` (12+ characters, set only for that command) and seeds no admin.
 
 Create a server's admin with a password only you know:
 
@@ -159,6 +161,15 @@ ADMIN_EMAIL=you@example.com python -m scripts.create_admin     # asks for the pa
 ```
 
 `ADMIN_PASSWORD` can be set instead of typing it (for example from AWS Secrets Manager). The command refuses an existing email, a password under 12 characters, and the development password.
+
+Setting up a server, after the settings above are in place:
+
+| Step | Live site | Demo site (`DEMO_MODE=true`) |
+| --- | --- | --- |
+| 1 | `alembic upgrade head` | `alembic upgrade head` |
+| 2 | `python -m scripts.seed --catalog` | `SEED_PASSWORD=... python -m scripts.seed` |
+| 3 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
+| 4 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
 
 ## Project structure
 

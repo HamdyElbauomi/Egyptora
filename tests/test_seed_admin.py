@@ -1,7 +1,9 @@
-"""SEC-010: no published admin password on a server, and a safe way to create the first admin."""
+"""SEC-010: no published admin password on a server, a safe way to create the first admin, and a catalog-only seed."""
+
+from contextlib import nullcontext
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -9,6 +11,9 @@ from app.core.database import engine
 from app.core.security import verify_password
 from app.modules.accounts import seed as accounts_seed
 from app.modules.accounts.models import User
+from app.modules.catalog.models import City
+from app.modules.places.models import Place
+from scripts import seed as seed_script
 from scripts.create_admin import AdminRefused, create_admin
 from scripts.seed import SeedRefused, seed_plan
 
@@ -61,6 +66,25 @@ def test_accounts_seed_follows_the_plan(scratch):
     traveler = scratch.scalar(select(User).where(User.email == "traveler1@egyptora.dev"))
     assert verify_password(STRONG, traveler.password_hash)
     assert not verify_password(accounts_seed.DEV_PASSWORD, traveler.password_hash)
+
+
+def test_catalog_seed_runs_anywhere_and_creates_no_accounts(scratch, monkeypatch):
+    def refuse(*_):
+        raise AssertionError("--catalog must not ask for a seed plan")
+
+    monkeypatch.setattr(seed_script, "seed_plan", refuse)
+    monkeypatch.setattr(seed_script, "SessionLocal", lambda: nullcontext(scratch))
+    users_before = scratch.scalar(select(func.count(User.id)))
+    seed_script.main(["--catalog"])
+    assert scratch.scalar(select(func.count(User.id))) == users_before
+    assert scratch.scalar(select(City.id).where(City.name == "Luxor")) is not None
+    assert scratch.scalar(select(func.count(Place.id))) > 0
+
+
+def test_full_seed_on_a_live_server_points_to_the_catalog(monkeypatch):
+    monkeypatch.setattr(seed_script, "settings", settings_for("prod"))
+    with pytest.raises(SystemExit, match="--catalog"):
+        seed_script.main([])
 
 
 # ---------- create_admin ----------
