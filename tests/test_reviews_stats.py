@@ -1,7 +1,16 @@
-"""Feature: company reviews (traveler, public, company insights) and the admin overview."""
+"""Feature: company reviews (traveler, public, company insights) and the admin overview.
+
+Reviews come only from paid stays that have ended, one per booking (BL-001).
+"""
+
+from datetime import date, timedelta
+
+from sqlalchemy import text
 
 from tests.conftest import API, auth_header
 from tests.test_trips import admin, generate, make_company, me, uid, world  # pytest fixtures
+
+SOON = date.today() + timedelta(days=20)
 
 
 def company_id(client, headers):
@@ -12,10 +21,51 @@ def review(client, headers, cid, **body):
     return client.post(f"{API}/companies/{cid}/reviews", json=body, headers=headers)
 
 
-def test_only_booked_travelers_review_once(client, me, world):
-    trip = generate(client, me, world)  # low budget: every night is with company one
+def finished_stay(client, db, traveler, seller, offer_id, ended_days_ago=1, until="paid"):
+    """Book, confirm, pay with the test card, then move the stay into the past (bookings can't be made for past
+    dates, so the test moves it in the database)."""
+    body = {
+        "offer_id": offer_id,
+        "check_in": SOON.isoformat(),
+        "nights": 2,
+        "guest_name": "Rana",
+        "guest_phone": "01001234567",
+    }
+    b = client.post(f"{API}/bookings", json=body, headers=traveler)
+    assert b.status_code == 201, b.text
+    b = b.json()
+    if until in ("confirmed", "paid"):
+        assert client.post(f"{API}/company/bookings/{b['id']}/confirm", headers=seller).status_code == 200
+    if until == "paid":
+        payment = client.post(f"{API}/bookings/{b['id']}/pay", headers=traveler).json()
+        done = client.post(f"{API}/payments/{payment['id']}/fake-complete", json={"success": True}, headers=traveler)
+        assert done.status_code == 200, done.text
+    check_in = date.today() - timedelta(days=2 + ended_days_ago)
+    db.execute(text("UPDATE bookings SET check_in = :d WHERE id = :id"), {"d": check_in, "id": b["id"]})
+    db.commit()
+    return b
+
+
+def test_only_finished_paid_stays_can_be_reviewed(client, me, world, db):
     co1, co2 = company_id(client, world["co1"]), company_id(client, world["co2"])
 
+    # the old loophole: choosing a company's offer in a free trip is no longer enough
+    generate(client, me, world)  # low budget: every night is with company one
+    assert review(client, me, co1, rating=1).status_code == 403
+
+    # a stay that isn't paid, or hasn't ended, can't be reviewed either
+    pending = finished_stay(client, db, me, world["co1"], world["offer_a_cheap"], until="pending")
+    assert review(client, me, co1, rating=1, booking_id=pending["id"]).status_code == 403
+    confirmed = finished_stay(client, db, me, world["co1"], world["offer_a_cheap"], until="confirmed")
+    assert review(client, me, co1, rating=1, booking_id=confirmed["id"]).status_code == 403
+    future = finished_stay(
+        client, db, me, world["co1"], world["offer_a_cheap"], ended_days_ago=-1
+    )  # checks out tomorrow
+    res = review(client, me, co1, rating=1, booking_id=future["id"])
+    assert res.status_code == 403 and "check-out day" in res.json()["detail"]
+    assert review(client, me, co1, rating=1).status_code == 403  # nothing finished yet
+
+    stay = finished_stay(client, db, me, world["co1"], world["offer_a_cheap"])
     added = review(client, me, co1, rating=5, comment="Great guide, very friendly")
     assert added.status_code == 201, added.text
     added = added.json()
@@ -23,27 +73,30 @@ def test_only_booked_travelers_review_once(client, me, world):
     # initial score 3.7 from the checklist (google 4.0, 5 years, social 4); (10*3.7 + 5) / 11 = 3.8
     assert added["reviews_count"] == 1 and added["trust_score"] == 3.8
 
-    assert review(client, me, co1, rating=4).status_code == 409  # same trip again
-    assert review(client, me, co2, rating=1, comment="bad").status_code == 403  # never booked them
-    other_trip = generate(client, auth_header(client, f"rv-{uid()}@test.dev"), world)
-    assert review(client, me, co1, rating=3, trip_id=other_trip["id"]).status_code == 403  # not my trip
+    assert review(client, me, co1, rating=4, booking_id=stay["id"]).status_code == 409  # same stay again
+    assert review(client, me, co1, rating=4).status_code == 409  # every finished stay already reviewed
+    assert review(client, me, co2, rating=1, comment="bad").status_code == 403  # never stayed with them
+    assert review(client, me, co2, rating=1, booking_id=stay["id"]).status_code == 403  # stay with someone else
+    other = auth_header(client, f"rv-{uid()}@test.dev")
+    assert review(client, other, co1, rating=1, booking_id=stay["id"]).status_code == 403  # not their booking
     assert review(client, world["co1"], co1, rating=5).status_code == 403  # companies can't review
 
+    # a second finished stay earns a second review; checking out today is enough
+    finished_stay(client, db, me, world["co1"], world["offer_a_cheap"], ended_days_ago=0)
+    assert review(client, me, co1, rating=4).status_code == 201
+
     public = client.get(f"{API}/companies/{co1}/reviews").json()
-    assert public["total"] == 1 and public["data"][0]["comment"] == "Great guide, very friendly"
-    assert client.get(f"{API}/companies/{co1}").json()["trust_score"] == 3.8
-    assert trip["id"]
+    assert public["total"] == 2 and public["data"][-1]["comment"] == "Great guide, very friendly"
 
 
-def test_company_insights(client, me, world):
+def test_company_insights(client, me, world, db):
     co1 = company_id(client, world["co1"])
-    generate(client, me, world)
-    review(client, me, co1, rating=5, comment="Amazing trip, the hotel was clean")
     second = auth_header(client, f"rv2-{uid()}@test.dev")
-    generate(client, second, world)
-    review(client, second, co1, rating=2, comment="Bus was late and the room was dirty")
     third = auth_header(client, f"rv3-{uid()}@test.dev")
-    generate(client, third, world)
+    for traveler in (me, second, third):
+        finished_stay(client, db, traveler, world["co1"], world["offer_a_cheap"])
+    review(client, me, co1, rating=5, comment="Amazing trip, the hotel was clean")
+    review(client, second, co1, rating=2, comment="Bus was late and the room was dirty")
     review(client, third, co1, rating=4)  # no comment -> no sentiment
 
     mine = client.get(f"{API}/company/reviews", headers=world["co1"]).json()

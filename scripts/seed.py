@@ -5,7 +5,8 @@
 
 The catalog is real reference data with no accounts: cities, interests, places with verified info,
 hotel-search training examples and the landing page's ready-made trips.
-Sample data is fake: travelers, companies, an admin, hotels with made-up names, offers and a sample trip.
+Sample data is fake: travelers, companies, an admin, hotels with made-up names, offers, a sample trip and a
+finished paid stay to review.
 
 Where sample data may go (seed_plan):
 - ENVIRONMENT=dev or test: every sample account, admin included, gets the development password from the README.
@@ -26,6 +27,7 @@ from app.core.config import Settings, settings
 from app.core.database import SessionLocal
 from app.modules.accounts import seed as accounts_seed
 from app.modules.ai_quality import seed as ai_quality_seed
+from app.modules.bookings import seed as bookings_seed
 from app.modules.catalog import seed as catalog_seed
 from app.modules.hotels import seed as hotels_seed
 from app.modules.landing import seed as landing_seed
@@ -75,6 +77,7 @@ SAMPLE_STEPS = [
     ("hotels (Person 5)", hotels_seed.seed),
     ("offers (Person 6)", offers_seed.seed),
     ("sample trip (Person 2)", trips_seed.seed),
+    ("a finished, paid stay to review (Person 1)", bookings_seed.seed),
 ]
 
 

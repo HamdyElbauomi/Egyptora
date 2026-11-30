@@ -263,9 +263,10 @@ export interface paths {
         put?: never;
         /**
          * Add Review
-         * @description Why: after the trip, the traveler rates the company, and the rating moves its trust score.
-         *     Rules: only travelers who booked a night with this company in one of their trips can review it
-         *     (403 otherwise), once per trip (409). Without trip_id, the latest such trip is used.
+         * @description Why: after the stay, the traveler rates the company, and the rating moves its trust score.
+         *     Rules (BL-001): only a traveler with a **paid** booking with this company whose stay has **ended** (check-out
+         *     day or later) can review it, **once per booking** (403 / 409 otherwise). Without booking_id, the latest such
+         *     stay not reviewed yet is used. Choosing an offer in a trip is not enough: trips are free to make.
          *     The comment gets a sentiment (app/ai/sentiment.py), and trust is recalculated:
          *     (10 × initial + n × average rating) ÷ (10 + n).
          */
@@ -4631,8 +4632,11 @@ export interface components {
         };
         /** ReviewIn */
         ReviewIn: {
-            /** Trip Id */
-            trip_id?: number | null;
+            /**
+             * Booking Id
+             * @description The finished, paid stay being reviewed. Empty = the latest one not reviewed yet.
+             */
+            booking_id?: number | null;
             /** Rating */
             rating: number;
             /** Comment */

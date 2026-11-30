@@ -1,7 +1,6 @@
 """Feature T9 · Company profile and reviews (traveler side)."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.sentiment import analyze
@@ -15,10 +14,10 @@ from app.modules.companies.schemas import CompanyPublicOut, ReviewAddedOut, Revi
 from app.modules.companies.service import (
     get_company_or_404,
     recompute_trust,
+    reviewable_booking,
     reviews_query,
     to_public_out,
     to_review_out,
-    trips_with_company,
 )
 
 router = APIRouter(prefix="/companies", tags=["T9 · Company reviews"])
@@ -57,37 +56,22 @@ def company_reviews(company_id: int, params: PageParams = Depends(), db: Session
 def add_review(
     company_id: int, body: ReviewIn, user: User = Depends(require_role("traveler")), db: Session = Depends(get_db)
 ) -> ReviewAddedOut:
-    """Why: after the trip, the traveler rates the company, and the rating moves its trust score.
-    Rules: only travelers who booked a night with this company in one of their trips can review it
-    (403 otherwise), once per trip (409). Without trip_id, the latest such trip is used.
+    """Why: after the stay, the traveler rates the company, and the rating moves its trust score.
+    Rules (BL-001): only a traveler with a **paid** booking with this company whose stay has **ended** (check-out
+    day or later) can review it, **once per booking** (403 / 409 otherwise). Without booking_id, the latest such
+    stay not reviewed yet is used. Choosing an offer in a trip is not enough: trips are free to make.
     The comment gets a sentiment (app/ai/sentiment.py), and trust is recalculated:
     (10 × initial + n × average rating) ÷ (10 + n)."""
     company = get_public_company(db, company_id)
-    eligible = trips_with_company(db, user.id, company.id)
-    if body.trip_id is not None:
-        if body.trip_id not in eligible:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "That trip has no night booked with this company (or it isn't yours)"
-            )
-        trip_id = body.trip_id
-    elif eligible:
-        trip_id = eligible[0]
-    else:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "You can review a company after choosing its offer in one of your trips"
-        )
-    exists = db.scalar(
-        select(Review.id).where(Review.user_id == user.id, Review.company_id == company.id, Review.trip_id == trip_id)
-    )
-    if exists:
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already reviewed this company for that trip")
+    booking = reviewable_booking(db, user.id, company.id, body.booking_id)
 
     comment = (body.comment or "").strip() or None
     sentiment = analyze([comment]).items[0] if comment else None
     review = Review(
         company_id=company.id,
         user_id=user.id,
-        trip_id=trip_id,
+        booking_id=booking.id,
+        trip_id=booking.trip_id,
         rating=body.rating,
         comment=comment,
         sentiment=sentiment.sentiment if sentiment else None,
