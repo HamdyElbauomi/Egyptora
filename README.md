@@ -124,7 +124,7 @@ Settings are read from environment variables or `.env`:
 | `DATABASE_URL` | PostgreSQL connection string | local Docker database |
 | `READONLY_DATABASE_URL` | Read-only connection used for AI-generated SQL | falls back to `DATABASE_URL` |
 | `JWT_SECRET` | Secret used to sign tokens | development value |
-| `AI_MOCK` | Return sample AI responses instead of calling models | `true` |
+| `AI_MOCK` | Fixed sample answers for development (today: every scan is the same monument). Refused in production; planning, sentiment, chat, search and Q&A use their rule-based versions when no model answers | `true` |
 | `EXPOSE_AI_ROUTES` | Mount the `/api/v1/ai/*` test routes in Swagger, admin-only (refused in production) | `false` |
 | `USE_LLM` | Use the language model for chat, hotel search and place Q&A (falls back to the rules on any model error) | `false` |
 | `LLM_API_KEY` | API key for the language model provider (never commit it) | — |
@@ -214,5 +214,7 @@ The tests use `TEST_DATABASE_URL` (default: `egyptora_test` on the local Docker 
 
 Under active development as a graduation project at the Faculty of Engineering, Mansoura University.
 All 92 product endpoints are implemented and tested, and the web app covers all three interfaces
-(traveler, company portal, admin). The AI features run on rule-based stand-ins (`AI_MOCK=true`) behind
-fixed contracts in `app/ai/`; the trained models and LLM agents are the next phase.
+(traveler, company portal, admin). Trip planning and review sentiment run on rule-based versions in every
+environment; chat, hotel search, place Q&A and monument recognition use a model when `USE_LLM=true`, and
+otherwise their rule-based versions (recognition answers "not sure"). All of them sit behind fixed contracts in
+`app/ai/`; the trained models and LLM agents are the next phase.

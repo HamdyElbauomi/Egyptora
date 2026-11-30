@@ -3,9 +3,11 @@
 Why: turns review text into positive / neutral / negative plus the top complaints.
 Then: used by company review insights, admin "analyze reviews", and every new traveler review.
 
-AI_MOCK=true uses a word list (English and Egyptian Arabic): good words push the score up, bad words down,
-"not"/"مش" flips the next word. Complaints are topics (pickup delays, cleanliness...) found in
-negative or neutral reviews, most frequent first. The real model must return the same SentimentOut.
+rules_analyze() is the analyser today, in every environment (AI_MOCK has no effect here). It reads the review
+text itself with a word list (English and Egyptian Arabic): good words push the score up, bad words down,
+"not"/"مش" flips the next word. Complaints are topics (pickup delays, cleanliness...) found in negative or neutral
+reviews, most frequent first. A model can be added in front of it later; it must return the same SentimentOut
+and fall back to the rules when it fails.
 """
 
 import re
@@ -14,7 +16,7 @@ from collections import Counter
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.core.config import settings
+from app.ai.fallback import record_fallback
 
 router = APIRouter(prefix="/ai", tags=["AI (internal)"])
 
@@ -103,10 +105,9 @@ def rules_analyze(reviews: list[str]) -> SentimentOut:
 
 
 def analyze(reviews: list[str]) -> SentimentOut:
-    if settings.ai_mock:
-        return rules_analyze(reviews)
-    # TODO(Person 1): call the real model here.
-    raise NotImplementedError
+    # TODO(Person 1): a model can go first here; keep the rules as its fallback.
+    record_fallback("review sentiment", "word-list analyser", "no model version yet", reviews=len(reviews))
+    return rules_analyze(reviews)
 
 
 @router.post("/sentiment", response_model=SentimentOut, summary="Review sentiment (AI)")
