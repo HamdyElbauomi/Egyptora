@@ -54,7 +54,7 @@ def test_recognized_scan_returns_verified_place(client, traveler, monument):
     assert out["status"] == "recognized" and out["confidence"] == 0.93
     assert out["place"]["id"] == monument["id"] and "Ramesses II" in out["place"]["verified_info"]
     assert out["place"]["city_name"].startswith("Scan City")
-    assert out["image_url"].startswith("/uploads/scans/")
+    assert out["image_url"].startswith(f"{API}/files/scans/")  # private: a signed link (SEC-006)
 
 
 def test_not_sure_paths(client, traveler, monument):

@@ -1,14 +1,26 @@
-"""Saving uploaded files to disk and serving them under /uploads.
+"""Saving uploaded files to disk, and who may open them.
 
-Files are stored in settings.upload_dir (default: ./uploads, ignored by Git) and the database keeps only
-the public URL, e.g. "/uploads/places/12/3f9c...e1.jpg". Swap this module for S3 / Cloudinary later
-without touching the routers.
+Files are stored in settings.upload_dir (default: ./uploads, ignored by Git) and the database keeps a stored URL,
+e.g. "/uploads/places/12/3f9c...e1.jpg". Swap this module for S3 later (AWS-001) without touching the routers.
+
+Public and private files (SEC-006):
+- Only the top-level folders in PUBLIC_FOLDERS (place photos) are served to anyone at /uploads/<folder>/...
+  Every other folder is private by default: company licences (companies/) and travelers' scan photos (scans/).
+- A private file is opened through a signed link, /api/v1/files/<path>?expires=...&signature=..., that the API
+  puts in responses only for people allowed to see the file (the owner, an admin). The link works without a
+  login header, so <img> and <a> can use it, and expires after 15 to 30 minutes. This is how S3 presigned
+  URLs will work too. Response schemas use the FileUrl type, which signs private URLs when they are sent.
 """
 
+import hashlib
+import hmac
+import time
 import uuid
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import HTTPException, UploadFile, status
+from pydantic import PlainSerializer
 
 from app.core.config import settings
 
@@ -17,6 +29,9 @@ DOCUMENT_TYPES = {**IMAGE_TYPES, "application/pdf": ".pdf"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_DOCUMENT_BYTES = 10 * 1024 * 1024  # 10 MB
 URL_PREFIX = "/uploads"
+PUBLIC_FOLDERS = ("places",)  # served to anyone; everything else needs a signed link
+SIGNED_PREFIX = "/api/v1/files"
+LINK_STEP_SECONDS = 15 * 60  # links expire at the end of the next 15-minute step: 15 to 30 minutes from now
 
 
 def upload_root() -> Path:
@@ -82,3 +97,43 @@ def delete_file(url: str | None) -> None:
     path = (upload_root() / relative).resolve()
     if upload_root().resolve() in path.parents and path.is_file():
         path.unlink()
+
+
+# ---------- private files: signed links ----------
+
+
+def _signing_key() -> bytes:
+    # derived from the JWT secret, so production gets a strong key from the same startup check (SEC-002)
+    return hmac.new(settings.jwt_secret.encode(), b"egyptora signed file links", hashlib.sha256).digest()
+
+
+def _signature(relative: str, expires: int) -> str:
+    return hmac.new(_signing_key(), f"{relative}\n{expires}".encode(), hashlib.sha256).hexdigest()
+
+
+def is_public(url: str) -> bool:
+    relative = url.removeprefix(URL_PREFIX + "/")
+    return relative.split("/", 1)[0] in PUBLIC_FOLDERS
+
+
+def link_for(url: str | None, now: float | None = None) -> str | None:
+    """The URL to send to a client: public and outside files unchanged, private files as a signed link."""
+    if not url or not url.startswith(URL_PREFIX + "/") or is_public(url):
+        return url
+    relative = url.removeprefix(URL_PREFIX + "/")
+    expires = (int(now if now is not None else time.time()) // LINK_STEP_SECONDS + 2) * LINK_STEP_SECONDS
+    return f"{SIGNED_PREFIX}/{relative}?expires={expires}&signature={_signature(relative, expires)}"
+
+
+def private_file(relative: str, expires: int, signature: str) -> Path:
+    """The file a signed link points to. Raises 403 for a wrong or expired link, 404 for a missing file."""
+    if expires < time.time() or not hmac.compare_digest(signature, _signature(relative, expires)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This link is not valid or has expired")
+    path = _path_of(f"{URL_PREFIX}/{relative}")
+    if path is None or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    return path
+
+
+# Use for any response field that holds a stored file URL that may be private.
+FileUrl = Annotated[str, PlainSerializer(link_for, return_type=str)]

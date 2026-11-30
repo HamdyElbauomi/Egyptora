@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.ai.sentiment import SentimentOut
 from app.core.limits import Text
+from app.core.storage import FileUrl
 
 
 class CompanyUpdateIn(BaseModel):
@@ -26,7 +27,7 @@ class CompanyOut(BaseModel):
     id: int
     name: str
     license_no: str | None
-    license_doc_url: str | None
+    license_doc_url: FileUrl | None  # private: sent as a signed link
     phone: str | None
     city: str | None
     website: str | None
