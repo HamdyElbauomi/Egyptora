@@ -130,6 +130,8 @@ Settings are read from environment variables or `.env`:
 | `LLM_API_KEY` | API key for the language model provider (never commit it) | — |
 | `LLM_BASE_URL` | OpenAI-compatible API address | `https://openrouter.ai/api/v1` |
 | `LLM_MODEL` | Model name at that provider | `nvidia/nemotron-3.5-super-vl:free` |
+| `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
+| `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
 With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when any of these is true:
 
@@ -137,6 +139,11 @@ With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when 
 - `AI_MOCK` or `EXPOSE_AI_ROUTES` is `true`
 - `DATABASE_URL` has no password or the development password
 - `CORS_ORIGINS`, `FRONTEND_URL` or `PUBLIC_API_URL` is not an `https://` address, or points at localhost (`CORS_ORIGINS` must not be `*`)
+- `PAYMENT_PROVIDER` is `fake` and `DEMO_MODE` is not `true`
+
+In every environment, `PAYMENT_PROVIDER=paymob` with a missing `PAYMOB_` key, or together with `DEMO_MODE=true`, stops startup too.
+
+Going from the demo to real bookings: set `DEMO_MODE=false`, `PAYMENT_PROVIDER=paymob` and the four `PAYMOB_` keys, and start on a new database, so the demo's hotels, companies and test bookings stay in the demo.
 
 ## Project structure
 

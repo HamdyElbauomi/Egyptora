@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import DEV_JWT_SECRET, Settings, UnsafeSettingsError, check_production
+from app.core.config import DEV_JWT_SECRET, Settings, UnsafeSettingsError, check_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,6 +21,11 @@ SAFE = dict(
     cors_origins=["https://egyptora.example"],
     frontend_url="https://egyptora.example",
     public_api_url="https://api.egyptora.example",
+    payment_provider="paymob",
+    paymob_secret_key="placeholder",
+    paymob_public_key="placeholder",
+    paymob_integration_id=1,
+    paymob_hmac_secret="placeholder",
 )
 
 
@@ -31,18 +36,18 @@ def prod(**changes) -> Settings:
 
 def problems_of(**changes) -> str:
     with pytest.raises(UnsafeSettingsError) as info:
-        check_production(prod(**changes))
+        check_settings(prod(**changes))
     return str(info.value)
 
 
 def test_safe_production_settings_start():
-    check_production(prod())
+    check_settings(prod())
 
 
 def test_dev_defaults_still_work_outside_prod():
     for environment in ("dev", "test"):
         dev = Settings(_env_file=None, environment=environment, jwt_secret=DEV_JWT_SECRET, ai_mock=True)
-        check_production(dev)
+        check_settings(dev)
 
 
 def test_unknown_environment_is_refused():
@@ -66,6 +71,9 @@ def test_unknown_environment_is_refused():
         ({"cors_origins": []}, "CORS_ORIGINS"),
         ({"frontend_url": "http://localhost:5173"}, "FRONTEND_URL"),
         ({"public_api_url": "http://api.egyptora.example"}, "PUBLIC_API_URL"),
+        ({"payment_provider": "fake"}, "DEMO_MODE=true"),
+        ({"paymob_hmac_secret": None}, "PAYMOB_HMAC_SECRET"),
+        ({"demo_mode": True}, "DEMO_MODE=true takes no real money"),
     ],
 )
 def test_each_unsafe_value_is_named(changes, variable):
@@ -94,3 +102,24 @@ def test_app_refuses_to_start_with_dev_settings_in_prod(tmp_path):
     assert "ENVIRONMENT=prod refuses these settings" in result.stderr
     assert "JWT_SECRET" in result.stderr
     assert DEV_JWT_SECRET not in result.stderr  # the error names variables, never their values
+
+
+# ---------- SEC-001: payments never fall back to fake on their own ----------
+
+
+def test_demo_site_runs_fake_payments_in_production():
+    check_settings(prod(payment_provider="fake", demo_mode=True, paymob_secret_key=None))
+
+
+def test_half_configured_paymob_is_refused_in_every_environment():
+    for environment in ("dev", "test", "prod"):
+        broken = Settings(_env_file=None, environment=environment, payment_provider="paymob", paymob_secret_key="sk")
+        with pytest.raises(UnsafeSettingsError) as info:
+            check_settings(broken)
+        assert "PAYMOB_PUBLIC_KEY" in str(info.value) and "PAYMOB_SECRET_KEY" not in str(info.value)
+        assert "sk" not in str(info.value).replace("PAYMOB_", "")  # no key values in the message
+
+
+def test_unknown_payment_provider_is_refused():
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, payment_provider="stripe")

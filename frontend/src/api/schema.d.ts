@@ -2083,7 +2083,8 @@ export interface paths {
         /**
          * Fake Complete
          * @description Why: the test card page finishes a fake payment: success=true pays the booking, false declines.
-         *     Only for payments made with the fake provider (409 otherwise), so it can't mark a real payment as paid.
+         *     404 unless PAYMENT_PROVIDER=fake, so a site taking real money has no such endpoint. Only for payments
+         *     made with the fake provider (409 otherwise), so it can't mark a real payment as paid.
          */
         post: operations["fake_complete_api_v1_payments__payment_id__fake_complete_post"];
         delete?: never;

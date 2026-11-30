@@ -63,19 +63,18 @@ class Settings(BaseSettings):
     public_api_url: str = "http://localhost:8000"
 
     # Payments. "fake" walks through the whole flow without real money (a test card page in the app).
-    # "paymob" is used only when its keys are set too; without them the fake provider answers.
-    payment_provider: str = "fake"  # fake | paymob
+    # "paymob" takes real payments and needs all four PAYMOB_ keys: the app refuses to start without them,
+    # it never falls back to fake on its own.
+    payment_provider: Literal["fake", "paymob"] = "fake"
+    # A public demo: production settings everywhere, but payments are fake (and the data is sample data).
+    # In production, PAYMENT_PROVIDER=fake is refused unless DEMO_MODE=true. Going live = DEMO_MODE=false +
+    # PAYMENT_PROVIDER=paymob + the PAYMOB_ keys, on a new database.
+    demo_mode: bool = False
     paymob_base_url: str = "https://accept.paymob.com"
     paymob_secret_key: str | None = None
     paymob_public_key: str | None = None
     paymob_integration_id: int | None = None  # the card integration id from the Paymob dashboard
     paymob_hmac_secret: str | None = None
-
-    @property
-    def paymob_ready(self) -> bool:
-        return self.payment_provider == "paymob" and all(
-            (self.paymob_secret_key, self.paymob_public_key, self.paymob_integration_id, self.paymob_hmac_secret)
-        )
 
     # Email. Without smtp_host, emails are written to the log instead of being sent.
     smtp_host: str | None = None
@@ -93,18 +92,39 @@ def _is_local(url: str) -> bool:
 
 
 class UnsafeSettingsError(RuntimeError):
-    """Raised at startup when ENVIRONMENT=prod and a setting still has a development value."""
+    """Raised at startup when settings contradict each other, or ENVIRONMENT=prod has a development value."""
 
 
-def check_production(s: Settings) -> None:
+def check_settings(s: Settings) -> None:
     """Why: the defaults above are for a laptop. In production a forgotten variable must stop the app,
-    not run it with a public JWT secret, fake AI or open test routes. Lists every problem at once.
-    A plain error, not a pydantic one: pydantic would print the input values, secrets included."""
-    if s.environment != "prod":
-        return
-    problems = production_problems(s)
+    not run it with a public JWT secret, fake payments, fake AI or open test routes. Payment settings are
+    checked everywhere: a half-configured Paymob must fail loudly, not quietly take fake payments.
+    Lists every problem at once. A plain error, not a pydantic one: pydantic would print the input values,
+    secrets included."""
+    problems = payment_problems(s)
+    if s.environment == "prod":
+        problems += production_problems(s)
     if problems:
-        raise UnsafeSettingsError("ENVIRONMENT=prod refuses these settings:\n- " + "\n- ".join(problems))
+        raise UnsafeSettingsError(f"ENVIRONMENT={s.environment} refuses these settings:\n- " + "\n- ".join(problems))
+
+
+PAYMOB_KEYS = ("paymob_secret_key", "paymob_public_key", "paymob_integration_id", "paymob_hmac_secret")
+
+
+def payment_problems(s: Settings) -> list[str]:
+    problems = []
+    if s.payment_provider == "paymob":
+        missing = [key.upper() for key in PAYMOB_KEYS if not getattr(s, key)]
+        if missing:
+            problems.append(f"PAYMENT_PROVIDER=paymob needs every Paymob key; missing: {', '.join(missing)}")
+        if s.demo_mode:
+            problems.append("DEMO_MODE=true takes no real money: use PAYMENT_PROVIDER=fake, or DEMO_MODE=false")
+    elif s.environment == "prod" and not s.demo_mode:
+        problems.append(
+            "PAYMENT_PROVIDER=fake takes no real money: use PAYMENT_PROVIDER=paymob with its keys, "
+            "or DEMO_MODE=true for a demo site"
+        )
+    return problems
 
 
 def production_problems(s: Settings) -> list[str]:
@@ -138,7 +158,7 @@ def production_problems(s: Settings) -> list[str]:
 @lru_cache
 def get_settings() -> Settings:
     loaded = Settings()
-    check_production(loaded)
+    check_settings(loaded)
     return loaded
 
 

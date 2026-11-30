@@ -1,10 +1,11 @@
 """Payment providers. The app talks to one small interface, so another gateway can be added in one class.
 
-- FakeProvider (default): no real money. The checkout link opens the app's test card page, which calls
-  POST /payments/{id}/fake-complete. Good for demos and tests.
-- PaymobProvider: Paymob's Intention API and Unified Checkout, used when PAYMENT_PROVIDER=paymob and all
-  PAYMOB_ keys are set. It follows Paymob's docs, but has only been tested against a mocked API, not a live
-  Paymob account; try it with Paymob test keys before going live.
+- FakeProvider (PAYMENT_PROVIDER=fake, the default): no real money. The checkout link opens the app's test card
+  page, which calls POST /payments/{id}/fake-complete. For development, tests and a DEMO_MODE site.
+- PaymobProvider (PAYMENT_PROVIDER=paymob): Paymob's Intention API and Unified Checkout. The app refuses to
+  start unless all PAYMOB_ keys are set (app/core/config.py), so there is no silent fallback. It follows
+  Paymob's docs, but has only been tested against a mocked API, not a live Paymob account; try it with Paymob
+  test keys before going live.
 """
 
 import hashlib
@@ -154,4 +155,5 @@ def provider_named(name: str) -> PaymentProvider:
 
 
 def current_provider() -> PaymentProvider:
-    return PaymobProvider() if settings.paymob_ready else FakeProvider()
+    """The provider PAYMENT_PROVIDER names. Startup checks guarantee Paymob has its keys when chosen."""
+    return PaymobProvider() if settings.payment_provider == "paymob" else FakeProvider()
