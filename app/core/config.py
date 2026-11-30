@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     environment: Literal["dev", "test", "prod"] = "dev"
 
     database_url: str = "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora"
-    # Read-only user for running AI-generated SQL (Person 5). Falls back to the main URL in dev.
+    # The user AI-written SQL runs as: can only read hotel_best_price and offers (scripts/create_readonly_role.py).
+    # Required in production; elsewhere AI SQL falls back to DATABASE_URL (still read-only transactions).
     readonly_database_url: str | None = None
 
     jwt_secret: str = DEV_JWT_SECRET
@@ -150,6 +151,20 @@ def production_problems(s: Settings) -> list[str]:
     else:
         if db_password in (None, "", "egyptora"):
             problems.append("DATABASE_URL must not use the development database password")
+    if not s.readonly_database_url:
+        problems.append(
+            "READONLY_DATABASE_URL must be set: a database user that can only read hotel_best_price and offers "
+            "(python -m scripts.create_readonly_role), used for AI-written SQL"
+        )
+    else:
+        try:
+            readonly_user = make_url(s.readonly_database_url).username
+            main_user = make_url(s.database_url).username
+        except ArgumentError:
+            problems.append("READONLY_DATABASE_URL is not a valid database URL")
+        else:
+            if readonly_user == main_user:
+                problems.append("READONLY_DATABASE_URL must use its own read-only user, not the DATABASE_URL user")
     bad_origins = [o for o in s.cors_origins if o == "*" or _is_local(o) or not o.startswith("https://")]
     if not s.cors_origins or bad_origins:
         problems.append("CORS_ORIGINS must list only the site's https:// addresses (no localhost, no *)")

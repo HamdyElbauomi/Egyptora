@@ -18,6 +18,7 @@ SAFE = dict(
     ai_mock=False,
     expose_ai_routes=False,
     database_url="postgresql+psycopg://app:placeholder-db-password@db.internal:5432/egyptora",
+    readonly_database_url="postgresql+psycopg://ai_reader:placeholder-ro-password@db.internal:5432/egyptora",
     cors_origins=["https://egyptora.example"],
     frontend_url="https://egyptora.example",
     public_api_url="https://api.egyptora.example",
@@ -74,6 +75,9 @@ def test_unknown_environment_is_refused():
         ({"payment_provider": "fake"}, "DEMO_MODE=true"),
         ({"paymob_hmac_secret": None}, "PAYMOB_HMAC_SECRET"),
         ({"demo_mode": True}, "DEMO_MODE=true takes no real money"),
+        ({"readonly_database_url": None}, "READONLY_DATABASE_URL must be set"),
+        ({"readonly_database_url": "postgresql+psycopg://app:other@db.internal/egyptora"}, "its own read-only user"),
+        ({"readonly_database_url": "not a url"}, "READONLY_DATABASE_URL is not a valid"),
     ],
 )
 def test_each_unsafe_value_is_named(changes, variable):

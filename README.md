@@ -122,7 +122,7 @@ Settings are read from environment variables or `.env`:
 | --- | --- | --- |
 | `ENVIRONMENT` | `dev`, `test` or `prod`. With `prod` the app refuses to start on development values (see below) | `dev` |
 | `DATABASE_URL` | PostgreSQL connection string | local Docker database |
-| `READONLY_DATABASE_URL` | Read-only connection used for AI-generated SQL | falls back to `DATABASE_URL` |
+| `READONLY_DATABASE_URL` | The database user AI-written hotel-search SQL runs as; it can only read `hotel_best_price` and `offers` (see below). Required in production | falls back to `DATABASE_URL` outside production |
 | `JWT_SECRET` | Secret used to sign tokens | development value |
 | `AI_MOCK` | Fixed sample answers for development (today: every scan is the same monument). Refused in production; planning, sentiment, chat, search and Q&A use their rule-based versions when no model answers | `true` |
 | `EXPOSE_AI_ROUTES` | Mount the `/api/v1/ai/*` test routes in Swagger, admin-only (refused in production) | `false` |
@@ -138,6 +138,7 @@ With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when 
 - `JWT_SECRET` is the development value or shorter than 32 characters (make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`)
 - `AI_MOCK` or `EXPOSE_AI_ROUTES` is `true`
 - `DATABASE_URL` has no password or the development password
+- `READONLY_DATABASE_URL` is missing, or uses the same user as `DATABASE_URL`
 - `CORS_ORIGINS`, `FRONTEND_URL` or `PUBLIC_API_URL` is not an `https://` address, or points at localhost (`CORS_ORIGINS` must not be `*`)
 - `PAYMENT_PROVIDER` is `fake` and `DEMO_MODE` is not `true`
 
@@ -162,14 +163,31 @@ ADMIN_EMAIL=you@example.com python -m scripts.create_admin     # asks for the pa
 
 `ADMIN_PASSWORD` can be set instead of typing it (for example from AWS Secrets Manager). The command refuses an existing email, a password under 12 characters, and the development password.
 
+### The read-only database user for hotel search
+
+Hotel search turns a question into SQL (written by the model, or by the rules). That SQL is parsed and checked
+(one SELECT on `hotel_best_price` and `offers`, known functions only), and then runs as a separate database user
+that can read those two relations and nothing else, in read-only transactions limited to 3 seconds.
+
+```bash
+# READONLY_DATABASE_URL must already be set (the role doesn't have to exist yet), e.g.
+# postgresql+psycopg://egyptora_ai_readonly:<password>@<host>:5432/<database>
+READONLY_ROLE_PASSWORD=<the same password> python -m scripts.create_readonly_role
+```
+
+It connects with `DATABASE_URL`, which must be allowed to create roles (the database owner in the Docker setup, the
+master user on RDS). It is safe to run again, and must be run again after a migration that recreates
+`hotel_best_price` (a recreated view loses its grants).
+
 Setting up a server, after the settings above are in place:
 
 | Step | Live site | Demo site (`DEMO_MODE=true`) |
 | --- | --- | --- |
 | 1 | `alembic upgrade head` | `alembic upgrade head` |
-| 2 | `python -m scripts.seed --catalog` | `SEED_PASSWORD=... python -m scripts.seed` |
-| 3 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
-| 4 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
+| 2 | `READONLY_ROLE_PASSWORD=... python -m scripts.create_readonly_role` | same |
+| 3 | `python -m scripts.seed --catalog` | `SEED_PASSWORD=... python -m scripts.seed` |
+| 4 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
+| 5 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
 
 ## Project structure
 

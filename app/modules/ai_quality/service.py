@@ -1,18 +1,26 @@
 """NL search pipeline and its safety checks. Owner: Person 5.
 
-AI-written SQL is never trusted:
-1. check_sql(): one SELECT, no comments, no write/admin keywords, no system tables or functions,
-   and only the tables in nl2sql.ALLOWED_TABLES.
-2. run_readonly(): a separate connection (settings.readonly_database_url when set), inside a
-   READ ONLY transaction with a 3-second statement timeout, and at most MAX_ROWS rows.
+AI-written SQL (and admin-fixed SQL) is never trusted. Three layers, each enough on its own for the worst case:
+1. check_sql(): quick text checks (one statement, no comments, no write/admin keywords), then the SQL is parsed
+   with sqlglot and the parse tree is checked: one plain SELECT, every table is one of nl2sql.ALLOWED_TABLES
+   (no schema names, no table functions, quoted or escaped names are seen as what they really are), and only
+   ALLOWED_FUNCTIONS. What runs is the SQL rebuilt from that checked tree, so the database never reads text
+   the checker read differently (SEC-004).
+2. run_readonly() connects as settings.readonly_database_url: a database role that can only SELECT
+   hotel_best_price and offers (scripts/create_readonly_role.py). Required in production; elsewhere it falls
+   back to the main connection.
+3. Inside a READ ONLY transaction with a 3-second statement timeout, and at most MAX_ROWS rows.
 """
 
 import re
 import time
 from functools import lru_cache
 
+import sqlglot
 from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
 from app.ai.nl2sql import ALLOWED_TABLES, CityRef, NL2SQLIn, to_sql
 from app.core.config import settings
@@ -32,15 +40,48 @@ FORBIDDEN = re.compile(
     r"|\bpg_\w+|\blo_\w+|information_schema",
     re.IGNORECASE,
 )
-TABLE_REF = re.compile(r"\b(?:from|join)\s+([a-zA-Z_][\w.\"]*)", re.IGNORECASE)
+# Function-like parse-tree nodes a hotel search may use. Anything else (pg_sleep, current_setting, query_to_xml,
+# generate_series, dblink, ...) is refused. sqlglot also counts AND/OR, CASE, CAST and EXISTS as functions.
+ALLOWED_FUNCTIONS = {
+    exp.And, exp.Or, exp.Case, exp.If, exp.Cast, exp.Exists, exp.Coalesce, exp.Nullif,
+    exp.Count, exp.Sum, exp.Avg, exp.Min, exp.Max, exp.Round, exp.Abs, exp.Greatest, exp.Least,
+    exp.Lower, exp.Upper, exp.Length,
+}  # fmt: skip
 
 
 class UnsafeSQL(Exception):
     pass
 
 
+def check_tree(cleaned: str) -> str:
+    """Parses the SQL and checks the tree. Returns the SQL rebuilt from the checked tree."""
+    try:
+        statements = sqlglot.parse(cleaned, read="postgres")
+    except SqlglotError as exc:
+        raise UnsafeSQL("the SQL could not be read") from exc
+    if len(statements) != 1 or not isinstance(statements[0], exp.Select):
+        raise UnsafeSQL("only one plain SELECT is allowed")
+    tree = statements[0]
+    for node in tree.walk():
+        if isinstance(node, exp.Select) and (node.args.get("into") or node.args.get("locks")):
+            raise UnsafeSQL("SELECT INTO and row locks are not allowed")
+        if isinstance(node, exp.With | exp.SetOperation | exp.Lateral | exp.Command):
+            raise UnsafeSQL(f"{node.key.upper()} is not allowed")
+        if isinstance(node, exp.Table):
+            if not isinstance(node.this, exp.Identifier) or node.args.get("db") or node.args.get("catalog"):
+                raise UnsafeSQL(f"only {', '.join(ALLOWED_TABLES)} can be queried, by name")
+            if node.name.lower() not in ALLOWED_TABLES:
+                raise UnsafeSQL(f"only {', '.join(ALLOWED_TABLES)} can be queried, not {node.name}")
+        if isinstance(node, exp.Func) and type(node) not in ALLOWED_FUNCTIONS:
+            name = node.name if isinstance(node, exp.Anonymous) else node.sql_name()
+            raise UnsafeSQL(f"the function {name} is not allowed")
+    if not any(True for _ in tree.find_all(exp.Table)):
+        raise UnsafeSQL("no table to read from")
+    return tree.sql(dialect="postgres")
+
+
 def check_sql(sql: str) -> str:
-    """Returns the cleaned SQL, or raises UnsafeSQL with the reason."""
+    """Returns the SQL to run (rebuilt from the checked parse tree), or raises UnsafeSQL with the reason."""
     cleaned = sql.strip().rstrip(";").strip()
     if not cleaned:
         raise UnsafeSQL("empty SQL")
@@ -53,17 +94,12 @@ def check_sql(sql: str) -> str:
     bad = FORBIDDEN.search(cleaned)
     if bad:
         raise UnsafeSQL(f'"{bad.group(0)}" is not allowed')
-    tables = {t.strip('"').lower() for t in TABLE_REF.findall(cleaned)}
-    if not tables:
-        raise UnsafeSQL("no table to read from")
-    outside = sorted(tables - set(ALLOWED_TABLES))
-    if outside:
-        raise UnsafeSQL(f"only {', '.join(ALLOWED_TABLES)} can be queried, not {', '.join(outside)}")
-    return cleaned
+    return check_tree(cleaned)
 
 
 @lru_cache
 def readonly_engine() -> Engine:
+    # Production requires READONLY_DATABASE_URL (app/core/config.py); development may use the main connection.
     return create_engine(settings.readonly_database_url or settings.database_url, pool_pre_ping=True)
 
 
