@@ -125,7 +125,7 @@ Settings are read from environment variables or `.env`:
 | `READONLY_DATABASE_URL` | Read-only connection used for AI-generated SQL | falls back to `DATABASE_URL` |
 | `JWT_SECRET` | Secret used to sign tokens | development value |
 | `AI_MOCK` | Return sample AI responses instead of calling models | `true` |
-| `EXPOSE_AI_ROUTES` | Expose `/api/v1/ai/*` endpoints for testing | `true` |
+| `EXPOSE_AI_ROUTES` | Mount the `/api/v1/ai/*` test routes in Swagger, admin-only (refused in production) | `false` |
 | `USE_LLM` | Use the language model for chat, hotel search and place Q&A (falls back to the rules on any model error) | `false` |
 | `LLM_API_KEY` | API key for the language model provider (never commit it) | — |
 | `LLM_BASE_URL` | OpenAI-compatible API address | `https://openrouter.ai/api/v1` |
