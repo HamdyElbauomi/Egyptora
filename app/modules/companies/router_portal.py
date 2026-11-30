@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.limits import MAX_PASSWORD_BYTES, NewPassword
 from app.core.pagination import Page, PageParams, paginate_rows
 from app.core.security import create_access_token, create_refresh_token, hash_password
 from app.core.storage import delete_file, save_document
@@ -24,19 +25,20 @@ from app.modules.companies.service import company_of, review_insights, reviews_q
 router = APIRouter(prefix="/company", tags=["C1-C2-C5 · Company account"])
 company_role = require_role("company")
 _email = TypeAdapter(EmailStr)
+_password = TypeAdapter(NewPassword)
 
 
 @router.post("/register", response_model=CompanyRegisteredOut, status_code=201)
 async def register_company(
     license_file: UploadFile = File(..., description="Tourism license: PDF, JPEG, PNG or WebP, up to 10 MB"),
     owner_name: str = Form(..., min_length=2, max_length=120),
-    email: str = Form(...),
-    password: str = Form(..., min_length=8),
+    email: str = Form(..., max_length=255),
+    password: str = Form(..., min_length=8, max_length=MAX_PASSWORD_BYTES),
     company_name: str = Form(..., min_length=2, max_length=160),
     license_no: str = Form(..., min_length=3, max_length=80),
-    phone: str | None = Form(None),
+    phone: str | None = Form(None, max_length=40),
     city: str | None = Form(None, max_length=80),
-    website: str | None = Form(None),
+    website: str | None = Form(None, max_length=2048),
     db: Session = Depends(get_db),
 ) -> CompanyRegisteredOut:
     """Why: tourism companies must apply before selling, with their license.
@@ -46,6 +48,10 @@ async def register_company(
         email = _email.validate_python(email).lower()
     except ValidationError as exc:
         raise HTTPException(422, "email: not a valid email address") from exc
+    try:
+        _password.validate_python(password)
+    except ValidationError as exc:
+        raise HTTPException(422, f"password: must be at most {MAX_PASSWORD_BYTES} bytes") from exc
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     if db.scalar(select(Company.id).where(func.lower(Company.name) == company_name.strip().lower())):

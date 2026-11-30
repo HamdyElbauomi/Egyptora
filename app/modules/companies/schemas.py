@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from app.ai.sentiment import SentimentOut
+from app.core.limits import Text
 
 
 class CompanyUpdateIn(BaseModel):
@@ -98,7 +99,7 @@ class SuspendOut(BaseModel):
 
 
 class AnalyzeReviewsIn(BaseModel):
-    reviews: list[str] = Field(min_length=1, max_length=200)
+    reviews: list[Text] = Field(min_length=1, max_length=200)
 
 
 class AnalyzeReviewsOut(SentimentOut):
@@ -108,7 +109,7 @@ class AnalyzeReviewsOut(SentimentOut):
 class ReviewIn(BaseModel):
     trip_id: int | None = None
     rating: int = Field(ge=1, le=5)
-    comment: str | None = None
+    comment: Text | None = None
 
 
 class ReviewOut(BaseModel):

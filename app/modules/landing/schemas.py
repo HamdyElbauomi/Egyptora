@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.limits import Url
 from app.modules.companies.schemas import CompanyPublicOut
 from app.modules.offers.schemas import Board
 
@@ -18,7 +19,7 @@ class TemplateIn(BaseModel):
     budget_level: BudgetLevel = "mid"
     city_ids: list[int] = Field(min_length=1, max_length=6, description="In visiting order")
     interest_ids: list[int] = Field(default_factory=list, max_length=8)
-    image_url: str | None = None
+    image_url: Url | None = None
     position: int = Field(default=0, description="Lower shows first")
     is_active: bool = True
 
@@ -32,7 +33,7 @@ class TemplateUpdateIn(BaseModel):
     budget_level: BudgetLevel | None = None
     city_ids: list[int] | None = Field(default=None, min_length=1, max_length=6)
     interest_ids: list[int] | None = Field(default=None, max_length=8)
-    image_url: str | None = None
+    image_url: Url | None = None
     position: int | None = None
     is_active: bool | None = None
 

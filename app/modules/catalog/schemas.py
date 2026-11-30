@@ -4,21 +4,23 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.limits import Text, Url
+
 
 class CityIn(BaseModel):
     name: str = Field(min_length=2, max_length=80, examples=["Alexandria"])
-    description: str | None = Field(default=None, examples=["Mediterranean city founded by Alexander the Great."])
+    description: Text | None = Field(default=None, examples=["Mediterranean city founded by Alexander the Great."])
     lat: float | None = Field(default=None, ge=-90, le=90, examples=[31.2001])
     lng: float | None = Field(default=None, ge=-180, le=180, examples=[29.9187])
-    image_url: str | None = None
+    image_url: Url | None = None
 
 
 class CityUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=80)
-    description: str | None = None
+    description: Text | None = None
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
-    image_url: str | None = None
+    image_url: Url | None = None
 
 
 class CityOut(BaseModel):
