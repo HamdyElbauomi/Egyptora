@@ -1,25 +1,26 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
-93 issues, 35 release blockers. Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 1: 6 resolved, 89 open, 30 open release blockers. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
 | Issue ID | Category | Title | Severity | Release Blocker | Confidence | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|---|
-| SEC-001 | Security | Fake payment provider is the default and the silent fallback | Critical | Yes | Confirmed | Small | SEC-002 | Open |
-| SEC-002 | Security | No production settings validation: default JWT secret, AI mock, exposed AI routes | Critical | Yes | Confirmed | Small | None | Open |
+| SEC-001 | Security | Fake payment provider is the default and the silent fallback | Critical | Yes | Confirmed | Small | SEC-002 | Resolved (#30) |
+| SEC-002 | Security | No production settings validation: default JWT secret, AI mock, exposed AI routes | Critical | Yes | Confirmed | Small | None | Resolved (#29) |
 | AI-001 | AI / ML | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Confirmed | Medium | SEC-003, SEC-005 | Open |
+| AI-008 | AI / ML | With production AI settings, trip planning and review analysis return 500 | High | Yes | Confirmed | Small | SEC-002 | Open |
 | AWS-001 | AWS Deployment Readiness | Uploads stored on the local filesystem (not stateless) | High | Yes | Confirmed | Medium | SEC-006 | Open |
 | AWS-002 | AWS Deployment Readiness | Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned | High | Yes | Confirmed | Medium | AWS-007 | Open |
 | AWS-003 | AWS Deployment Readiness | Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF | High | Yes | Confirmed | Medium | AWS-007 | Open |
 | AWS-005 | AWS Deployment Readiness | Secrets management | High | Yes | Confirmed | Small | SEC-002 | Open |
-| BE-001 | Backend | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | None | Open |
+| BE-001 | Backend | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | None | Resolved (#34) |
 | BE-002 | Backend | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | PERF-002 | Open |
 | BE-009 | Backend | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | SEC-001 | Open |
 | BL-001 | Business Logic | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | None | Open |
-| DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Open |
+| DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Resolved (#35) |
 | DB-005 | Database | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | AWS-002 | Open |
 | DEV-001 | DevOps / CI-CD | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | CQ-002 | Open |
 | OBS-001 | Observability | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | None | Open |
@@ -28,11 +29,11 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | PRIV-001 | Privacy & Compliance | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium | None | Open |
 | PRIV-002 | Privacy & Compliance | No account deletion or data export | High | Yes | Confirmed | Medium | DB-004 | Open |
 | PRIV-003 | Privacy & Compliance | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small | AI-001, PRIV-001 | Open |
-| SEC-003 | Security | Internal AI endpoints are public and unauthenticated | High | Yes | Confirmed | Small | SEC-002 | Open |
+| SEC-003 | Security | Internal AI endpoints are public and unauthenticated | High | Yes | Confirmed | Small | SEC-002 | Resolved (#33) |
 | SEC-004 | Security | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | AI-003 | Open |
 | SEC-005 | Security | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | AWS-004 | Open |
 | SEC-006 | Security | Company license documents and traveler scan photos are publicly readable | High | Yes | Confirmed | Medium | AWS-001 | Open |
-| SEC-010 | Security | Seed script creates an admin with a published password; no safe first-admin bootstrap | High | Yes | Confirmed | Small | SEC-002 | Open |
+| SEC-010 | Security | Seed script creates an admin with a published password; no safe first-admin bootstrap | High | Yes | Confirmed | Small | SEC-002 | Resolved (#31, #32) |
 | AWS-004 | AWS Deployment Readiness | Compute: container service, autoscaling and health checks | Medium | Yes | Confirmed | Medium | DEV-001, REL-001 | Open |
 | AWS-006 | AWS Deployment Readiness | Email sending service (SES) and domain authentication | Medium | Yes | Confirmed | Small | REL-004 | Open |
 | AWS-007 | AWS Deployment Readiness | No Infrastructure as Code, IAM least-privilege or cost plan | Medium | Yes | Confirmed | Large | None | Open |
@@ -99,5 +100,6 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | SEC-012 | Security | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | SEC-005 | Open |
 | SEC-015 | Security | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | BE-001 | Open |
 | SEC-016 | Security | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | None | Open |
+| SEC-017 | Security | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | SEC-002 | Open |
 | FE-006 | Frontend | No share previews or basic SEO metadata | Improvement | No | Confirmed | Small | None | Open |
 | FE-007 | Frontend | Admin delete uses the browser confirm() dialog | Improvement | No | Confirmed | Small | None | Open |

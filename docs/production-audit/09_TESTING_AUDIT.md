@@ -1,6 +1,6 @@
 # 09 — Testing Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: `tests/` (27 files, 115 test functions, 125 test cases with parametrisation), `frontend/src/**/*.test.ts(x)` (7 files, 16 tests), CI.
 
@@ -8,19 +8,21 @@ Measured: `pytest --cov=app` → 125 passed, 93% line coverage (5,295 statements
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 3 | 2 | 0 | 5 | 1 | 0 | 1 |
+
+**Category score after Phase 1: 70 / 100** (baseline 64). 211 backend tests, 95% coverage; new tests for settings, seed/admin, AI routes, input limits and the DB guard. No end-to-end or load tests yet.
+
+Baseline evidence: 125 backend tests, 93% line coverage, 16 frontend unit tests, CI on every PR. Loses points for no end-to-end tests (QA-001), little security testing (QA-002), shared test DB (QA-003), no load tests (QA-004).
+
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| 0 | 0 | 3 | 2 | 0 | 5 | 1 |
-
-**Category score: 64 / 100.** 125 backend tests, 93% line coverage, 16 frontend unit tests, CI on every PR. Loses points for no end-to-end tests (QA-001), little security testing (QA-002), shared test DB (QA-003), no load tests (QA-004).
-
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| QA-001 | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium |
-| QA-002 | Security behaviour is largely untested | Medium | No | Confirmed | Medium |
-| QA-003 | Test isolation: one shared database for the whole session | Low | No | Confirmed | Medium |
-| QA-004 | No load or performance tests | Medium | No | Confirmed | Medium |
-| QA-005 | Coverage gaps in money and model code paths | Low | No | Confirmed | Small |
+| QA-001 | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium | Open |
+| QA-002 | Security behaviour is largely untested | Medium | No | Confirmed | Medium | Open |
+| QA-003 | Test isolation: one shared database for the whole session | Low | No | Confirmed | Medium | Open |
+| QA-004 | No load or performance tests | Medium | No | Confirmed | Medium | Open |
+| QA-005 | Coverage gaps in money and model code paths | Low | No | Confirmed | Small | Open |
 
 ## Findings
 

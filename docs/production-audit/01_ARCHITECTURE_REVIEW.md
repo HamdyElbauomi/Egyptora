@@ -1,6 +1,6 @@
 # 01 — Architecture Review
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 **Score: 68 / 100.** Clear modular monolith (app/modules/*, app/ai/*), one module per domain, typed API contract shared with the frontend (openapi-fetch). Loses points for local-disk uploads (AWS-001), AI calls on the request path (PERF-002, AI-006) and no background worker (REL-005).
 

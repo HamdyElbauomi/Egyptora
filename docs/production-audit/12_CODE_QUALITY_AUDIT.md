@@ -1,23 +1,23 @@
 # 12 — Code Quality Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 10,800 lines of Python in `app/`, frontend ≈ 21,600 lines of TypeScript/TSX in `frontend/src` (including the generated API schema).
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 0 | 1 | 3 | 0 | 4 | 0 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 1 | 3 | 0 | 4 | 0 | 0 | 0 |
 
 **Category score: 82 / 100.** ruff check and ruff format clean on 161 files, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Minor duplication (CQ-003), unpinned Python dependencies (CQ-002), dead settings (CQ-001).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| CQ-001 | `environment` setting and other dead configuration | Low | No | Confirmed | Small |
-| CQ-002 | Dependencies are unpinned | Medium | No | Confirmed | Small |
-| CQ-003 | Repeated label maps and formatting logic in the frontend | Low | No | Confirmed | Small |
-| CQ-004 | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| CQ-001 | `environment` setting and other dead configuration | Low | No | Confirmed | Small | Open |
+| CQ-002 | Dependencies are unpinned | Medium | No | Confirmed | Small | Open |
+| CQ-003 | Repeated label maps and formatting logic in the frontend | Low | No | Confirmed | Small | Open |
+| CQ-004 | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small | Open |
 
 ## Findings
 

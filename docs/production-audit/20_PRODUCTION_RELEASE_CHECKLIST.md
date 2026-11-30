@@ -1,23 +1,24 @@
 # 20 — Production Release Checklist
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Tick each item only with evidence (PR link, test run, screenshot or runbook). Items reference the issue that must be closed.
 
 ## Release blockers
 
-- [ ] **SEC-001** — Fake payment provider is the default and the silent fallback — *done when:* With ENVIRONMENT=prod: the app refuses to start without complete Paymob settings; POST /payments/{id}/fake-complete returns 404; a booking can only become `paid` through a verified Paymob callback.
-- [ ] **SEC-002** — No production settings validation: default JWT secret, AI mock, exposed AI routes — *done when:* Starting with ENVIRONMENT=prod and any unsafe value exits with a clear error naming the variable.
+- [x] **SEC-001** — Fake payment provider is the default and the silent fallback — *done when:* With ENVIRONMENT=prod: the app refuses to start without complete Paymob settings; POST /payments/{id}/fake-complete returns 404; a booking can only become `paid` through a verified Paymob callback. — **resolved in #30, verified 2026-11-30**
+- [x] **SEC-002** — No production settings validation: default JWT secret, AI mock, exposed AI routes — *done when:* Starting with ENVIRONMENT=prod and any unsafe value exits with a clear error naming the variable. — **resolved in #29, verified 2026-11-30**
 - [ ] **AI-001** — No cost control or per-user quota for model calls; free-tier model in production config — *done when:* Quotas enforced; usage dashboard exists; models have documented limits.
+- [ ] **AI-008** — With production AI settings, trip planning and review analysis return 500 — *done when:* With AI_MOCK=false and no model: trip generation, reviews with comments and review analysis succeed through the rules; scans answer "not sure" (documented); the demo seed completes.
 - [ ] **AWS-001** — Uploads stored on the local filesystem (not stateless) — *done when:* Two instances serve the same files; redeploy keeps them.
 - [ ] **AWS-002** — Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned — *done when:* RDS reachable only from the API security group; restore drill done (DB-005).
 - [ ] **AWS-003** — Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF — *done when:* HTTPS only; SPA deep links work; /api routed to ALB.
 - [ ] **AWS-005** — Secrets management — *done when:* Secrets only in Secrets Manager; least-privilege access.
-- [ ] **BE-001** — Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 — *done when:* All listed inputs return 422; no 500 in the API log.
+- [x] **BE-001** — Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 — *done when:* All listed inputs return 422; no 500 in the API log. — **resolved in #34, verified 2026-11-30**
 - [ ] **BE-002** — Blocking calls inside async endpoints stall the whole worker — *done when:* Concurrent /health latency stays low during a slow scan.
 - [ ] **BE-009** — Paymob integration not verified against Paymob (only a mocked API) — *done when:* Sandbox payment, decline and refund work; recorded callback verifies.
 - [ ] **BL-001** — Anyone can post unlimited reviews and move a company's trust score — *done when:* Review without a finished paid booking → 403; second review for the same booking → 409.
-- [ ] **DB-001** — Running the test suite against a non-test database drops all its tables — *done when:* pytest aborts with a clear message when pointed at a non-test DB.
+- [x] **DB-001** — Running the test suite against a non-test database drops all its tables — *done when:* pytest aborts with a clear message when pointed at a non-test DB. — **resolved in #35, verified 2026-11-30**
 - [ ] **DB-005** — Backup, restore and retention not defined — *done when:* Restore rehearsed in staging; retention jobs running.
 - [ ] **DEV-001** — No Dockerfile or production build for the API and frontend — *done when:* Image builds in CI and runs migrations + server in staging.
 - [ ] **OBS-001** — Logging is not configured; no structured logs or request ids — *done when:* Every request has a log line with request id; app INFO logs visible.
@@ -26,11 +27,11 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 - [ ] **PRIV-001** — No privacy policy, terms of service, cookie/consent or refund policy pages — *done when:* Pages live; consent stored per user.
 - [ ] **PRIV-002** — No account deletion or data export — *done when:* Deletion removes personal data and files; export returns a JSON archive.
 - [ ] **PRIV-003** — User content is sent to a third-party AI provider on free-tier models — *done when:* Provider terms reviewed; privacy policy lists them.
-- [ ] **SEC-003** — Internal AI endpoints are public and unauthenticated — *done when:* Without admin token, every /api/v1/ai/* route returns 401/404 in prod configuration.
+- [x] **SEC-003** — Internal AI endpoints are public and unauthenticated — *done when:* Without admin token, every /api/v1/ai/* route returns 401/404 in prod configuration. — **resolved in #33, verified 2026-11-30**
 - [ ] **SEC-004** — NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) — *done when:* Both bypass queries are rejected; with the read-only role, `SELECT 1 FROM users` fails with permission denied.
 - [ ] **SEC-005** — No rate limiting or brute-force protection anywhere — *done when:* Exceeding configured limits returns 429; limits documented; tests cover auth and one AI route.
 - [ ] **SEC-006** — Company license documents and traveler scan photos are publicly readable — *done when:* Unauthenticated GET of a license URL returns 401/403; owner and admin can download it.
-- [ ] **SEC-010** — Seed script creates an admin with a published password; no safe first-admin bootstrap — *done when:* Seed exits with an error in prod; first admin can be created without known passwords.
+- [x] **SEC-010** — Seed script creates an admin with a published password; no safe first-admin bootstrap — *done when:* Seed exits with an error in prod; first admin can be created without known passwords. — **resolved in #31, #32, verified 2026-11-30**
 - [ ] **AWS-004** — Compute: container service, autoscaling and health checks — *done when:* Rolling deploy with zero failed health checks.
 - [ ] **AWS-006** — Email sending service (SES) and domain authentication — *done when:* Test emails pass SPF/DKIM.
 - [ ] **AWS-007** — No Infrastructure as Code, IAM least-privilege or cost plan — *done when:* Staging fully created from code.
@@ -44,12 +45,12 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 
 ## Configuration and secrets
 
-- [ ] ENVIRONMENT=prod, and the app refuses to start with any dev default (SEC-002, DEV-004)
+- [ ] ENVIRONMENT=prod on the server (the startup check exists since #29; per-environment configuration is DEV-004)
 - [ ] JWT secret, DB credentials, Paymob keys, SMTP/SES and model key stored in Secrets Manager; development model key rotated (AWS-005)
-- [ ] PAYMENT_PROVIDER=paymob; fake-complete route absent (SEC-001)
-- [ ] EXPOSE_AI_ROUTES=false; /docs and /openapi.json disabled or protected (SEC-003)
+- [ ] PAYMENT_PROVIDER=paymob with all four keys and DEMO_MODE=false; fake-complete then returns 404 (enforced since #30)
+- [ ] EXPOSE_AI_ROUTES=false (enforced since #29/#33); /docs and /openapi.json disabled or protected (SEC-017)
 - [ ] CORS origins and FRONTEND_URL / PUBLIC_API_URL set to the production domains
-- [ ] Seed script not run against production; first admin created with the bootstrap command (SEC-010)
+- [ ] Only `python -m scripts.seed --catalog` on the live database; first admin created with `scripts.create_admin` (#31, #32)
 
 ## Data
 

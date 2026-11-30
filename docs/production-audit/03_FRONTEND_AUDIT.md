@@ -1,6 +1,6 @@
 # 03 — Frontend Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: `frontend/` (React 19, Vite 8, TanStack Query, Tailwind 4, openapi-fetch), traveler, company portal and admin console.
 
@@ -13,21 +13,21 @@ What works well (evidence):
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 0 | 2 | 3 | 2 | 7 | 0 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 2 | 3 | 2 | 7 | 0 | 0 | 0 |
 
 **Category score: 74 / 100.** TypeScript strict build, oxlint clean with --deny-warnings, typed API client, ErrorBoundary, native `<dialog>` modals, React 19 escaping. Loses points for WCAG contrast failures on every scanned page (FE-001), English only (FE-002), one 653 kB bundle (PERF-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| FE-001 | Text colour contrast below WCAG AA on several screens | Medium | No | Confirmed | Small |
-| FE-002 | English-only interface for an Egyptian/Arabic audience | Medium | No | Confirmed | Large |
-| FE-003 | API base URL is hard-wired to the same origin | Low | No | Confirmed | Small |
-| FE-004 | Sign-out in one tab is not reflected in other tabs | Low | No | Confirmed | Small |
-| FE-005 | Payment result page polls forever if the provider callback never arrives | Low | No | Confirmed | Small |
-| FE-006 | No share previews or basic SEO metadata | Improvement | No | Confirmed | Small |
-| FE-007 | Admin delete uses the browser confirm() dialog | Improvement | No | Confirmed | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| FE-001 | Text colour contrast below WCAG AA on several screens | Medium | No | Confirmed | Small | Open |
+| FE-002 | English-only interface for an Egyptian/Arabic audience | Medium | No | Confirmed | Large | Open |
+| FE-003 | API base URL is hard-wired to the same origin | Low | No | Confirmed | Small | Open |
+| FE-004 | Sign-out in one tab is not reflected in other tabs | Low | No | Confirmed | Small | Open |
+| FE-005 | Payment result page polls forever if the provider callback never arrives | Low | No | Confirmed | Small | Open |
+| FE-006 | No share previews or basic SEO metadata | Improvement | No | Confirmed | Small | Open |
+| FE-007 | Admin delete uses the browser confirm() dialog | Improvement | No | Confirmed | Small | Open |
 
 ## Findings
 

@@ -1,6 +1,6 @@
 # 02 — Backend Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: `app/` (FastAPI 0.165, SQLAlchemy 2.1, Pydantic 2), 113 routes across accounts, catalog, places, trips, chat, sharing, companies, offers, hotels, bookings, payments, landing, admin stats, AI quality and RAG.
 
@@ -12,24 +12,26 @@ What works well (evidence):
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 3 | 4 | 3 | 0 | 10 | 4 | 1 | 3 |
+
+**Category score after Phase 1: 70 / 100** (baseline 66). Over-long input is a 422 everywhere, enforced by a schema-wide test (BE-001). Blocking calls, races and idempotency remain.
+
+Baseline evidence: 125 passing tests, Pydantic validation on most inputs, ownership checks on bookings/payments, role taken from the DB not the token. Loses points for 500s on over-long input (BE-001), blocking calls in async handlers (BE-002), unprotected state transitions (BE-003) and no idempotency (BE-004).
+
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| 0 | 3 | 4 | 3 | 0 | 10 | 4 |
-
-**Category score: 66 / 100.** 125 passing tests, Pydantic validation on most inputs, ownership checks on bookings/payments, role taken from the DB not the token. Loses points for 500s on over-long input (BE-001), blocking calls in async handlers (BE-002), unprotected state transitions (BE-003) and no idempotency (BE-004).
-
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| BE-001 | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small |
-| BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small |
-| BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium |
-| BE-004 | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small |
-| BE-005 | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium |
-| BE-006 | Registration race returns 500 instead of 409 | Low | No | Potential risk | Small |
-| BE-007 | Uploaded file written before the database commit (orphans) | Low | No | Confirmed | Small |
-| BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small |
-| BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium |
-| BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small |
+| BE-001 | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | Resolved (#34) |
+| BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | Open |
+| BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | Open |
+| BE-004 | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | Open |
+| BE-005 | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | Open |
+| BE-006 | Registration race returns 500 instead of 409 | Low | No | Potential risk | Small | Open |
+| BE-007 | Uploaded file written before the database commit (orphans) | Low | No | Confirmed | Small | Open |
+| BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | Open |
+| BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | Open |
+| BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | Open |
 
 ## Findings
 
@@ -41,7 +43,7 @@ What works well (evidence):
 | Category | Backend |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#34) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -57,6 +59,13 @@ What works well (evidence):
 - **Recommended fix:** Add `max_length=72` (bytes) to passwords or pre-hash; restrict language to an enum; add max_length to every free-text field mapped to VARCHAR.
 - **Acceptance criteria:** All listed inputs return 422; no 500 in the API log.
 - **Verification method:** Parametrised API tests for each field.
+
+#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+
+- **Pull request(s):** #34
+- **What changed:** New `app/core/limits.py` (passwords at most 72 bytes, Language `en|ar`, Url/ShortText/Text/LongText) used by every request schema and the company sign-up form; list sizes limited; `verify_password` treats over-long input as a miss.
+- **Verification:** tests/test_input_limits.py, including a schema-wide test that fails CI when a request field has no limit; integration run with live settings: 80-character password on register and login, bad language and 41-character phone all 422, no file left on disk, 0 responses with status 500 in the API log.
+- **Remaining risk:** Query parameters (search boxes) have no length limit; they only filter, no 500 seen. The hotels CSV import bypasses the schemas (TEXT columns, no 500). Website URL validation is still SEC-015. The frontend has no maxLength on inputs; the API's 422 message is shown instead.
 
 ### BE-002 — Blocking calls inside async endpoints stall the whole worker
 
@@ -207,6 +216,8 @@ What works well (evidence):
 - **Recommended fix:** Delete the file in an exception handler; with S3 use a lifecycle rule for orphan prefixes.
 - **Acceptance criteria:** No orphan files after failed registrations.
 - **Verification method:** Unit test with a forced commit error.
+
+- **Phase 1 re-audit note:** The SEC-015 probe no longer reaches the file save (422 earlier, #34), but any other failure after the save still leaves an orphan file.
 
 ### BE-008 — Paymob callback does not verify amount and currency
 

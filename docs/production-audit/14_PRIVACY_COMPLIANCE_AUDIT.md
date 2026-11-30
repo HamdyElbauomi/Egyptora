@@ -1,25 +1,25 @@
 # 14 — Privacy & Compliance Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: personal data collected (names, emails, phones, company licences, photos, chat text, search questions, bookings, payments), third parties, user rights, retention. This is a technical review, not legal advice; a lawyer should review the policies.
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 3 | 2 | 1 | 0 | 6 | 3 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 3 | 2 | 1 | 0 | 6 | 3 | 0 | 3 |
 
 **Category score: 22 / 100.** Shared trips hide owner and budget; passwords hashed. No privacy policy/terms/consent (PRIV-001), no account deletion/export (PRIV-002), user content sent to free-tier third-party models without disclosure (PRIV-003), no retention (PRIV-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| PRIV-001 | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium |
-| PRIV-002 | No account deletion or data export | High | Yes | Confirmed | Medium |
-| PRIV-003 | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small |
-| PRIV-004 | No data retention rules | Medium | No | Confirmed | Medium |
-| PRIV-005 | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Confirmed | Small |
-| PRIV-006 | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| PRIV-001 | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium | Open |
+| PRIV-002 | No account deletion or data export | High | Yes | Confirmed | Medium | Open |
+| PRIV-003 | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small | Open |
+| PRIV-004 | No data retention rules | Medium | No | Confirmed | Medium | Open |
+| PRIV-005 | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Confirmed | Small | Open |
+| PRIV-006 | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small | Open |
 
 ## Findings
 

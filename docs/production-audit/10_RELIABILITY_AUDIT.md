@@ -1,24 +1,24 @@
 # 10 — Reliability Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: failure handling, health checks, timeouts, retries, background work, graceful shutdown.
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 0 | 4 | 1 | 0 | 5 | 1 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 4 | 1 | 0 | 5 | 1 | 0 | 1 |
 
 **Category score: 42 / 100.** Model and email failures do not break requests (fallbacks, caught exceptions). Loses points for a health check that ignores the DB (REL-001), no error handler/request ids (REL-002), no background jobs (REL-005), lost emails (REL-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| REL-001 | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small |
-| REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small |
-| REL-003 | No graceful shutdown/production server configuration | Low | No | Confirmed | Small |
-| REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium |
-| REL-005 | No background job runner | Medium | No | Confirmed | Medium |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| REL-001 | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | Open |
+| REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | Open |
+| REL-003 | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | Open |
+| REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | Open |
+| REL-005 | No background job runner | Medium | No | Confirmed | Medium | Open |
 
 ## Findings
 

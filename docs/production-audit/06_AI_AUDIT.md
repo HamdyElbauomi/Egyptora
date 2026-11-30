@@ -1,6 +1,6 @@
 # 06 — AI / ML Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: `app/ai/` (planner, chat agent, hotel search NL→SQL, place Q&A, monument recognition, sentiment, RAG), `app/modules/ai_quality`, model configuration. No model key was available during this audit, so model behaviour was not exercised live (see 19_AUDIT_COVERAGE.md).
 
@@ -11,21 +11,24 @@ What works well (evidence):
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 2 | 4 | 2 | 0 | 8 | 2 | 0 | 2 |
+
+**Category score after Phase 1: 42 / 100** (baseline 48). Lower than the baseline: the re-audit found AI-008 — with production AI settings trip planning and review analysis fail.
+
+Baseline evidence: Every AI feature falls back to rules, model output is validated (labels from a list, JSON only, chat changes need the user's Keep). Loses points for no quota/cost control on free-tier models (AI-001), no retry/breaker (AI-002), RAG writes on the request path (AI-006) and no evaluation set (AI-004).
+
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| 0 | 1 | 4 | 2 | 0 | 7 | 1 |
-
-**Category score: 48 / 100.** Every AI feature falls back to rules, model output is validated (labels from a list, JSON only, chat changes need the user's Keep). Loses points for no quota/cost control on free-tier models (AI-001), no retry/breaker (AI-002), RAG writes on the request path (AI-006) and no evaluation set (AI-004).
-
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Confirmed | Medium |
-| AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small |
-| AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium |
-| AI-004 | No evaluation set for AI quality (search, chat, Q&A, recognition, RAG) | Medium | No | Confirmed | Medium |
-| AI-005 | Monument recognition confidence is self-reported by the model | Low | No | Confirmed | Medium |
-| AI-006 | RAG index refresh runs on the request path | Medium | No | Confirmed | Small |
-| AI-007 | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium |
+| AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Confirmed | Medium | Open |
+| AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small | Open |
+| AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | Open |
+| AI-004 | No evaluation set for AI quality (search, chat, Q&A, recognition, RAG) | Medium | No | Confirmed | Medium | Open |
+| AI-005 | Monument recognition confidence is self-reported by the model | Low | No | Confirmed | Medium | Open |
+| AI-006 | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | Open |
+| AI-007 | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium | Open |
+| AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Confirmed | Small | Open |
 
 ## Findings
 
@@ -203,3 +206,30 @@ What works well (evidence):
 - **Recommended fix:** Enable pgvector on RDS and migrate the column when passages exceed a few thousand.
 - **Acceptance criteria:** Retrieval < 100 ms at target size.
 - **Verification method:** Benchmark.
+
+### AI-008 — With production AI settings, trip planning and review analysis return 500
+
+| Field | Value |
+|---|---|
+| Issue ID | AI-008 |
+| Category | AI / ML |
+| Severity | High |
+| Release blocker | Yes |
+| Status | Open |
+| Confidence | Confirmed |
+| Effort | Small |
+| Dependencies | SEC-002 |
+| Remediation phase | 1 |
+
+- **Location:** app/ai/planner.py:161-165 (`plan_trip`); app/ai/sentiment.py:105-109 (`analyze`); callers app/modules/trips/service.py:150, app/modules/companies/router_public.py:80, app/modules/companies/router_admin.py:126; app/ai/recognizer.py:122
+- **Current behavior:** The rule-based trip planner and review sentiment only run when AI_MOCK=true; otherwise they raise NotImplementedError (the model versions were never written). SEC-002 (#29) rightly refuses AI_MOCK=true in production, because AI_MOCK also gives fixed fake answers (every scan is "karnak_temple" at 0.91). Together, under production settings (live or DEMO_MODE): POST /trips/generate, POST /companies/{id}/reviews with a comment and POST /admin/companies/{id}/analyze-reviews return 500, the demo seed stops at the sample trip, and scans always answer "not sure" without a vision model.
+- **Expected behavior:** The rule-based planner and sentiment are the real fallback whenever no model answers (as chat, hotel search and place Q&A already do). Only fixed sample answers stay tied to AI_MOCK.
+- **Evidence:** Phase 1 re-audit: API with AI_MOCK=false and USE_LLM=false (dev database): POST /trips/generate → 500, POST /admin/companies/1/analyze-reviews → 500. Demo seed with production settings and DEMO_MODE=true on a scratch database: NotImplementedError from planner.py:165 inside trips/seed.py.
+- **Reproduction steps:** Run the API with AI_MOCK=false and USE_LLM=false, sign in as a traveler, POST /api/v1/trips/generate with {"interest_ids":[1],"budget_level":"mid","days":2,"suggest":true} → 500.
+- **Root cause:** AI_MOCK means two things: "fixed sample data" (recognizer) and "rule-based algorithm" (planner, sentiment). The bug existed before Phase 1; SEC-002 makes it certain in production.
+- **Impact:** The core feature (planning a trip) and company reviews fail on any production or demo server until fixed.
+- **Recommended fix:** Make plan_trip and analyze use the rules when no model is configured or the model fails (model first when it exists). Keep AI_MOCK only for the fixed recognizer answer and keep refusing it in production. Add API tests that run the main journeys with AI_MOCK=false and USE_LLM=false.
+- **Acceptance criteria:** With AI_MOCK=false and no model: trip generation, reviews with comments and review analysis succeed through the rules; scans answer "not sure" (documented); the demo seed completes.
+- **Verification method:** API tests with production-like AI settings; re-run the Phase 1 integration script.
+
+- **Found in:** Phase 1 re-audit, 2026-11-30, main a4fde09.

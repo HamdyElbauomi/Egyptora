@@ -1,6 +1,6 @@
 # 07 — Performance & Scalability Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: request cost (SQL queries per endpoint), single-worker throughput, blocking work, frontend bundle, scale scenarios.
 
@@ -8,19 +8,19 @@ All numbers below were **measured** on the audit container (2 vCPU, 1 uvicorn wo
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 1 | 3 | 1 | 0 | 5 | 1 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 3 | 1 | 0 | 5 | 1 | 0 | 1 |
 
 **Category score: 58 / 100.** Measured locally: /hotels 182 req/s, /landing 73 req/s on one worker; most endpoints use 2–12 queries. Loses points for model calls holding worker threads (PERF-002), /admin/stats at 107 queries (PERF-003), no caching, and no load test at target scale (PERF-005).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| PERF-001 | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Confirmed | Medium |
-| PERF-002 | Model calls hold threadpool threads for up to 25 s | High | Yes | Confirmed | Medium |
-| PERF-003 | N+1 query patterns on list endpoints | Medium | No | Confirmed | Small |
-| PERF-004 | Frontend ships one 653 kB JavaScript bundle | Low | No | Confirmed | Small |
-| PERF-005 | No capacity model for 1,000–10,000 concurrent users | Medium | No | Potential risk | Medium |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| PERF-001 | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Confirmed | Medium | Open |
+| PERF-002 | Model calls hold threadpool threads for up to 25 s | High | Yes | Confirmed | Medium | Open |
+| PERF-003 | N+1 query patterns on list endpoints | Medium | No | Confirmed | Small | Open |
+| PERF-004 | Frontend ships one 653 kB JavaScript bundle | Low | No | Confirmed | Small | Open |
+| PERF-005 | No capacity model for 1,000–10,000 concurrent users | Medium | No | Potential risk | Medium | Open |
 
 
 ## Measured results (audit container, not production)

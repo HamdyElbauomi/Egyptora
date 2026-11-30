@@ -1,6 +1,6 @@
 # 08 — Business Logic Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: trips and totals, bookings, payments, reviews and trust score, offers and price alerts, landing content.
 
@@ -11,20 +11,20 @@ What works well (evidence):
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 1 | 3 | 2 | 0 | 6 | 2 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 3 | 2 | 0 | 6 | 2 | 0 | 2 |
 
 **Category score: 56 / 100.** Booking state machine with price/policy snapshots, free-cancellation rules, refunds on late payment, company dashboard numbers tested. Loses points for unlimited review manipulation (BL-001), bookings that never expire / payable after check-in (BL-002), no admin/company cancellation (BL-003), misleading per-person cost (BL-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small |
-| BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium |
-| BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium |
-| BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small |
-| BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small |
-| BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | Open |
+| BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | Open |
+| BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | Open |
+| BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | Open |
+| BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | Open |
+| BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | Open |
 
 ## Findings
 

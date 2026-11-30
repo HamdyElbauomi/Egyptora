@@ -1,23 +1,23 @@
 # 11 — Observability Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: logging, metrics, tracing, error tracking, alerting, audit data.
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 2 | 2 | 0 | 0 | 4 | 2 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 2 | 2 | 0 | 0 | 4 | 2 | 0 | 2 |
 
 **Category score: 18 / 100.** Some loggers exist in 12 modules and AI queries are recorded in nl_queries for review. No logging configuration (OBS-001), no metrics/error tracking/alerts (OBS-002), no AI usage records (OBS-003), personal data in logs (OBS-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| OBS-001 | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small |
-| OBS-002 | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium |
-| OBS-003 | AI usage and cost are not recorded | Medium | No | Confirmed | Small |
-| OBS-004 | Personal data in logs | Medium | No | Confirmed | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| OBS-001 | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | Open |
+| OBS-002 | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium | Open |
+| OBS-003 | AI usage and cost are not recorded | Medium | No | Confirmed | Small | Open |
+| OBS-004 | Personal data in logs | Medium | No | Confirmed | Small | Open |
 
 ## Findings
 

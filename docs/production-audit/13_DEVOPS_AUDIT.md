@@ -1,23 +1,23 @@
 # 13 — DevOps / CI-CD Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: `.github/workflows/ci.yml`, `docker-compose.yml`, requirements, build scripts, migrations workflow.
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 1 | 3 | 0 | 0 | 4 | 2 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 3 | 0 | 0 | 4 | 2 | 0 | 2 |
 
 **Category score: 34 / 100.** GitHub Actions runs lint, migrations check, tests and build on every PR. No Dockerfile or production server config (DEV-001), no deploy/scan stages (DEV-002), manual migrations (DEV-003), no environment separation (DEV-004).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| DEV-001 | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium |
-| DEV-002 | CI has no deployment, image build or security scanning stages | Medium | No | Confirmed | Medium |
-| DEV-003 | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small |
-| DEV-004 | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| DEV-001 | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | Open |
+| DEV-002 | CI has no deployment, image build or security scanning stages | Medium | No | Confirmed | Medium | Open |
+| DEV-003 | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small | Open |
+| DEV-004 | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | Open |
 
 ## Findings
 

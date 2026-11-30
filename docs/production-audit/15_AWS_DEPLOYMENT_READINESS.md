@@ -1,27 +1,27 @@
 # 15 — AWS Deployment Readiness Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: what must exist before the app can run on AWS. No AWS resource was created or contacted during this audit. Items marked "Infrastructure task" are missing pieces, not defects in existing code.
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
-|---|---|---|---|---|---|---|
-| 0 | 4 | 4 | 0 | 0 | 8 | 8 |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 4 | 4 | 0 | 0 | 8 | 8 | 0 | 8 |
 
 **Category score: 12 / 100.** The app reads configuration from environment variables and uses PostgreSQL 16, both portable to AWS. Nothing else exists yet: no images, no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008).
 
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| AWS-001 | Uploads stored on the local filesystem (not stateless) | High | Yes | Confirmed | Medium |
-| AWS-002 | Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned | High | Yes | Confirmed | Medium |
-| AWS-003 | Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF | High | Yes | Confirmed | Medium |
-| AWS-004 | Compute: container service, autoscaling and health checks | Medium | Yes | Confirmed | Medium |
-| AWS-005 | Secrets management | High | Yes | Confirmed | Small |
-| AWS-006 | Email sending service (SES) and domain authentication | Medium | Yes | Confirmed | Small |
-| AWS-007 | No Infrastructure as Code, IAM least-privilege or cost plan | Medium | Yes | Confirmed | Large |
-| AWS-008 | Monitoring and logs in AWS | Medium | Yes | Confirmed | Small |
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
+|---|---|---|---|---|---|---|
+| AWS-001 | Uploads stored on the local filesystem (not stateless) | High | Yes | Confirmed | Medium | Open |
+| AWS-002 | Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned | High | Yes | Confirmed | Medium | Open |
+| AWS-003 | Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF | High | Yes | Confirmed | Medium | Open |
+| AWS-004 | Compute: container service, autoscaling and health checks | Medium | Yes | Confirmed | Medium | Open |
+| AWS-005 | Secrets management | High | Yes | Confirmed | Small | Open |
+| AWS-006 | Email sending service (SES) and domain authentication | Medium | Yes | Confirmed | Small | Open |
+| AWS-007 | No Infrastructure as Code, IAM least-privilege or cost plan | Medium | Yes | Confirmed | Large | Open |
+| AWS-008 | Monitoring and logs in AWS | Medium | Yes | Confirmed | Small | Open |
 
 ## Findings
 

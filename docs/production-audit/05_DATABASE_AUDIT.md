@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 
@@ -11,20 +11,22 @@ What works well (evidence):
 
 ## Summary
 
-| Critical | High | Medium | Low | Improvement | Total | Release blockers |
+| Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 2 | 3 | 1 | 0 | 6 | 2 | 1 | 1 |
+
+**Category score after Phase 1: 64 / 100** (baseline 58). The test suite can no longer drop a non-test database (DB-001). Backups, indexes and constraints remain.
+
+Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes in CI, FKs everywhere, money stored as integers. Loses points for the test suite able to drop any DB (DB-001), no backup/restore plan (DB-005), 18 unindexed FKs (DB-002), one CHECK constraint in 28 tables (DB-003).
+
+| Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| 0 | 2 | 3 | 1 | 0 | 6 | 2 |
-
-**Category score: 58 / 100.** Alembic migrations apply cleanly and `alembic check` passes in CI, FKs everywhere, money stored as integers. Loses points for the test suite able to drop any DB (DB-001), no backup/restore plan (DB-005), 18 unindexed FKs (DB-002), one CHECK constraint in 28 tables (DB-003).
-
-| Issue ID | Title | Severity | Blocker | Confidence | Effort |
-|---|---|---|---|---|---|
-| DB-001 | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small |
-| DB-002 | Foreign keys without indexes | Medium | No | Confirmed | Small |
-| DB-003 | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small |
-| DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small |
-| DB-005 | Backup, restore and retention not defined | High | Yes | Confirmed | Medium |
-| DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small |
+| DB-001 | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | Resolved (#35) |
+| DB-002 | Foreign keys without indexes | Medium | No | Confirmed | Small | Open |
+| DB-003 | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | Open |
+| DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | Open |
+| DB-005 | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | Open |
+| DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | Open |
 
 ## Findings
 
@@ -36,7 +38,7 @@ What works well (evidence):
 | Category | Database |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#35) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -52,6 +54,13 @@ What works well (evidence):
 - **Recommended fix:** Use TEST_DATABASE_URL; assert the database name ends with _test before dropping.
 - **Acceptance criteria:** pytest aborts with a clear message when pointed at a non-test DB.
 - **Verification method:** Unit test for the guard.
+
+#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+
+- **Pull request(s):** #35
+- **What changed:** Tests take the database from `TEST_DATABASE_URL` (default local egyptora_test) and overwrite DATABASE_URL and READONLY_DATABASE_URL. The run stops while loading conftest unless the name ends with `_test`, and checks `current_database()` again right before the first DROP. CI passes TEST_DATABASE_URL.
+- **Verification:** tests/test_db_guard.py; full suite run with DATABASE_URL exported to the dev database (dev data untouched); integration run: pytest with TEST_DATABASE_URL pointing at a scratch production database refused, its data intact.
+- **Remaining risk:** The guard trusts the naming convention: a real database named *_test would not be protected.
 
 ### DB-002 — Foreign keys without indexes
 

@@ -1,6 +1,6 @@
 # 19 — Audit Coverage
 
-> Egyptora production readiness audit · 2026-11-29 · commit a3ab873 (main) · audit only: no application code was changed.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
 
 ## Environment
 
@@ -73,9 +73,48 @@ ORDER BY 1, 2;
 | Legal compliance and image licences | Needs legal review | PRIV-001, PRIV-006 |
 | Penetration testing beyond safe local probes | Out of scope by instruction | — |
 
+## Phase 1 re-audit (2026-11-30, main a4fde09)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend tests + coverage | `pytest --cov=app` | 211 passed; 95% coverage (5,381 statements, 277 missed) |
+| Backend lint and format | `ruff check .`, `ruff format --check .` | Clean; 168 files formatted |
+| Migrations | `alembic upgrade head && alembic check` | No new upgrade operations |
+| Python dependencies | `pip-audit -r requirements.txt` | No known vulnerabilities |
+| Frontend | `npm run lint`, `typecheck`, `test`, `build` | All pass; 7 files / 16 tests; JS chunk 652.58 kB (unchanged) |
+| npm dependencies | `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities |
+| CI | GitHub Actions on PRs #29–#35 | `test` and `frontend` passed on every PR |
+| Phase 1 code review | `git diff a3ab873 main` (27 files) | Findings in 21_PHASE1_COMPLETION_REPORT.md |
+
+Integration run: two scratch databases owned by a scratch role with a random password, settings passed explicitly (no `.env`), uvicorn on local ports; everything dropped afterwards.
+
+| Check (scratch databases, production settings, local only) | Result |
+|---|---|
+| Live: one Paymob key missing | Startup refused, names PAYMOB_HMAC_SECRET |
+| Live: fake payments without DEMO_MODE | Startup refused |
+| Demo: DEMO_MODE together with Paymob | Startup refused |
+| Live: EXPOSE_AI_ROUTES + AI_MOCK + short JWT secret | 3 problems listed at once; the secret value not printed |
+| Live: `alembic upgrade head` with the development DB password | Refused by the same check |
+| Live: full seed | Refused, points to `--catalog` and `create_admin` |
+| Live: `seed --catalog` | 9 cities, 39 places, 0 hotels, 0 companies |
+| Live: `create_admin` | Created; refused the development password |
+| Live: admin signs in with the chosen password / dev admin login | 200 / 401 |
+| Live: /ai/nl2sql without and with an admin token | 404 / 404 (not mounted) |
+| Live: 80-character password (register, login), bad language, 41-character phone | 422, 422, 422, 422; no orphan file |
+| Live: fake-complete | 404 |
+| Live: /docs | 200 (SEC-017) |
+| Live: responses with status 500 in the API log | 0 |
+| Demo: seed without / with SEED_PASSWORD | Refused / seeded accounts, companies, hotels, offers — then stopped at the sample trip (AI-008) |
+| Demo: sample logins with the dev password / SEED_PASSWORD; admin@egyptora.dev | 401 / 200; 401 (no admin seeded) |
+| Demo: book → company confirms → pay → test card | Booking `paid`, provider `fake` |
+| Demo: /ai/chat without a token | 404 |
+| Tests: TEST_DATABASE_URL pointing at the scratch live database | Refused before connecting; its data intact |
+| API with AI_MOCK=false, USE_LLM=false: generate a trip, analyse reviews | 500, 500 (AI-008) |
+
 ## Safety notes
 
 - No application source file was modified. The only additions are the files in `docs/production-audit/`.
 - Destructive checks (DB-001) were confirmed by reading the code only.
 - The SQL-guard check ran SELECT statements on the local development database only; no data was changed. Results are described, not reproduced, in this report; no hashes or personal data are included.
 - No secrets appear in these documents.
+- The Phase 1 re-audit changed no application code. Its integration run used scratch databases and a scratch role (dropped afterwards) and generated throwaway secrets that were never written down.
