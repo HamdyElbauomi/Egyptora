@@ -1,6 +1,6 @@
 """FastAPI app: registers every router. Owner: Person 1 (shared — add your router here, nothing else)."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
@@ -9,6 +9,7 @@ import app.models  # noqa: F401  (loads every table so foreign keys resolve)
 from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
 from app.ai.rag import router as knowledge_admin
 from app.core.config import settings
+from app.core.deps import require_role
 from app.core.storage import URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
@@ -93,9 +94,12 @@ for r in ROUTERS:
 # Uploaded files (place photos, scans, documents) are served from here.
 app.mount(URL_PREFIX, StaticFiles(directory=upload_root()), name="uploads")
 
+# The AI pieces' own test routes, for the AI owners in Swagger. Admin-only: each call can spend model quota,
+# and the NL-to-SQL one shows generated SQL. The app's features reach the AI through their own routes.
+AI_TEST_ROUTERS = (sentiment, planner, chat_agent, recognizer, place_qa, nl2sql)
 if settings.expose_ai_routes:
-    for ai in (sentiment, planner, chat_agent, recognizer, place_qa, nl2sql):
-        app.include_router(ai.router, prefix=API_PREFIX)
+    for ai in AI_TEST_ROUTERS:
+        app.include_router(ai.router, prefix=API_PREFIX, dependencies=[Depends(require_role("admin"))])
 
 
 @app.get("/health", tags=["Health"])

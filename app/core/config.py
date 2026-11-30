@@ -35,8 +35,9 @@ class Settings(BaseSettings):
 
     # When true, every AI function returns fixed sample data instead of calling a model.
     ai_mock: bool = True
-    # Exposes /ai/* routes in Swagger so AI owners can test their piece directly.
-    expose_ai_routes: bool = True
+    # Mounts the /api/v1/ai/* test routes so AI owners can try their piece in Swagger. Off unless set, admin-only
+    # when on (sign in as admin with Swagger's Authorize button), and refused in production (SEC-003).
+    expose_ai_routes: bool = False
     # Language model for chat, hotel search and place Q&A, through any OpenAI-compatible API (OpenRouter by default).
     # Used when use_llm is true and a key is set; on any model error the rule-based version answers instead.
     use_llm: bool = False
