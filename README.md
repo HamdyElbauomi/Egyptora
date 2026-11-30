@@ -102,7 +102,7 @@ uvicorn app.main:app --reload
 
 Interactive API docs: **http://localhost:8000/docs**
 
-Sample accounts (development only, password `egyptora123`): `admin@egyptora.dev`, `traveler1@egyptora.dev`, `sunrise@egyptora.dev`.
+Sample accounts (development only, password `egyptora123`; never used on a server, see [Configuration](#configuration)): `admin@egyptora.dev`, `traveler1@egyptora.dev`, `sunrise@egyptora.dev`.
 
 **Web app** (Node 22+), with the API running:
 
@@ -144,6 +144,21 @@ With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when 
 In every environment, `PAYMENT_PROVIDER=paymob` with a missing `PAYMOB_` key, or together with `DEMO_MODE=true`, stops startup too.
 
 Going from the demo to real bookings: set `DEMO_MODE=false`, `PAYMENT_PROVIDER=paymob` and the four `PAYMOB_` keys, and start on a new database, so the demo's hotels, companies and test bookings stay in the demo.
+
+### Sample data and the first admin on a server
+
+`python -m scripts.seed` gives every sample account the development password only when `ENVIRONMENT` is `dev` or `test`. With `ENVIRONMENT=prod`:
+
+- without `DEMO_MODE`, the seed refuses to run: a live site starts empty;
+- with `DEMO_MODE=true`, it needs `SEED_PASSWORD` (12+ characters, set only for that command) for the sample travelers and companies, and seeds no admin.
+
+Create a server's admin with a password only you know:
+
+```bash
+ADMIN_EMAIL=you@example.com python -m scripts.create_admin     # asks for the password, hidden, twice
+```
+
+`ADMIN_PASSWORD` can be set instead of typing it (for example from AWS Secrets Manager). The command refuses an existing email, a password under 12 characters, and the development password.
 
 ## Project structure
 
