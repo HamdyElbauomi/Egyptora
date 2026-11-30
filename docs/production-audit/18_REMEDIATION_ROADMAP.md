@@ -1,14 +1,14 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
 ## Phase 1 — Stop-ship: money and keys
 
-Remove the ways to get free bookings or forge admin access, and stop the 500s. 7 issues, 7 release blockers. **Status: In progress** (6 of 7 resolved).
+Remove the ways to get free bookings or forge admin access, and stop the 500s. 7 issues, 7 release blockers. **Status: Complete** (7 of 7 resolved).
 
-The six planned issues are resolved and verified together (21_PHASE1_COMPLETION_REPORT.md). The re-audit found AI-008, a release blocker caused by the interaction between SEC-002 and the AI settings; it is added here so Phase 1 is complete only when it is fixed.
+The six planned issues and AI-008, which the Phase 1 re-audit found (an interaction between SEC-002 and the AI settings), are resolved and verified together (21_PHASE1_COMPLETION_REPORT.md).
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
@@ -18,7 +18,7 @@ The six planned issues are resolved and verified together (21_PHASE1_COMPLETION_
 | 4 | SEC-003 | Internal AI endpoints are public and unauthenticated | High | Yes | Small | SEC-002 | Resolved (#33) |
 | 5 | BE-001 | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Small | None | Resolved (#34) |
 | 6 | DB-001 | Running the test suite against a non-test database drops all its tables | High | Yes | Small | None | Resolved (#35) |
-| 7 | AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Small | SEC-002 | Open |
+| 7 | AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Small | SEC-002 | Resolved (#36) |
 
 ## Phase 2 — Access control and data exposure
 

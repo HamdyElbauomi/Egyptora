@@ -1,6 +1,6 @@
 # 14 — Privacy & Compliance Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: personal data collected (names, emails, phones, company licences, photos, chat text, search questions, bookings, payments), third parties, user rights, retention. This is a technical review, not legal advice; a lawyer should review the policies.
 

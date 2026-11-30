@@ -1,6 +1,6 @@
 # 03 — Frontend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: `frontend/` (React 19, Vite 8, TanStack Query, Tailwind 4, openapi-fetch), traveler, company portal and admin console.
 

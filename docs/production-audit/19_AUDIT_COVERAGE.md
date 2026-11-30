@@ -1,6 +1,6 @@
 # 19 — Audit Coverage
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 ## Environment
 
@@ -73,20 +73,20 @@ ORDER BY 1, 2;
 | Legal compliance and image licences | Needs legal review | PRIV-001, PRIV-006 |
 | Penetration testing beyond safe local probes | Out of scope by instruction | — |
 
-## Phase 1 re-audit (2026-11-30, main a4fde09)
+## Phase 1 re-audit (2026-11-30, main 02f4f1d)
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests + coverage | `pytest --cov=app` | 211 passed; 95% coverage (5,381 statements, 277 missed) |
+| Backend tests + coverage | `pytest --cov=app` | 217 passed; 95% coverage (5,390 statements, 273 missed) |
 | Backend lint and format | `ruff check .`, `ruff format --check .` | Clean; 168 files formatted |
 | Migrations | `alembic upgrade head && alembic check` | No new upgrade operations |
 | Python dependencies | `pip-audit -r requirements.txt` | No known vulnerabilities |
 | Frontend | `npm run lint`, `typecheck`, `test`, `build` | All pass; 7 files / 16 tests; JS chunk 652.58 kB (unchanged) |
 | npm dependencies | `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities |
-| CI | GitHub Actions on PRs #29–#35 | `test` and `frontend` passed on every PR |
-| Phase 1 code review | `git diff a3ab873 main` (27 files) | Findings in 21_PHASE1_COMPLETION_REPORT.md |
+| CI | GitHub Actions on PRs #29–#36 | `test` and `frontend` passed on every PR |
+| Phase 1 code review | `git diff a3ab873 main` | Findings in 21_PHASE1_COMPLETION_REPORT.md |
 
-Integration run: two scratch databases owned by a scratch role with a random password, settings passed explicitly (no `.env`), uvicorn on local ports; everything dropped afterwards.
+Integration run (repeated after #36): two scratch databases owned by a scratch role with a random password, settings passed explicitly (no `.env`), uvicorn on local ports; everything dropped afterwards.
 
 | Check (scratch databases, production settings, local only) | Result |
 |---|---|
@@ -101,15 +101,18 @@ Integration run: two scratch databases owned by a scratch role with a random pas
 | Live: admin signs in with the chosen password / dev admin login | 200 / 401 |
 | Live: /ai/nl2sql without and with an admin token | 404 / 404 (not mounted) |
 | Live: 80-character password (register, login), bad language, 41-character phone | 422, 422, 422, 422; no orphan file |
+| Live: traveler generates a trip (AI_MOCK=false, no model) | 201 |
+| Live: scan a photo that AI_MOCK would call Karnak | `not_sure`, no place |
 | Live: fake-complete | 404 |
-| Live: /docs | 200 (SEC-017) |
-| Live: responses with status 500 in the API log | 0 |
-| Demo: seed without / with SEED_PASSWORD | Refused / seeded accounts, companies, hotels, offers — then stopped at the sample trip (AI-008) |
+| Live: /docs | 200 (SEC-017, open) |
+| Demo: seed without / with SEED_PASSWORD | Refused / all 8 steps: 7 sample users, 0 admins, 4 companies, 70 offers, sample trip shared |
 | Demo: sample logins with the dev password / SEED_PASSWORD; admin@egyptora.dev | 401 / 200; 401 (no admin seeded) |
 | Demo: book → company confirms → pay → test card | Booking `paid`, provider `fake` |
 | Demo: /ai/chat without a token | 404 |
+| Demo: traveler generates a trip; review with a complaint; admin analyses reviews; scan | 201; 201 (negative); 200 (positive, negative; "late pickup or delays"); `not_sure` |
+| Responses with status 500 in the live and demo API logs | 0 and 0 |
+| Fallback log lines | e.g. "trip planner answered by the rule-based planner (no model planner yet) cities=1 days=3 offers=3 places=6"; the review text and the guest name appear in no log |
 | Tests: TEST_DATABASE_URL pointing at the scratch live database | Refused before connecting; its data intact |
-| API with AI_MOCK=false, USE_LLM=false: generate a trip, analyse reviews | 500, 500 (AI-008) |
 
 ## Safety notes
 

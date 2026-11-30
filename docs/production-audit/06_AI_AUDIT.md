@@ -1,6 +1,6 @@
 # 06 — AI / ML Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: `app/ai/` (planner, chat agent, hotel search NL→SQL, place Q&A, monument recognition, sentiment, RAG), `app/modules/ai_quality`, model configuration. No model key was available during this audit, so model behaviour was not exercised live (see 19_AUDIT_COVERAGE.md).
 
@@ -13,9 +13,9 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 2 | 4 | 2 | 0 | 8 | 2 | 0 | 2 |
+| 0 | 2 | 4 | 2 | 0 | 8 | 2 | 1 | 1 |
 
-**Category score after Phase 1: 42 / 100** (baseline 48). Lower than the baseline: the re-audit found AI-008 — with production AI settings trip planning and review analysis fail.
+**Category score after Phase 1: 52 / 100** (baseline 48). AI-008 fixed: planning and sentiment work under production settings from real input, scans say "not sure" instead of inventing, fallbacks are logged. Still open: cost control, retries, evaluation set, SQL-guard bypass (SEC-004).
 
 Baseline evidence: Every AI feature falls back to rules, model output is validated (labels from a list, JSON only, chat changes need the user's Keep). Loses points for no quota/cost control on free-tier models (AI-001), no retry/breaker (AI-002), RAG writes on the request path (AI-006) and no evaluation set (AI-004).
 
@@ -28,7 +28,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | AI-005 | Monument recognition confidence is self-reported by the model | Low | No | Confirmed | Medium | Open |
 | AI-006 | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | Open |
 | AI-007 | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium | Open |
-| AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Confirmed | Small | Open |
+| AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Confirmed | Small | Resolved (#36) |
 
 ## Findings
 
@@ -215,7 +215,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | Category | AI / ML |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#36) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | SEC-002 |
@@ -232,4 +232,9 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Acceptance criteria:** With AI_MOCK=false and no model: trip generation, reviews with comments and review analysis succeed through the rules; scans answer "not sure" (documented); the demo seed completes.
 - **Verification method:** API tests with production-like AI settings; re-run the Phase 1 integration script.
 
-- **Found in:** Phase 1 re-audit, 2026-11-30, main a4fde09.
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
+
+- **Pull request(s):** #36
+- **What changed:** `plan_trip` and `analyze` always use their rule-based versions, built from the traveler's interests, cities, days and budget with the real places and offers, and from the review text itself. `AI_MOCK` now only gives the recognizer's fixed sample answer and stays refused in production; without a vision model a scan answers "not sure". New `app/ai/fallback.py` logs which feature answered without a model, why, and counts only (WARNING the first time per feature and process, then INFO). Also fixed the two stale texts in app/core/config.py.
+- **Verification:** tests/test_ai_production_settings.py (planning follows the chosen interests and cities, sentiment reads the text, review with comment 201, scan "not sure", logs carry counts and no review text); repeated Phase 1 integration run: trip generation 201 on live and demo settings, review 201 (negative), review analysis 200, demo seed completes with the shared sample trip, 0 responses with status 500, no review text or guest name in the logs.
+- **Remaining risk:** Without a vision model, scans can't recognise anything ("not sure" plus the admin queue). Only the first fallback per feature is visible until logging is configured (OBS-001). The planner and sentiment have no model version yet; their quality is the rules' quality (AI-004).

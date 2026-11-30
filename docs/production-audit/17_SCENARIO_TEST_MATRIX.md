@@ -1,12 +1,12 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
 
-Phase 1 re-audit (2026-11-30, main a4fde09): 12 scenarios re-tested (their Observed column says so) and 6 added (SC-064 to SC-069).
+Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 69 scenarios — Pass 29, Fail 32, Not Tested 4, Blocked 4.
+Totals: 71 scenarios — Pass 34, Fail 29, Not Tested 4, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -30,7 +30,7 @@ Totals: 69 scenarios — Pass 29, Fail 32, Not Tested 4, Blocked 4.
 | SC-018 | Uploads | Upload an image larger than 5 MB | 400 | 400 (tests) | Pass | — |
 | SC-019 | Headers | Security headers on API responses | HSTS, nosniff, frame protection | None present | Fail | SEC-009 |
 | SC-020 | Docs | GET /docs in production configuration | Disabled or protected | 200 with complete live production settings (Phase 1 integration run) | Fail | SEC-017 |
-| SC-021 | Trips | Plan a trip from interests, cities and dates | Itinerary created | Works with AI_MOCK=true; 500 with production AI settings (AI_MOCK=false, no model) — Phase 1 re-audit | Fail | AI-008 |
+| SC-021 | Trips | Plan a trip from interests, cities and dates | Itinerary created | 201 with production AI settings (AI_MOCK=false, no model), live and demo (after #36; was 500 at the re-audit) | Pass | AI-008 |
 | SC-022 | Trips | Change travelers from 1 to 2 | Per-person cost changes | Cost unchanged | Fail | BL-004 |
 | SC-023 | Trips | Another user's trip by id | 404 | 404 (tests) | Pass | — |
 | SC-024 | Chat | Ask the chat to change the trip | Proposal shown; Keep applies it | Works with rules engine (tests, browser) | Pass | — |
@@ -76,6 +76,8 @@ Totals: 69 scenarios — Pass 29, Fail 32, Not Tested 4, Blocked 4.
 | SC-064 | Payments | Start production with one Paymob key missing | Startup refused, key named | Refused: "missing: PAYMOB_HMAC_SECRET" (integration run) | Pass | SEC-001 |
 | SC-065 | Payments | Production with fake payments and no DEMO_MODE | Startup refused | Refused (integration run) | Pass | SEC-001 |
 | SC-066 | Setup | Live server: full seed, --catalog, create_admin | Sample data refused; catalog and a private admin | Refused; 9 cities, 39 places, no companies; admin signs in; dev admin login 401 | Pass | SEC-010 |
-| SC-067 | Setup | Demo server: seed with SEED_PASSWORD on a fresh database | Sample data, no admin, seed completes | Accounts, companies, hotels, offers seeded; stopped at the sample trip (NotImplementedError from the planner) | Fail | SEC-010, AI-008 |
-| SC-068 | Reviews | Review with a comment under production AI settings | 201 | 500 (NotImplementedError in sentiment) | Fail | AI-008 |
+| SC-067 | Setup | Demo server: seed with SEED_PASSWORD on a fresh database | Sample data, no admin, seed completes | Completes: 7 sample users, 0 admins, 4 companies, 70 offers, sample trip shared (after #36; stopped at the sample trip before) | Pass | SEC-010, AI-008 |
+| SC-068 | Reviews | Review with a comment under production AI settings | 201 | 201, sentiment negative for a complaint (after #36; 500 before) | Pass | AI-008 |
+| SC-070 | Scan | Scan without a vision model under production settings | "Not sure", no made-up monument | not_sure, no place (live and demo) | Pass | AI-008 |
+| SC-071 | Logging | Fallback logs under production settings | Feature, reason and counts; no user text | e.g. "review sentiment answered by the word-list analyser (no model version yet) reviews=1"; review text and guest name absent | Pass | AI-008 |
 | SC-069 | Validation | Every request text field has a length limit | Schema-wide check passes | Passes (tests/test_input_limits.py) | Pass | BE-001 |

@@ -1,6 +1,6 @@
 # 20 — Production Release Checklist
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Tick each item only with evidence (PR link, test run, screenshot or runbook). Items reference the issue that must be closed.
 
@@ -9,7 +9,7 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 - [x] **SEC-001** — Fake payment provider is the default and the silent fallback — *done when:* With ENVIRONMENT=prod: the app refuses to start without complete Paymob settings; POST /payments/{id}/fake-complete returns 404; a booking can only become `paid` through a verified Paymob callback. — **resolved in #30, verified 2026-11-30**
 - [x] **SEC-002** — No production settings validation: default JWT secret, AI mock, exposed AI routes — *done when:* Starting with ENVIRONMENT=prod and any unsafe value exits with a clear error naming the variable. — **resolved in #29, verified 2026-11-30**
 - [ ] **AI-001** — No cost control or per-user quota for model calls; free-tier model in production config — *done when:* Quotas enforced; usage dashboard exists; models have documented limits.
-- [ ] **AI-008** — With production AI settings, trip planning and review analysis return 500 — *done when:* With AI_MOCK=false and no model: trip generation, reviews with comments and review analysis succeed through the rules; scans answer "not sure" (documented); the demo seed completes.
+- [x] **AI-008** — With production AI settings, trip planning and review analysis return 500 — *done when:* With AI_MOCK=false and no model: trip generation, reviews with comments and review analysis succeed through the rules; scans answer "not sure" (documented); the demo seed completes. — **resolved in #36, verified 2026-11-30**
 - [ ] **AWS-001** — Uploads stored on the local filesystem (not stateless) — *done when:* Two instances serve the same files; redeploy keeps them.
 - [ ] **AWS-002** — Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned — *done when:* RDS reachable only from the API security group; restore drill done (DB-005).
 - [ ] **AWS-003** — Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF — *done when:* HTTPS only; SPA deep links work; /api routed to ALB.

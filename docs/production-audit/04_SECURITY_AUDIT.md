@@ -1,6 +1,6 @@
 # 04 — Security Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: authentication, authorisation, input validation, uploads, payments, AI endpoints, configuration, dependencies. Only safe, local, non-destructive probes were run.
 
@@ -68,7 +68,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** With ENVIRONMENT=prod: the app refuses to start without complete Paymob settings; POST /payments/{id}/fake-complete returns 404; a booking can only become `paid` through a verified Paymob callback.
 - **Verification method:** Unit test for settings validation in prod; API test that fake-complete is absent in prod; existing booking tests still pass in test env.
 
-#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
 
 - **Pull request(s):** #30
 - **What changed:** `PAYMENT_PROVIDER` is `fake | paymob` and is exactly the provider used: no fallback. `paymob` with any key missing stops startup in every environment, naming the missing keys. In production `fake` is refused unless `DEMO_MODE=true` (the agreed design for a demo site); `DEMO_MODE` with `paymob` is refused. `POST /payments/{id}/fake-complete` returns 404 unless `PAYMENT_PROVIDER=fake`.
@@ -100,12 +100,12 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Starting with ENVIRONMENT=prod and any unsafe value exits with a clear error naming the variable.
 - **Verification method:** Unit tests for each rejected setting.
 
-#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
 
 - **Pull request(s):** #29
 - **What changed:** `ENVIRONMENT` is `dev | test | prod`. `get_settings()` runs `check_settings()`: with `prod` it stops startup and lists every problem at once (dev JWT secret or under 32 characters, AI_MOCK, EXPOSE_AI_ROUTES, no or the development DB password, non-https or localhost CORS_ORIGINS / FRONTEND_URL / PUBLIC_API_URL, CORS `*`). A plain `UnsafeSettingsError` names variables only; pydantic's error would have printed values.
 - **Verification:** tests/test_settings.py; integration run on a scratch database: each unsafe value stops startup, three problems listed at once, no value echoed, `alembic upgrade head` with the dev DB password also refused (scripts and migrations go through the same settings).
-- **Remaining risk:** Found by the re-audit: AI-008 (production AI settings break planning and reviews) and SEC-017 (/docs public). JWT_SECRET strength is checked by length only. Two texts in app/core/config.py are stale: the comment at line 24 names `check_production` (now `check_settings`) and the EXPOSE_AI_ROUTES message says the routes "have no login" (admin-only since #33).
+- **Remaining risk:** The re-audit found AI-008 (production AI settings broke planning and reviews; fixed in #36, with the two stale texts in app/core/config.py) and SEC-017 (/docs public, open). JWT_SECRET strength is checked by length only.
 
 ### SEC-003 — Internal AI endpoints are public and unauthenticated
 
@@ -132,7 +132,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Without admin token, every /api/v1/ai/* route returns 401/404 in prod configuration.
 - **Verification method:** API test for each AI route with no token, traveler token and admin token.
 
-#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
 
 - **Pull request(s):** #33
 - **What changed:** `EXPOSE_AI_ROUTES` defaults to false; when on, the six /api/v1/ai/* routes need an admin token. Production already refuses `EXPOSE_AI_ROUTES=true` (#29). The app's own features reach the AI through their own routes.
@@ -314,12 +314,12 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Seed exits with an error in prod; first admin can be created without known passwords.
 - **Verification method:** Test for the guard; documented runbook.
 
-#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
 
 - **Pull request(s):** #31, #32
 - **What changed:** `scripts/seed.py` decides from the environment: dev/test as before; prod without DEMO_MODE refuses sample data; a demo server needs `SEED_PASSWORD` (12+ characters, not the dev one) and seeds no admin. `--catalog` (#32) seeds only the real reference data (cities, interests, places, search examples, ready-made trips) anywhere. New `scripts/create_admin.py` creates an admin from ADMIN_EMAIL with ADMIN_PASSWORD or a hidden prompt.
 - **Verification:** tests/test_seed_admin.py; integration run: live full seed refused, `--catalog` gave 9 cities and 39 places with 0 hotels and 0 companies, create_admin worked and refused a short/dev password, the dev admin login returned 401; demo seed refused without SEED_PASSWORD, with it: 7 sample users, 0 admins, sample logins only with SEED_PASSWORD.
-- **Remaining risk:** The demo seed stops at the sample trip under production AI settings (AI-008). No way to reset or disable an admin except the database (SEC-013, no admin user management). On AWS, create_admin needs a one-off task or ECS exec.
+- **Remaining risk:** The demo seed needed AI-008 (#36) to finish; it now completes. No way to reset or disable an admin except the database (SEC-013, no admin user management). On AWS, create_admin needs a one-off task or ECS exec.
 
 ### SEC-011 — Uploaded file type is trusted from the client header
 
@@ -498,4 +498,4 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** With ENVIRONMENT=prod, /docs, /redoc and /openapi.json return 404.
 - **Verification method:** API test with production settings.
 
-- **Found in:** Phase 1 re-audit, 2026-11-30, main a4fde09.
+- **Found in:** Phase 1 re-audit, 2026-11-30, main 02f4f1d.

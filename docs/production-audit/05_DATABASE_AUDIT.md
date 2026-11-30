@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 
@@ -55,7 +55,7 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 - **Acceptance criteria:** pytest aborts with a clear message when pointed at a non-test DB.
 - **Verification method:** Unit test for the guard.
 
-#### Resolution (Phase 1, verified 2026-11-30 on main a4fde09)
+#### Resolution (Phase 1, verified 2026-11-30 on main 02f4f1d)
 
 - **Pull request(s):** #35
 - **What changed:** Tests take the database from `TEST_DATABASE_URL` (default local egyptora_test) and overwrite DATABASE_URL and READONLY_DATABASE_URL. The run stops while loading conftest unless the name ends with `_test`, and checks `current_database()` again right before the first DROP. CI passes TEST_DATABASE_URL.

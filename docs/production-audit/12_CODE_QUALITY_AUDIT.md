@@ -1,6 +1,6 @@
 # 12 — Code Quality Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
 Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 10,800 lines of Python in `app/`, frontend ≈ 21,600 lines of TypeScript/TSX in `frontend/src` (including the generated API schema).
 

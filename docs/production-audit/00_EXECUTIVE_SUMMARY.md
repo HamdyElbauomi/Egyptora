@@ -1,17 +1,17 @@
 # 00 — Executive Summary
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main a4fde09 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
 
-## Status after Phase 1 (2026-11-30, main a4fde09)
+## Status after Phase 1 (2026-11-30, main 02f4f1d)
 
-Phase 1 fixed and verified six release blockers: SEC-001 (#30), SEC-002 (#29), SEC-010 (#31, #32), SEC-003 (#33), BE-001 (#34) and DB-001 (#35). All backend and frontend checks pass on main (211 backend tests, 95% coverage). They were also checked working together on scratch databases with live and demo production settings (21_PHASE1_COMPLETION_REPORT.md).
+**Phase 1 is complete.** Seven release blockers are fixed and verified: SEC-001 (#30), SEC-002 (#29), SEC-010 (#31, #32), SEC-003 (#33), BE-001 (#34), DB-001 (#35) and AI-008 (#36). All backend and frontend checks pass on main (217 backend tests, 95% coverage), and the fixes were checked working together on scratch databases with live and demo production settings (21_PHASE1_COMPLETION_REPORT.md).
 
-The re-audit found one regression and one gap, now tracked:
+The Phase 1 re-audit added two issues:
 
-- **AI-008 (High, release blocker):** SEC-002 correctly refuses AI_MOCK=true in production, but the rule-based trip planner and review sentiment only run under AI_MOCK=true. With production settings, trip generation and reviews with comments return 500. Phase 1 is complete only when AI-008 is fixed.
-- **SEC-017 (Low):** /docs is still public in production (it was a scenario under SEC-002, not part of its fix).
+- **AI-008 (High, release blocker) — fixed in #36:** SEC-002 correctly refuses AI_MOCK=true in production, but the rule-based trip planner and review sentiment only ran under AI_MOCK=true, so trip generation and reviews with comments returned 500 on any server. They now always use their rule-based versions; AI_MOCK only gives fixed sample answers and stays refused in production.
+- **SEC-017 (Low) — open, Phase 2:** /docs is still public in production (it was a scenario under SEC-002, not part of its fix).
 
-95 issues now: 6 resolved, 89 open; **30 open release blockers**. The recommendation stays **NOT READY**.
+95 issues now: 7 resolved, 88 open; **29 open release blockers**. The recommendation stays **NOT READY**.
 
 ## Baseline recommendation (2026-11-29): **NOT READY**
 
@@ -31,7 +31,7 @@ The recommended next step is to close Phases 1–7 of the roadmap (18_REMEDIATIO
 
 95 issues (93 from the baseline audit plus 2 from the Phase 1 re-audit): 2 Critical, 24 High, 43 Medium, 24 Low, 2 Improvement; 36 release blockers.
 
-Still open: 0 Critical, 20 High, 43 Medium, 24 Low, 2 Improvement; **30 open release blockers.**
+Still open: 0 Critical, 19 High, 43 Medium, 24 Low, 2 Improvement; **29 open release blockers.**
 
 | Category | Critical | High | Medium | Low | Improvement | Total | Blockers | Resolved | Open blockers | Score (baseline → now) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Still open: 0 Critical, 20 High, 43 Medium, 24 Low, 2 Improvement; **30 open rel
 | Frontend (FE) | 0 | 0 | 2 | 3 | 2 | 7 | 0 | 0 | 0 | 74 → 74 |
 | Security (SEC) | 2 | 5 | 5 | 5 | 0 | 17 | 8 | 4 | 4 | 28 → 48 |
 | Database (DB) | 0 | 2 | 3 | 1 | 0 | 6 | 2 | 1 | 1 | 58 → 64 |
-| AI / ML (AI) | 0 | 2 | 4 | 2 | 0 | 8 | 2 | 0 | 2 | 48 → 42 |
+| AI / ML (AI) | 0 | 2 | 4 | 2 | 0 | 8 | 2 | 1 | 1 | 48 → 52 |
 | Performance & Scalability (PERF) | 0 | 1 | 3 | 1 | 0 | 5 | 1 | 0 | 1 | 58 → 58 |
 | Business Logic (BL) | 0 | 1 | 3 | 2 | 0 | 6 | 2 | 0 | 2 | 56 → 56 |
 | Testing (QA) | 0 | 0 | 3 | 2 | 0 | 5 | 1 | 0 | 1 | 64 → 70 |
@@ -49,7 +49,7 @@ Still open: 0 Critical, 20 High, 43 Medium, 24 Low, 2 Improvement; **30 open rel
 | DevOps / CI-CD (DEV) | 0 | 1 | 3 | 0 | 0 | 4 | 2 | 0 | 2 | 34 → 34 |
 | Privacy & Compliance (PRIV) | 0 | 3 | 2 | 1 | 0 | 6 | 3 | 0 | 3 | 22 → 22 |
 | AWS Deployment Readiness (AWS) | 0 | 4 | 4 | 0 | 0 | 8 | 8 | 0 | 8 | 12 → 12 |
-| **All** | **2** | **24** | **43** | **24** | **2** | **95** | **36** | **6** | **30** | **49 → 51** |
+| **All** | **2** | **24** | **43** | **24** | **2** | **95** | **36** | **7** | **29** | **49 → 51** |
 
 ## Scores (out of 100)
 
@@ -62,10 +62,10 @@ Rubric: 90–100 production grade · 75–89 minor gaps · 60–74 notable gaps 
 | Frontend | 74 | 74 | TypeScript strict build, oxlint clean with --deny-warnings, typed API client, ErrorBoundary, native `<dialog>` modals, React 19 escaping. Loses points for WCAG contrast failures on every scanned page (FE-001), English only (FE-002), one 653 kB bundle (PERF-004). |
 | Security | 28 | 48 | Both Critical issues and two High issues fixed and verified together (SEC-001, SEC-002, SEC-003, SEC-010). Still High: SEC-004 SQL-guard bypass, SEC-005 no rate limits, SEC-006 public private documents. |
 | Database | 58 | 64 | The test suite can no longer drop a non-test database (DB-001). Backups, indexes and constraints remain. |
-| AI / ML | 48 | 42 | Lower than the baseline: the re-audit found AI-008 — with production AI settings trip planning and review analysis fail. |
+| AI / ML | 48 | 52 | AI-008 fixed: planning and sentiment work under production settings from real input, scans say "not sure" instead of inventing, fallbacks are logged. Still open: cost control, retries, evaluation set, SQL-guard bypass (SEC-004). |
 | Performance & Scalability | 58 | 58 | Measured locally: /hotels 182 req/s, /landing 73 req/s on one worker; most endpoints use 2–12 queries. Loses points for model calls holding worker threads (PERF-002), /admin/stats at 107 queries (PERF-003), no caching, and no load test at target scale (PERF-005). |
 | Business Logic | 56 | 56 | Booking state machine with price/policy snapshots, free-cancellation rules, refunds on late payment, company dashboard numbers tested. Loses points for unlimited review manipulation (BL-001), bookings that never expire / payable after check-in (BL-002), no admin/company cancellation (BL-003), misleading per-person cost (BL-004). |
-| Testing | 64 | 70 | 211 backend tests, 95% coverage; new tests for settings, seed/admin, AI routes, input limits and the DB guard. No end-to-end or load tests yet. |
+| Testing | 64 | 70 | 217 backend tests, 95% coverage; new tests for settings, seed/admin, AI routes, input limits, the DB guard and production AI settings. No end-to-end or load tests yet. |
 | Reliability | 42 | 42 | Model and email failures do not break requests (fallbacks, caught exceptions). Loses points for a health check that ignores the DB (REL-001), no error handler/request ids (REL-002), no background jobs (REL-005), lost emails (REL-004). |
 | Observability | 18 | 18 | Some loggers exist in 12 modules and AI queries are recorded in nl_queries for review. No logging configuration (OBS-001), no metrics/error tracking/alerts (OBS-002), no AI usage records (OBS-003), personal data in logs (OBS-004). |
 | Code Quality | 82 | 82 | ruff check and ruff format clean on 161 files, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Minor duplication (CQ-003), unpinned Python dependencies (CQ-002), dead settings (CQ-001). |
@@ -74,12 +74,12 @@ Rubric: 90–100 production grade · 75–89 minor gaps · 60–74 notable gaps 
 | AWS Deployment Readiness | 12 | 12 | The app reads configuration from environment variables and uses PostgreSQL 16, both portable to AWS. Nothing else exists yet: no images, no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008). |
 | **Overall (mean of the 15 areas)** | **49** | **51** | Simple mean. The recommendation is driven by the release blockers, not by this number. |
 
-## Release blockers (36: 6 resolved, 30 open)
+## Release blockers (36: 7 resolved, 29 open)
 
 - **SEC-001** (Critical) — Fake payment provider is the default and the silent fallback — Resolved (#30)
 - **SEC-002** (Critical) — No production settings validation: default JWT secret, AI mock, exposed AI routes — Resolved (#29)
 - **AI-001** (High) — No cost control or per-user quota for model calls; free-tier model in production config — Open
-- **AI-008** (High) — With production AI settings, trip planning and review analysis return 500 — Open
+- **AI-008** (High) — With production AI settings, trip planning and review analysis return 500 — Resolved (#36)
 - **AWS-001** (High) — Uploads stored on the local filesystem (not stateless) — Open
 - **AWS-002** (High) — Database: managed PostgreSQL, backups, encryption and network isolation to be provisioned — Open
 - **AWS-003** (High) — Edge: HTTPS, CloudFront routing for SPA + /api + /uploads, WAF — Open
@@ -131,7 +131,7 @@ Details: 19_AUDIT_COVERAGE.md.
 
 ## Mandatory before production
 
-The 30 open release blockers above, plus the gates in 18_REMEDIATION_ROADMAP.md: Paymob sandbox flow passing, staging load test at launch load, restore drill, approved legal pages. Checklist: 20_PRODUCTION_RELEASE_CHECKLIST.md.
+The 29 open release blockers above, plus the gates in 18_REMEDIATION_ROADMAP.md: Paymob sandbox flow passing, staging load test at launch load, restore drill, approved legal pages. Checklist: 20_PRODUCTION_RELEASE_CHECKLIST.md.
 
 ## Optional improvements (after launch)
 
@@ -182,7 +182,7 @@ The 30 open release blockers above, plus the gates in 18_REMEDIATION_ROADMAP.md:
 | 14_PRIVACY_COMPLIANCE_AUDIT.md | Privacy & Compliance findings |
 | 15_AWS_DEPLOYMENT_READINESS.md | AWS Deployment Readiness findings |
 | 16_MASTER_ISSUE_TRACKER.md | Every issue in one table |
-| 17_SCENARIO_TEST_MATRIX.md | 69 scenarios with results |
+| 17_SCENARIO_TEST_MATRIX.md | 71 scenarios with results |
 | 18_REMEDIATION_ROADMAP.md | Fix order in 9 phases |
 | 19_AUDIT_COVERAGE.md | What was inspected and how |
 | 20_PRODUCTION_RELEASE_CHECKLIST.md | Go-live checklist |
