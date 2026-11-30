@@ -120,6 +120,7 @@ Settings are read from environment variables or `.env`:
 
 | Variable | Description | Default |
 | --- | --- | --- |
+| `ENVIRONMENT` | `dev`, `test` or `prod`. With `prod` the app refuses to start on development values (see below) | `dev` |
 | `DATABASE_URL` | PostgreSQL connection string | local Docker database |
 | `READONLY_DATABASE_URL` | Read-only connection used for AI-generated SQL | falls back to `DATABASE_URL` |
 | `JWT_SECRET` | Secret used to sign tokens | development value |
@@ -129,6 +130,13 @@ Settings are read from environment variables or `.env`:
 | `LLM_API_KEY` | API key for the language model provider (never commit it) | — |
 | `LLM_BASE_URL` | OpenAI-compatible API address | `https://openrouter.ai/api/v1` |
 | `LLM_MODEL` | Model name at that provider | `nvidia/nemotron-3.5-super-vl:free` |
+
+With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when any of these is true:
+
+- `JWT_SECRET` is the development value or shorter than 32 characters (make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`)
+- `AI_MOCK` or `EXPOSE_AI_ROUTES` is `true`
+- `DATABASE_URL` has no password or the development password
+- `CORS_ORIGINS`, `FRONTEND_URL` or `PUBLIC_API_URL` is not an `https://` address, or points at localhost (`CORS_ORIGINS` must not be `*`)
 
 ## Project structure
 
