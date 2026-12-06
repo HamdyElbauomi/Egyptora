@@ -68,6 +68,9 @@ def approve(
     Then: the company can publish offers, and its trust score shows next to them."""
     company = get_company_or_404(db, company_id)
     require_status(company, "pending", "suspended")
+    owner = db.get(User, company.owner_user_id)
+    if owner is None or not owner.email_verified:  # SEC-013: bookings and payouts reach the company by email
+        raise HTTPException(status.HTTP_409_CONFLICT, "The company hasn't confirmed its email address yet")
     if not body.license_verified:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Can't approve without a verified license")
     initial = initial_score_from_checklist(

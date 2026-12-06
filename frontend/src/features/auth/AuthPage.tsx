@@ -127,6 +127,11 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              {!isUp && (
+                <Link to="/forgot-password" className="-mt-2 self-end text-sm font-semibold text-terracotta-strong hover:underline">
+                  Forgot your password?
+                </Link>
+              )}
               {error && (
                 <p role="alert" className="flex gap-2 rounded-xl bg-terracotta-soft px-4 py-3 text-[15px] text-terracotta-strong">
                   <Icon name="alert" size={18} className="mt-0.5 shrink-0" />

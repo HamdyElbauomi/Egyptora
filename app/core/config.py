@@ -169,6 +169,8 @@ def production_problems(s: Settings) -> list[str]:
         else:
             if readonly_user == main_user:
                 problems.append("READONLY_DATABASE_URL must use its own read-only user, not the DATABASE_URL user")
+    if not s.smtp_host:
+        problems.append("SMTP_HOST must be set: sign-up confirmation and password reset links are sent by email")
     if not s.rate_limits_enabled:
         problems.append("RATE_LIMITS_ENABLED must be true (sign-in and AI limits)")
     bad_origins = [o for o in s.cors_origins if o == "*" or _is_local(o) or not o.startswith("https://")]

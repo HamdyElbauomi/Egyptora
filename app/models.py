@@ -6,7 +6,7 @@ If you add a new models file, import it here.
 from app.ai.rag.models import KnowledgeChunk
 from app.core.database import Base
 from app.core.rate_limit import RateLimitHit
-from app.modules.accounts.models import User
+from app.modules.accounts.models import AccountToken, User
 from app.modules.ai_quality.models import NLQuery, TrainingExample
 from app.modules.bookings.models import Booking
 from app.modules.catalog.models import City, Interest
@@ -48,6 +48,7 @@ __all__ = [
     "TripTemplate",
     "TripTemplateCity",
     "TripTemplateInterest",
+    "AccountToken",
     "User",
     "hotel_best_price",
 ]

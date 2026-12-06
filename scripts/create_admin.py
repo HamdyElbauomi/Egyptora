@@ -10,6 +10,7 @@ characters, and the development password from the README.
 
 import os
 import sys
+from datetime import UTC, datetime
 from getpass import getpass
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
@@ -45,7 +46,13 @@ def create_admin(db: Session, email: str, password: str, name: str = "Egyptora A
         raise AdminRefused("the development password is public; choose another")
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise AdminRefused(f"{email} already has an account")
-    user = User(email=email, name=name.strip() or "Egyptora Admin", role="admin", password_hash=hash_password(password))
+    user = User(
+        email=email,
+        name=name.strip() or "Egyptora Admin",
+        role="admin",
+        password_hash=hash_password(password),
+        email_verified_at=datetime.now(UTC),  # chosen by whoever runs the server
+    )
     db.add(user)
     db.flush()
     return user

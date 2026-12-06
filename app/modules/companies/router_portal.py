@@ -12,6 +12,7 @@ from app.core.pagination import Page, PageParams, paginate_rows
 from app.core.rate_limit import by_ip, by_user
 from app.core.security import create_access_token, create_refresh_token, hash_password
 from app.core.storage import delete_file, save_document
+from app.modules.accounts import links
 from app.modules.accounts.models import User
 from app.modules.companies.models import Company
 from app.modules.companies.schemas import (
@@ -78,8 +79,10 @@ async def register_company(
         status="pending",
     )
     db.add(company)
+    token = links.issue(db, user, "verify_email")  # the admin approves only companies with a confirmed email
     db.commit()
     db.refresh(company)
+    links.send_verification(user, token)
     return CompanyRegisteredOut(
         access_token=create_access_token(user.id, user.role),
         refresh_token=create_refresh_token(user.id, user.role),

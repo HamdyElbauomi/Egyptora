@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Logo } from '@/components/ui/Logo'
+import { VerifyEmailBanner } from './VerifyEmailBanner'
 
 export interface PortalNavItem {
   to: string
@@ -44,7 +45,9 @@ export function PortalShell({ home, label, nav, user, onSignOut, children }: Pro
                 <>
                   <Icon name={n.icon} size={20} className={isActive ? 'text-sand' : ''} />
                   <span className="flex-1">{n.label}</span>
-                  {n.badge ? <span className="grid min-w-6 place-items-center rounded-full bg-terracotta px-1.5 py-0.5 text-xs text-on-dark">{n.badge}</span> : null}
+                  {n.badge ? (
+                    <span className="grid min-w-6 place-items-center rounded-full bg-terracotta px-1.5 py-0.5 text-xs text-on-dark">{n.badge}</span>
+                  ) : null}
                 </>
               )}
             </NavLink>
@@ -85,6 +88,7 @@ export function PortalShell({ home, label, nav, user, onSignOut, children }: Pro
             ))}
           </nav>
         </header>
+        <VerifyEmailBanner />
         <main className="mx-auto max-w-[1280px] px-4 py-7 sm:px-10 lg:py-8">{children}</main>
       </div>
     </div>

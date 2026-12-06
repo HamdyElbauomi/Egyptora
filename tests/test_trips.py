@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, confirm_email
 
 PDF = b"%PDF-1.4 license"
 
@@ -33,6 +33,7 @@ def make_company(client, admin, name):
     }
     res = client.post(f"{API}/company/register", data=form, files={"license_file": ("l.pdf", PDF, "application/pdf")})
     assert res.status_code == 201, res.text
+    confirm_email(form["email"])
     checklist = {"license_verified": True, "google_rating": 4.0, "years_active": 5, "social_presence": 4}
     client.post(f"{API}/admin/companies/{res.json()['company']['id']}/approve", json=checklist, headers=admin)
     return {"Authorization": f"Bearer {res.json()['access_token']}"}

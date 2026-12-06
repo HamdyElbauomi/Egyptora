@@ -140,6 +140,7 @@ With `ENVIRONMENT=prod`, startup stops with a list of every setting to fix when 
 - `DATABASE_URL` has no password or the development password
 - `READONLY_DATABASE_URL` is missing, or uses the same user as `DATABASE_URL`
 - `RATE_LIMITS_ENABLED` is `false`
+- `SMTP_HOST` is missing (confirmation and password reset emails must really be sent)
 - `CORS_ORIGINS`, `FRONTEND_URL` or `PUBLIC_API_URL` is not an `https://` address, or points at localhost (`CORS_ORIGINS` must not be `*`)
 - `PAYMENT_PROVIDER` is `fake` and `DEMO_MODE` is not `true`
 
@@ -190,6 +191,18 @@ Setting up a server, after the settings above are in place:
 | 4 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
 | 5 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
 
+### Email confirmation and password reset
+
+After signing up, travelers and companies get an email with a link to confirm their address. They can use the
+app right away, but a traveler must confirm before booking, and the admin can approve a company only once its
+email is confirmed. A banner offers to send the link again. Accounts created before this existed count as
+confirmed; seeded sample accounts and admins made with `create_admin` are confirmed.
+
+"Forgot your password?" on the sign-in page sends a reset link. The answer is the same whether or not the email
+has an account, at most 3 emails per address per hour. Links are single-use, stored only as hashes, and expire
+(confirmation 48 hours, reset 30 minutes). Without `SMTP_HOST` (development), emails and their links are printed
+in the API console; production requires `SMTP_HOST` and never logs an email's text.
+
 ### Rate limits
 
 Every limit is in `LIMITS` in `app/core/rate_limit.py`. Over a limit the API answers **429** with a `Retry-After`
@@ -202,6 +215,8 @@ no IPs or emails stored), so all workers and servers share them.
 | `register` | 10 per hour | IP |
 | `company-register` | 5 per hour | IP |
 | `refresh` | 60 per minute | IP |
+| `email-link` | 30 per hour | IP |
+| `password-forgot` | 10 per hour | IP |
 | `chat` | 20 per minute | user |
 | `chat-daily` | 300 per day | user |
 | `hotel-search` | 20 per minute | user |
@@ -215,6 +230,7 @@ no IPs or emails stored), so all workers and servers share them.
 | `booking` | 10 per hour | user |
 | `review` | 10 per hour | user |
 | `password-change` | 5 per hour | user |
+| `verify-email-resend` | 5 per hour | user |
 | `company-documents` | 10 per hour | user |
 | wrong passwords for one account | 10 per 15 minutes, then that account can't sign in until the window ends | email |
 

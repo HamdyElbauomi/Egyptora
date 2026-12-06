@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, confirm_email
 
 PDF = b"%PDF-1.4 license"
 
@@ -41,6 +41,7 @@ def company(client, admin):
             f"{API}/company/register", data=form, files={"license_file": ("l.pdf", PDF, "application/pdf")}
         )
         assert res.status_code == 201, res.text
+        confirm_email(form["email"])
         headers = {"Authorization": f"Bearer {res.json()['access_token']}"}
         company_id = res.json()["company"]["id"]
         if approve:

@@ -58,6 +58,8 @@ def conflict(message: str) -> HTTPException:
 
 
 def create_booking(db: Session, user: User, body: BookingIn) -> Booking:
+    if not user.email_verified:  # SEC-013: booking updates go to this address, so it must be real
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email address before booking")
     row = db.execute(
         select(Offer, Company)
         .join(Company, Company.id == Offer.company_id)

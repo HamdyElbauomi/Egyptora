@@ -36,6 +36,7 @@ class UserOut(BaseModel):
     email: EmailStr
     role: str
     language: str
+    email_verified: bool
 
 
 class UpdateMeIn(BaseModel):
@@ -43,3 +44,20 @@ class UpdateMeIn(BaseModel):
     language: Language | None = None
     current_password: Password | None = None
     new_password: NewPassword | None = None
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200, description="The token from the email link")
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200, description="The token from the email link")
+    new_password: NewPassword
+
+
+class AccountMessageOut(BaseModel):
+    detail: str

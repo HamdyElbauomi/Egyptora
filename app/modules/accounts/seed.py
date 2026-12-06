@@ -30,7 +30,13 @@ COMPANIES = [
 def _user(db: Session, email: str, name: str, role: str, password: str) -> User:
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, name=name, role=role, password_hash=hash_password(password))
+        user = User(
+            email=email,
+            name=name,
+            role=role,
+            password_hash=hash_password(password),
+            email_verified_at=datetime.now(UTC),  # sample accounts: their addresses are not real inboxes
+        )
         db.add(user)
         db.flush()
     return user

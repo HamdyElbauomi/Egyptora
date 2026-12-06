@@ -5,7 +5,7 @@ import pytest
 from app.core.database import SessionLocal
 from app.modules.companies.models import Review
 from app.modules.offers.models import Offer
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, confirm_email
 
 PDF = b"%PDF-1.4 test license"
 
@@ -23,7 +23,10 @@ def register(client, name, email, file=("license.pdf", PDF, "application/pdf")):
         "company_name": name,
         "license_no": "ETA-12345",
     }
-    return client.post(f"{API}/company/register", data=form, files={"license_file": file})
+    res = client.post(f"{API}/company/register", data=form, files={"license_file": file})
+    if res.status_code == 201:
+        confirm_email(email)  # the admin approves only confirmed emails (tested in test_email_links.py)
+    return res
 
 
 def company_headers(res):

@@ -6,6 +6,7 @@ import { RequireRole } from '@/auth/RequireRole'
 import { TravelerShell } from '@/components/layout/TravelerShell'
 import { ToastProvider } from '@/components/ui/Toast'
 import { AuthPage } from '@/features/auth/AuthPage'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from '@/features/auth/EmailLinkPages'
 import { NotFoundPage } from '@/features/NotFoundPage'
 import { BuildPage } from '@/features/plan/BuildPage'
 import { PlanProvider } from '@/features/plan/PlanContext'
@@ -66,6 +67,9 @@ export default function App() {
               <Route path="/" element={<WelcomePage />} />
               <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />
               <Route path="/sign-up" element={<AuthPage mode="sign-up" />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/shared/:token" element={<SharedTripPage />} />
               <Route path="/companies/:companyId" element={<CompanyPage />} />
 

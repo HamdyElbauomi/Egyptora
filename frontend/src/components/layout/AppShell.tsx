@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Logo } from '@/components/ui/Logo'
+import { VerifyEmailBanner } from './VerifyEmailBanner'
 
 export interface NavItem {
   to: string
@@ -38,6 +39,7 @@ export function AppShell({ nav, home, children, wide = false }: { nav: NavItem[]
           <AccountMenu />
         </div>
       </header>
+      <VerifyEmailBanner />
       {children ?? (
         <main className={wide ? '' : 'mx-auto max-w-[1440px] px-4 py-8 sm:px-12 lg:py-10'}>
           <Outlet />
