@@ -50,7 +50,7 @@ export function AppShell({ nav, home, children, wide = false }: { nav: NavItem[]
 }
 
 function AccountMenu() {
-  const { user, session, signOut } = useAuth()
+  const { user, session, signOut, signOutEverywhere } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -125,6 +125,17 @@ function AccountMenu() {
           >
             <Icon name="arrowL" size={18} />
             Sign out
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              void signOutEverywhere().then(() => navigate('/', { replace: true }))
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-ink-2 hover:bg-muted"
+          >
+            <Icon name="shield" size={18} />
+            Sign out on all devices
           </button>
         </div>
       )}

@@ -8,6 +8,7 @@ Owner: Person 1. Everyone uses these in their routers:
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -16,25 +17,41 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_token
-from app.modules.accounts.models import User
+from app.modules.accounts.models import User, UserSession
+from app.modules.accounts.sessions import ENDED, is_active
 
 bearer = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
+@dataclass
+class Auth:
+    user: User
+    session: UserSession
+
+
+def get_auth(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
-) -> User:
+) -> Auth:
+    """The signed-in user and their session (SEC-007): a token whose session was ended is refused."""
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
     try:
         payload = decode_token(creds.credentials, "access")
     except jwt.PyJWTError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
-    user = db.get(User, int(payload["sub"]))
+    user_id, sid = int(payload["sub"]), payload.get("sid")
+    session = db.get(UserSession, sid) if sid else None
+    if not is_active(session, user_id):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, ENDED)
+    user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
-    return user
+    return Auth(user=user, session=session)
+
+
+def get_current_user(auth: Auth = Depends(get_auth)) -> User:
+    return auth.user
 
 
 def require_role(*roles: str) -> Callable[..., User]:

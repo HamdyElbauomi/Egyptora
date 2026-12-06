@@ -10,9 +10,9 @@ from app.core.deps import require_role
 from app.core.limits import MAX_PASSWORD_BYTES, NewPassword
 from app.core.pagination import Page, PageParams, paginate_rows
 from app.core.rate_limit import by_ip, by_user
-from app.core.security import create_access_token, create_refresh_token, hash_password
+from app.core.security import hash_password
 from app.core.storage import delete_file, save_document
-from app.modules.accounts import links
+from app.modules.accounts import links, sessions
 from app.modules.accounts.models import User
 from app.modules.companies.models import Company
 from app.modules.companies.schemas import (
@@ -80,15 +80,11 @@ async def register_company(
     )
     db.add(company)
     token = links.issue(db, user, "verify_email")  # the admin approves only companies with a confirmed email
+    tokens = sessions.start(db, user)
     db.commit()
     db.refresh(company)
     links.send_verification(user, token)
-    return CompanyRegisteredOut(
-        access_token=create_access_token(user.id, user.role),
-        refresh_token=create_refresh_token(user.id, user.role),
-        role=user.role,
-        company=to_out(company),
-    )
+    return CompanyRegisteredOut(**tokens.model_dump(), company=to_out(company))
 
 
 @router.get("/me", response_model=CompanyOut)

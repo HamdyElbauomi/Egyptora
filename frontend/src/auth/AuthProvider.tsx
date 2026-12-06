@@ -9,6 +9,8 @@ interface AuthValue {
   signIn: (email: string, password: string) => Promise<Role>
   signUp: (name: string, email: string, password: string) => Promise<Role>
   signOut: () => void
+  /** signs out every device of the account, this one included */
+  signOutEverywhere: () => Promise<void>
   /** for flows that return tokens themselves, like company sign-up */
   adoptTokens: (tokens: Schemas['TokensOut']) => Role
 }
@@ -63,9 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     forgetAccountData(queryClient)
   }, [queryClient])
 
+  const signOutEverywhere = useCallback(async () => {
+    await api.POST('/api/v1/auth/logout-all').catch(() => undefined)
+    writeSession(null)
+    forgetAccountData(queryClient)
+  }, [queryClient])
+
   const value = useMemo(
-    () => ({ session, user: session ? me.data : undefined, signIn, signUp, signOut, adoptTokens }),
-    [session, me.data, signIn, signUp, signOut, adoptTokens],
+    () => ({ session, user: session ? me.data : undefined, signIn, signUp, signOut, signOutEverywhere, adoptTokens }),
+    [session, me.data, signIn, signUp, signOut, signOutEverywhere, adoptTokens],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
