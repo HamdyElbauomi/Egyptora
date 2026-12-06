@@ -1,5 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch'
-import { readSession, writeSession, type Role } from '@/auth/tokens'
+import { readSession, reloadSession, writeSession, type Role } from '@/auth/tokens'
 import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
@@ -8,17 +8,21 @@ export const api = createClient<paths>({ baseUrl: '' })
 
 let refreshing: Promise<boolean> | null = null
 
-/** Swaps the refresh token for a new pair. Concurrent 401s share one refresh call. */
+/** Swaps the refresh token for a new pair. Concurrent 401s share one refresh call.
+    Refresh tokens work once: if another tab swapped ours a moment earlier, use the pair it saved. */
 function refreshSession(): Promise<boolean> {
   const session = readSession()
   if (!session) return Promise.resolve(false)
+  const sent = session.refresh
   refreshing ??= fetch('/api/v1/auth/refresh', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh_token: session.refresh }),
+    body: JSON.stringify({ refresh_token: sent }),
   })
     .then(async (res) => {
       if (!res.ok) {
+        const now = reloadSession()
+        if (now && now.refresh !== sent) return true // another tab refreshed first
         writeSession(null)
         return false
       }

@@ -1,4 +1,4 @@
-"""Tables: users, account_tokens. Owner: Person 1."""
+"""Tables: users, account_tokens, user_sessions. Owner: Person 1."""
 
 from datetime import datetime
 
@@ -38,3 +38,20 @@ class AccountToken(IdMixin, CreatedAtMixin, Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserSession(CreatedAtMixin, Base):
+    """One signed-in device (SEC-007). Access and refresh tokens carry its id (sid); revoking the row ends the
+    session at once. The refresh token is single-use: each refresh stores the hash of the new token's id."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # random, in the tokens as "sid"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    refresh_jti_hash: Mapped[str] = mapped_column(String(64))  # the refresh token that may be used next
+    previous_jti_hash: Mapped[str | None] = mapped_column(String(64))  # the one it replaced
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoke_reason: Mapped[str | None] = mapped_column(String(30))

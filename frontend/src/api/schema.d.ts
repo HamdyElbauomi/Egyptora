@@ -58,7 +58,8 @@ export interface paths {
         /**
          * Refresh
          * @description Why: access tokens expire quickly for safety.
-         *     Then: the front end stays logged in without asking for the password again.
+         *     Then: the front end stays signed in without asking for the password again.
+         *     The refresh token works once: use the new one returned here. A used one coming back ends the session.
          */
         post: operations["refresh_api_v1_auth_refresh_post"];
         delete?: never;
@@ -78,11 +79,29 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Why: ends the session on shared devices.
-         *     TODO(Person 1): store revoked refresh tokens if we need server-side logout.
-         *     For now the client deletes its tokens.
+         * @description Why: ends the session on shared devices. Its access and refresh tokens stop working at once.
          */
         post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout Everywhere
+         * @description Why: a lost phone or a shared computer. Ends every session of the account, this one included.
+         */
+        post: operations["logout_everywhere_api_v1_auth_logout_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -109,7 +128,7 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Why: users change name, language or password.
+         * @description Why: users change name, language or password. A new password signs out every other device.
          */
         patch: operations["update_me_api_v1_me_patch"];
         trace?: never;
@@ -190,8 +209,8 @@ export interface paths {
         /**
          * Reset Password
          * @description Why: sets the new password from the reset link (400 if the link is wrong, used or expired).
-         *     Then: sign in with the new password. Opening the link also proves the email, so it counts as confirmed,
-         *     and the wrong-password lock on the account is lifted.
+         *     Then: sign in with the new password. Every existing session is signed out. Opening the link also proves the
+         *     email, so it counts as confirmed, and the wrong-password lock on the account is lifted.
          */
         post: operations["reset_password_api_v1_auth_password_reset_post"];
         delete?: never;
@@ -5525,6 +5544,24 @@ export interface operations {
         };
     };
     logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_everywhere_api_v1_auth_logout_all_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -23,18 +23,20 @@ def verify_password(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
-def _token(user_id: int, role: str, kind: str, lifetime: timedelta) -> str:
+def _token(user_id: int, role: str, kind: str, lifetime: timedelta, **claims: str) -> str:
     now = datetime.now(UTC)
-    payload = {"sub": str(user_id), "role": role, "type": kind, "iat": now, "exp": now + lifetime}
+    payload = {"sub": str(user_id), "role": role, "type": kind, "iat": now, "exp": now + lifetime, **claims}
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def create_access_token(user_id: int, role: str) -> str:
-    return _token(user_id, role, "access", timedelta(minutes=settings.access_token_minutes))
+def create_access_token(user_id: int, role: str, sid: str) -> str:
+    """sid: the session (app/modules/accounts/sessions.py). A token whose session is ended is refused."""
+    return _token(user_id, role, "access", timedelta(minutes=settings.access_token_minutes), sid=sid)
 
 
-def create_refresh_token(user_id: int, role: str) -> str:
-    return _token(user_id, role, "refresh", timedelta(days=settings.refresh_token_days))
+def create_refresh_token(user_id: int, role: str, sid: str, jti: str) -> str:
+    """jti: this refresh token's own id; it can be swapped for new tokens once."""
+    return _token(user_id, role, "refresh", timedelta(days=settings.refresh_token_days), sid=sid, jti=jti)
 
 
 def decode_token(token: str, expected_type: str) -> dict:

@@ -144,7 +144,9 @@ def test_reset_a_forgotten_password(client):
     old = client.post(f"{API}/auth/login", json={"email": email, "password": "password123"})
     new = client.post(f"{API}/auth/login", json={"email": email, "password": "brand-new-pass"})
     assert (old.status_code, new.status_code) == (401, 200)
-    assert me(client, headers)["email_verified"] is True  # the reset link proved the inbox too
+    assert client.get(f"{API}/me", headers=headers).status_code == 401  # signed out everywhere (SEC-007)
+    fresh = {"Authorization": f"Bearer {new.json()['access_token']}"}
+    assert me(client, fresh)["email_verified"] is True  # the reset link proved the inbox too
     again = client.post(f"{API}/auth/password/reset", json={"token": token, "new_password": "another-pass"})
     assert again.status_code == 400
 

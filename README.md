@@ -74,7 +74,7 @@ flowchart LR
 | --- | --- |
 | API | FastAPI, Pydantic v2 |
 | Database | PostgreSQL 16, SQLAlchemy 2.0, Alembic |
-| Auth | JWT (access + refresh tokens), role-based access |
+| Auth | JWT (access + refresh tokens) tied to a server-side session: sign-out, password changes and resets end sessions at once; refresh tokens work once and a replayed one ends its session |
 | AI | LLM agents, computer vision, NL-to-SQL, sentiment analysis |
 | Web app | React 19, Vite, TypeScript, Tailwind CSS, TanStack Query |
 | Quality | pytest, Ruff, Vitest, oxlint, GitHub Actions |
@@ -202,6 +202,17 @@ confirmed; seeded sample accounts and admins made with `create_admin` are confir
 has an account, at most 3 emails per address per hour. Links are single-use, stored only as hashes, and expire
 (confirmation 48 hours, reset 30 minutes). Without `SMTP_HOST` (development), emails and their links are printed
 in the API console; production requires `SMTP_HOST` and never logs an email's text.
+
+### Sessions
+
+Each sign-in starts a session stored in `user_sessions`; every access and refresh token carries its id, and every
+request checks that the session is still active. Signing out ends the session at once, on every server worker.
+"Sign out on all devices" (`POST /auth/logout-all`) ends all of them. Changing the password signs out the other
+devices; resetting it signs out all of them. A refresh token works once and is swapped for a new pair; if an old
+one comes back later (a copied token), the session ends for both copies. Two tabs refreshing at the same moment
+are fine: tabs share one session and pick up each other's new tokens. Sessions last as long as the refresh token
+(`REFRESH_TOKEN_DAYS`, 14 days by default); old rows are deleted now and then at sign-in. Tokens issued before this existed
+are refused, so everyone signs in once after the upgrade.
 
 ### Rate limits
 

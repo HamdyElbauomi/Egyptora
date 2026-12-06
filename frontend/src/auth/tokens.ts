@@ -34,6 +34,26 @@ export function writeSession(session: Session | null): void {
   listeners.forEach((fn) => fn())
 }
 
+/** What is saved now, even if another tab saved it a moment ago and its storage event hasn't arrived yet. */
+export function reloadSession(): Session | null {
+  memory = null
+  return readSession()
+}
+
+// Another tab signed in, out, or refreshed the tokens: take its session, so every tab uses the same one (FE-004).
+// A refresh token works only once (SEC-007), so a tab must never keep using one another tab has swapped.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY && e.key !== null) return
+    try {
+      memory = e.newValue ? (JSON.parse(e.newValue) as Session) : null
+    } catch {
+      memory = null
+    }
+    listeners.forEach((fn) => fn())
+  })
+}
+
 export function onSessionChange(fn: () => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)

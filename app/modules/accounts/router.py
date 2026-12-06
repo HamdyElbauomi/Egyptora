@@ -5,13 +5,12 @@ Already working, because every other person needs login and the role check from 
 
 from datetime import UTC, datetime
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import Auth, get_auth, get_current_user
 from app.core.rate_limit import (
     LIMITS,
     by_ip,
@@ -23,13 +22,10 @@ from app.core.rate_limit import (
     reset_email_allowed,
 )
 from app.core.security import (
-    create_access_token,
-    create_refresh_token,
-    decode_token,
     hash_password,
     verify_password,
 )
-from app.modules.accounts import links
+from app.modules.accounts import links, sessions
 from app.modules.accounts.models import User
 from app.modules.accounts.schemas import (
     AccountMessageOut,
@@ -45,14 +41,6 @@ from app.modules.accounts.schemas import (
 )
 
 router = APIRouter(tags=["T1 · Accounts"])
-
-
-def _tokens(user: User) -> TokensOut:
-    return TokensOut(
-        access_token=create_access_token(user.id, user.role),
-        refresh_token=create_refresh_token(user.id, user.role),
-        role=user.role,
-    )
 
 
 @router.post("/auth/register", response_model=TokensOut, status_code=201, dependencies=[Depends(by_ip("register"))])
@@ -71,10 +59,10 @@ def register(body: RegisterIn, db: Session = Depends(get_db)) -> TokensOut:
     db.add(user)
     db.flush()
     token = links.issue(db, user, "verify_email")
+    tokens = sessions.start(db, user)
     db.commit()
-    db.refresh(user)
     links.send_verification(user, token)
-    return _tokens(user)
+    return tokens
 
 
 @router.post("/auth/login", response_model=TokensOut, dependencies=[Depends(by_ip("login"))])
@@ -86,28 +74,31 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokensOut:
     if user is None or not verify_password(body.password, user.password_hash):
         record_login_failure(body.email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
-    return _tokens(user)
+    tokens = sessions.start(db, user)
+    db.commit()
+    return tokens
 
 
 @router.post("/auth/refresh", response_model=TokensOut, dependencies=[Depends(by_ip("refresh"))])
 def refresh(body: RefreshIn, db: Session = Depends(get_db)) -> TokensOut:
     """Why: access tokens expire quickly for safety.
-    Then: the front end stays logged in without asking for the password again."""
-    try:
-        payload = decode_token(body.refresh_token, "refresh")
-    except jwt.PyJWTError as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token") from exc
-    user = db.get(User, int(payload["sub"]))
-    if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
-    return _tokens(user)
+    Then: the front end stays signed in without asking for the password again.
+    The refresh token works once: use the new one returned here. A used one coming back ends the session."""
+    return sessions.refresh(db, body.refresh_token)
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(_: User = Depends(get_current_user)) -> None:
-    """Why: ends the session on shared devices.
-    TODO(Person 1): store revoked refresh tokens if we need server-side logout.
-    For now the client deletes its tokens."""
+def logout(auth: Auth = Depends(get_auth), db: Session = Depends(get_db)) -> None:
+    """Why: ends the session on shared devices. Its access and refresh tokens stop working at once."""
+    sessions.revoke(db, auth.session.id, "logout")
+    db.commit()
+
+
+@router.post("/auth/logout-all", status_code=204)
+def logout_everywhere(auth: Auth = Depends(get_auth), db: Session = Depends(get_db)) -> None:
+    """Why: a lost phone or a shared computer. Ends every session of the account, this one included."""
+    sessions.revoke_all(db, auth.user.id, "logout_all")
+    db.commit()
 
 
 @router.get("/me", response_model=UserOut)
@@ -118,8 +109,9 @@ def me(user: User = Depends(get_current_user)) -> User:
 
 
 @router.patch("/me", response_model=UserOut)
-def update_me(body: UpdateMeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
-    """Why: users change name, language or password."""
+def update_me(body: UpdateMeIn, auth: Auth = Depends(get_auth), db: Session = Depends(get_db)) -> User:
+    """Why: users change name, language or password. A new password signs out every other device."""
+    user = auth.user
     if body.name is not None:
         user.name = body.name
     if body.language is not None:
@@ -129,6 +121,7 @@ def update_me(body: UpdateMeIn, user: User = Depends(get_current_user), db: Sess
         if not body.current_password or not verify_password(body.current_password, user.password_hash):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is wrong")
         user.password_hash = hash_password(body.new_password)
+        sessions.revoke_all(db, user.id, "password_change", keep=auth.session.id)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -191,12 +184,13 @@ def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)) -> Ac
 @router.post("/auth/password/reset", response_model=AccountMessageOut, dependencies=[Depends(by_ip("email-link"))])
 def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)) -> AccountMessageOut:
     """Why: sets the new password from the reset link (400 if the link is wrong, used or expired).
-    Then: sign in with the new password. Opening the link also proves the email, so it counts as confirmed,
-    and the wrong-password lock on the account is lifted."""
+    Then: sign in with the new password. Every existing session is signed out. Opening the link also proves the
+    email, so it counts as confirmed, and the wrong-password lock on the account is lifted."""
     user = links.consume(db, body.token, "reset_password")
     user.password_hash = hash_password(body.new_password)
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
+    sessions.revoke_all(db, user.id, "password_reset")  # whoever had the old password is signed out
     db.commit()
     clear_login_failures(user.email)
     return AccountMessageOut(detail="Your password is changed. You can sign in with it now.")
