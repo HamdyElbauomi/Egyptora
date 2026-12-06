@@ -38,7 +38,7 @@ os.environ["EXPOSE_AI_ROUTES"] = "true"  # mounted (admin-only) so tests can che
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="egyptora-uploads-")
 
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import func, text  # noqa: E402
 
 import app.models  # noqa: E402,F401
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
@@ -77,6 +77,18 @@ def client():
     return TestClient(app)
 
 
+def confirm_email(email: str) -> None:
+    """Marks the account's email as confirmed, as the link in the confirmation email would (tested in
+    test_email_links.py). Booking and company approval need it."""
+    from app.modules.accounts.models import User
+
+    with SessionLocal() as s:
+        user = s.query(User).filter_by(email=email.lower()).one()
+        if user.email_verified_at is None:
+            user.email_verified_at = func.now()
+            s.commit()
+
+
 def auth_header(client: TestClient, email: str, role: str = "traveler") -> dict:
     """Register (or log in) a user and return an Authorization header. Changes role directly in the DB."""
     from app.modules.accounts.models import User
@@ -84,6 +96,8 @@ def auth_header(client: TestClient, email: str, role: str = "traveler") -> dict:
     res = client.post(f"{API}/auth/register", json={"name": "Test", "email": email, "password": "password123"})
     if res.status_code == 409:
         res = client.post(f"{API}/auth/login", json={"email": email, "password": "password123"})
+    else:
+        confirm_email(email)
     if role != "traveler":
         with SessionLocal() as s:
             user = s.query(User).filter_by(email=email).one()

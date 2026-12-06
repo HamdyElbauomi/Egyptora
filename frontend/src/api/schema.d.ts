@@ -16,7 +16,7 @@ export interface paths {
         /**
          * Register
          * @description Why: a traveler needs an account to save trips and chat history.
-         *     Then: login, and every trip gets a user_id.
+         *     Then: the account works right away, and an email asks to confirm the address (needed before booking).
          */
         post: operations["register_api_v1_auth_register_post"];
         delete?: never;
@@ -112,6 +112,92 @@ export interface paths {
          * @description Why: users change name, language or password.
          */
         patch: operations["update_me_api_v1_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Email
+         * @description Why: proves the account owns its email address; bookings and company approval need it.
+         *     The token comes from the link in the confirmation email; it works once, for 48 hours (400 otherwise).
+         *     No login needed: the link may be opened on another device.
+         */
+        post: operations["verify_email_api_v1_auth_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Verification
+         * @description Why: the first email got lost or expired. Sends a new link; earlier links stop working. 409 if confirmed.
+         */
+        post: operations["resend_verification_api_v1_me_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Why: a traveler or company who forgot the password gets a reset link by email (valid 30 minutes, once).
+         *     The answer is the same whether or not the email has an account, so it can't be used to find accounts;
+         *     at most 3 emails per address per hour.
+         */
+        post: operations["forgot_password_api_v1_auth_password_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description Why: sets the new password from the reset link (400 if the link is wrong, used or expired).
+         *     Then: sign in with the new password. Opening the link also proves the email, so it counts as confirmed,
+         *     and the wrong-password lock on the account is lifted.
+         */
+        post: operations["reset_password_api_v1_auth_password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/company/register": {
@@ -2309,6 +2395,11 @@ export interface components {
             /** Chat Keep Rate */
             chat_keep_rate: number | null;
         };
+        /** AccountMessageOut */
+        AccountMessageOut: {
+            /** Detail */
+            detail: string;
+        };
         /** AddItemIn */
         AddItemIn: {
             /** Place Id */
@@ -3469,6 +3560,14 @@ export interface components {
              */
             reason: string;
         };
+        /** ForgotPasswordIn */
+        ForgotPasswordIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
         /** GenerateTripIn */
         GenerateTripIn: {
             /** Interest Ids */
@@ -4622,6 +4721,16 @@ export interface components {
              */
             item_ids: number[];
         };
+        /** ResetPasswordIn */
+        ResetPasswordIn: {
+            /**
+             * Token
+             * @description The token from the email link
+             */
+            token: string;
+            /** New Password */
+            new_password: string;
+        };
         /** ReviewAddedOut */
         ReviewAddedOut: {
             review: components["schemas"]["ReviewOut"];
@@ -5007,6 +5116,14 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** TokenIn */
+        TokenIn: {
+            /**
+             * Token
+             * @description The token from the email link
+             */
+            token: string;
+        };
         /** TokensOut */
         TokensOut: {
             /** Access Token */
@@ -5242,6 +5359,8 @@ export interface components {
             role: string;
             /** Language */
             language: string;
+            /** Email Verified */
+            email_verified: boolean;
         };
         /** UserStats */
         UserStats: {
@@ -5463,6 +5582,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_email_api_v1_auth_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_verification_api_v1_me_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMessageOut"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_password_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMessageOut"];
                 };
             };
             /** @description Validation Error */

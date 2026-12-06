@@ -28,7 +28,7 @@ def production_ai(monkeypatch):
 def test_production_still_refuses_ai_mock():
     prod = dict(
         environment="prod", jwt_secret="x" * 48, rate_limits_enabled=True, expose_ai_routes=False,
-        payment_provider="fake", demo_mode=True,
+        smtp_host="smtp.example.com", payment_provider="fake", demo_mode=True,
         database_url="postgresql+psycopg://app:placeholder@db.internal/egyptora",
         readonly_database_url="postgresql+psycopg://ai_reader:placeholder@db.internal/egyptora",
         cors_origins=["https://e.example"], frontend_url="https://e.example", public_api_url="https://api.e.example",

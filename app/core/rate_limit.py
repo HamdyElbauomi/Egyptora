@@ -64,6 +64,8 @@ LIMITS: dict[str, Limit] = {
         Limit("register", 10, HOUR, "ip", "Too many new accounts from this network"),
         Limit("company-register", 5, HOUR, "ip", "Too many company applications from this network"),
         Limit("refresh", 60, MINUTE, "ip", "Too many session refreshes"),
+        Limit("email-link", 30, HOUR, "ip", "Too many attempts with email links"),
+        Limit("password-forgot", 10, HOUR, "ip", "Too many password reset requests"),
         # signed-in users: features that call the AI, per minute and per day
         Limit("chat", 20, MINUTE, "user", "You're sending messages too fast"),
         Limit("chat-daily", 300, DAY, "user", "You've reached today's chat limit"),
@@ -79,6 +81,7 @@ LIMITS: dict[str, Limit] = {
         Limit("booking", 10, HOUR, "user", "Too many booking requests"),
         Limit("review", 10, HOUR, "user", "Too many reviews"),
         Limit("password-change", 5, HOUR, "user", "Too many password changes"),
+        Limit("verify-email-resend", 5, HOUR, "user", "Too many confirmation emails"),
         Limit("company-documents", 10, HOUR, "user", "Too many document uploads"),
     ]
 }
@@ -181,3 +184,19 @@ def check_login_lock(email: str) -> None:
 def record_login_failure(email: str) -> None:
     if settings.rate_limits_enabled:
         hit(_login_key(email), LOGIN_LOCK_SECONDS)
+
+
+def clear_login_failures(email: str) -> None:
+    """After a password reset the account owner is back in: forget the wrong passwords counted so far."""
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM rate_limit_hits WHERE key = :key"), {"key": _login_key(email)})
+
+
+RESET_EMAILS_PER_ADDRESS = 3  # per hour; more requests get the same answer but no email
+
+
+def reset_email_allowed(email: str) -> bool:
+    """Silently caps reset emails to one address, so nobody can flood an inbox. Always true when limits are off."""
+    if not settings.rate_limits_enabled:
+        return True
+    return hit(_key("password-forgot-email", email.strip().lower()), HOUR) <= RESET_EMAILS_PER_ADDRESS

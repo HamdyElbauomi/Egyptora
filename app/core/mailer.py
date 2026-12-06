@@ -1,7 +1,9 @@
-"""Email for booking updates. Owner: Person 1 (shared).
+"""Email: booking updates, email confirmation and password reset links. Owner: Person 1 (shared).
 
 Without SMTP_HOST in .env, emails are written to the log (and kept in `outbox` for tests), so nothing breaks
-in dev. Sending never raises: a mail server problem is logged and the request that triggered it still succeeds.
+in dev: the confirmation and reset links can be copied from there. Production requires SMTP_HOST, never logs
+an email's text (it holds reset links and personal data) and keeps no outbox. Sending never raises: a mail
+server problem is logged and the request that triggered it still succeeds.
 """
 
 import logging
@@ -28,9 +30,15 @@ outbox: deque[Mail] = deque(maxlen=100)  # the latest emails, newest last (handy
 def send_email(to: str | None, subject: str, body: str) -> None:
     if not to:
         return
-    outbox.append(Mail(to, subject, body))
+    production = settings.environment == "prod"
+    if not production:
+        outbox.append(Mail(to, subject, body))
     if not settings.smtp_host:
-        log.info("email (not sent, no SMTP_HOST) to=%s subject=%s\n%s", to, subject, body)
+        if production:  # can't happen after the startup check; never log a reset link
+            log.warning("email not sent, no SMTP_HOST: %s", subject)
+            return
+        # development only: shown as a warning so the confirmation and reset links are visible in the console
+        log.warning("email (not sent, no SMTP_HOST) to=%s subject=%s\n%s", to, subject, body)
         return
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = settings.mail_from, to, subject
@@ -42,4 +50,4 @@ def send_email(to: str | None, subject: str, body: str) -> None:
                 smtp.login(settings.smtp_user, settings.smtp_password or "")
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as exc:
-        log.warning("could not send email to %s: %s", to, exc)
+        log.warning("could not send email (%s) to a %s address: %s", subject, to.rsplit("@", 1)[-1], exc)
