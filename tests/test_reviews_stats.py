@@ -7,10 +7,11 @@ from datetime import date, timedelta
 
 from sqlalchemy import text
 
+from app.core import clock
 from tests.conftest import API, auth_header
 from tests.test_trips import admin, generate, make_company, me, uid, world  # pytest fixtures
 
-SOON = date.today() + timedelta(days=20)
+SOON = clock.today() + timedelta(days=20)
 
 
 def company_id(client, headers):
@@ -40,7 +41,7 @@ def finished_stay(client, db, traveler, seller, offer_id, ended_days_ago=1, unti
         payment = client.post(f"{API}/bookings/{b['id']}/pay", headers=traveler).json()
         done = client.post(f"{API}/payments/{payment['id']}/fake-complete", json={"success": True}, headers=traveler)
         assert done.status_code == 200, done.text
-    check_in = date.today() - timedelta(days=2 + ended_days_ago)
+    check_in = clock.today() - timedelta(days=2 + ended_days_ago)
     db.execute(text("UPDATE bookings SET check_in = :d WHERE id = :id"), {"d": check_in, "id": b["id"]})
     db.commit()
     return b

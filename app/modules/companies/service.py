@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.sentiment import complaints_of
+from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.companies.models import Company, Review
 from app.modules.companies.schemas import (
@@ -123,7 +124,7 @@ def reviewable_booking(db: Session, user_id: int, company_id: int, booking_id: i
     Raises 403 (no such stay) or 409 (already reviewed)."""
     from app.modules.bookings.models import Booking  # local import: bookings depends on companies
 
-    today = today or date.today()
+    today = today or clock.today()
     if booking_id is not None:
         booking = db.get(Booking, booking_id)
         if booking is None or booking.user_id != user_id or booking.company_id != company_id:

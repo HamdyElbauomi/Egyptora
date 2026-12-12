@@ -6,13 +6,13 @@ but reading the dashboard and alerts works in any state.
 
 import csv
 import io
-from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams
@@ -166,7 +166,7 @@ def resume_offer(offer_id: int, user: User = Depends(company_role), db: Session 
     offer = get_own_offer(db, approved_company_of(db, user), offer_id)
     if offer.status != "paused":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Only paused offers can be resumed (this one is {offer.status})")
-    if offer.valid_to and offer.valid_to < date.today():
+    if offer.valid_to and offer.valid_to < clock.today():
         raise HTTPException(status.HTTP_409_CONFLICT, "This offer has expired; update valid_to first")
     offer.status = "active"
     db.flush()

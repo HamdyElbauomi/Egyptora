@@ -5,11 +5,12 @@ Built with the same generate_trip() the app uses, so it shows real places and th
 It is shared at /shared/sample, which the Welcome screen's "See a sample trip" button opens.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.catalog.models import City, Interest
 from app.modules.trips.models import Trip
@@ -36,7 +37,7 @@ def seed(db: Session) -> None:
         budget_level="mid",
         budget_total=15000,
         days=4,
-        start_date=date.today() + timedelta(days=30),
+        start_date=clock.today() + timedelta(days=30),
         city_ids=[cities["Cairo & Giza"], cities["Luxor"]],
     )
     share_sample(db, generate_trip(db, user, body))

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.core import mailer
+from app.core import clock, mailer
 from app.core.config import settings
 from app.modules.payments import providers
 from app.modules.payments.providers import paymob_signature
@@ -12,7 +12,7 @@ from tests.conftest import API, auth_header
 from tests.test_offers import PDF, company, hotel, offer  # noqa: F401  pytest fixtures and helper
 from tests.test_trips import admin, uid  # noqa: F401  pytest fixtures
 
-SOON = date.today() + timedelta(days=20)
+SOON = clock.today() + timedelta(days=20)
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_request_copies_price_and_policy(client, stay):
 
 
 def test_request_validation(client, stay):
-    assert book(client, stay, check_in=(date.today() - timedelta(days=1)).isoformat()).status_code == 400
+    assert book(client, stay, check_in=(clock.today() - timedelta(days=1)).isoformat()).status_code == 400
     assert book(client, stay, nights=0).status_code == 422
     assert book(client, stay, trip_id=999999).status_code == 400
     assert client.post(f"{API}/company/offers/{stay['offer']['id']}/pause", headers=stay["seller"]).status_code == 200
@@ -138,9 +138,9 @@ def test_cancel_paid_refunds_until_the_deadline(client, stay, db):
     assert res.status_code == 200 and res.json()["status"] == "cancelled"
     assert [p["status"] for p in res.json()["payments"]] == ["refunded"]
 
-    late = confirmed(client, stay, check_in=(date.today() + timedelta(days=2)).isoformat())
+    late = confirmed(client, stay, check_in=(clock.today() + timedelta(days=2)).isoformat())
     pay(client, stay, late["id"])
-    assert late["free_cancellation_until"] < date.today().isoformat()
+    assert late["free_cancellation_until"] < clock.today().isoformat()
     assert client.post(f"{API}/bookings/{late['id']}/cancel", json={}, headers=stay["me"]).status_code == 409
     res = client.post(f"{API}/bookings/{late['id']}/cancel", json={"accept_no_refund": True}, headers=stay["me"])
     assert res.status_code == 200 and [p["status"] for p in res.json()["payments"]] == ["succeeded"]
@@ -148,7 +148,7 @@ def test_cancel_paid_refunds_until_the_deadline(client, stay, db):
     started = confirmed(client, stay)
     pay(client, stay, started["id"])
     row = db.get(Booking, started["id"])
-    row.check_in = date.today()
+    row.check_in = clock.today()
     db.commit()
     assert client.post(f"{API}/bookings/{started['id']}/cancel", json={"accept_no_refund": True},
                        headers=stay["me"]).status_code == 409  # fmt: skip

@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.mailer import send_email
 from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
@@ -35,7 +36,7 @@ def free_cancellation_until(booking: Booking) -> date | None:
 
 def is_refundable(booking: Booking, today: date | None = None) -> bool:
     until = free_cancellation_until(booking)
-    return until is not None and (today or date.today()) <= until
+    return until is not None and (today or clock.today()) <= until
 
 
 def get_own_booking(db: Session, user: User, booking_id: int) -> Booking:
@@ -68,7 +69,7 @@ def create_booking(db: Session, user: User, body: BookingIn) -> Booking:
     if row is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This offer is not available any more")
     offer, company = row
-    if body.check_in < date.today():
+    if body.check_in < clock.today():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Check-in can't be in the past")
     last_night = body.check_in + timedelta(days=body.nights - 1)
     if offer.valid_from and body.check_in < offer.valid_from:
@@ -123,7 +124,7 @@ def cancel(db: Session, booking: Booking, reason: str | None, accept_no_refund: 
 
     if booking.status not in (*OPEN, "paid"):
         raise conflict(f"Booking is already {booking.status}")
-    if booking.check_in <= date.today() and booking.status == "paid":
+    if booking.check_in <= clock.today() and booking.status == "paid":
         raise conflict("The stay has started; contact the company to change it")
     refunded = False
     if booking.status == "paid":
@@ -185,7 +186,7 @@ def to_booking_out(db: Session, booking: Booking) -> BookingOut:
             for p in payments
         ],
         can_pay=booking.status == "confirmed",
-        can_cancel=booking.status in OPEN or (booking.status == "paid" and booking.check_in > date.today()),
+        can_cancel=booking.status in OPEN or (booking.status == "paid" and booking.check_in > clock.today()),
     )
 
 
