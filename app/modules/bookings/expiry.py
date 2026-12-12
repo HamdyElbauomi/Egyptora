@@ -50,7 +50,7 @@ def expire_if_due(booking: Booking) -> bool:
     due = deadline(booking)
     if due is None or clock.now() < due:
         return False
-    booking.status, booking.cancelled_at = "expired", clock.now()
+    booking.status, booking.cancelled_at, booking.cancelled_by = "expired", clock.now(), "system"
     if booking.check_in < clock.today():
         booking.cancel_reason = STAY_PASSED
     else:
@@ -71,6 +71,7 @@ def expire_overdue(db: Session) -> list[int]:
             .values(
                 status="expired",
                 cancelled_at=now,
+                cancelled_by="system",
                 cancel_reason=case((stay_passed, STAY_PASSED), (no_answer, NO_ANSWER), else_=NOT_PAID),
             )
             .returning(Booking.id)

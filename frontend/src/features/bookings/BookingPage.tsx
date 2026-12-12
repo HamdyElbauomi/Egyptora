@@ -90,6 +90,12 @@ function BookingView({ booking: b }: { booking: Booking }) {
             )}
             {b.reject_reason && <span className="mt-1 block text-ink-2">Reason: {b.reject_reason}</span>}
             {b.status === 'expired' && b.cancel_reason && <span className="mt-1 block text-ink-2">{b.cancel_reason}.</span>}
+            {b.status === 'cancelled' && (b.cancelled_by === 'company' || b.cancelled_by === 'admin') && (
+              <span className="mt-1 block text-ink-2">
+                {b.cancelled_by === 'company' ? b.company_name : 'The Egyptora team'} cancelled it
+                {b.cancel_reason ? `: ${b.cancel_reason}` : ''}.{b.paid_at ? ' Your payment is refunded in full.' : ''}
+              </span>
+            )}
           </p>
           {canReview && (
             <p className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 text-[15px]">

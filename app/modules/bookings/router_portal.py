@@ -10,8 +10,15 @@ from app.core.pagination import Page, PageParams, paginate
 from app.modules.accounts.models import User
 from app.modules.bookings.expiry import expire_first
 from app.modules.bookings.models import Booking
-from app.modules.bookings.schemas import BookingOut, BookingStatus, RejectIn
-from app.modules.bookings.service import confirm, get_company_booking, notify, reject, to_booking_out
+from app.modules.bookings.schemas import BookingOut, BookingStatus, RejectIn, StaffCancelIn
+from app.modules.bookings.service import (
+    cancel_by_staff,
+    confirm,
+    get_company_booking,
+    notify,
+    reject,
+    to_booking_out,
+)
 from app.modules.companies.service import company_of
 from app.modules.offers.service import approved_company_of
 
@@ -53,7 +60,22 @@ def reject_booking(
     """Why: no room on these dates (or another reason the traveler should read). Works until the booking is paid.
     Then: the traveler gets an email with the reason and can book another company's offer."""
     booking = get_company_booking(db, company_of(db, user), booking_id, lock=True)
-    reject(booking, body.reason)
+    reject(booking, body.reason, by=user)
     db.commit()
     notify(db, booking, "rejected")
+    return to_booking_out(db, booking)
+
+
+@router.post("/{booking_id}/cancel", response_model=BookingOut)
+def cancel_paid_booking(
+    booking_id: int, body: StaffCancelIn, user: User = Depends(company_role), db: Session = Depends(get_db)
+) -> BookingOut:
+    """Why: the hotel can't host a paid booking after all (overbooked, closed for repairs). BL-003.
+    Effect: the booking is cancelled and the traveler is refunded in full, whatever the cancellation policy, and
+    gets an email with your reason. Only paid bookings, until the stay ends (unpaid ones: use reject); 502 and no
+    change if the payment provider refuses the refund."""
+    booking = get_company_booking(db, company_of(db, user), booking_id, lock=True)
+    cancel_by_staff(db, booking, body.reason, user, "company")
+    db.commit()
+    notify(db, booking, "cancelled_by_company")
     return to_booking_out(db, booking)
