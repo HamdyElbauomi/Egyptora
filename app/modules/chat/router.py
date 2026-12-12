@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.chat_agent import chat
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.deps import require_role
 from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
@@ -50,9 +50,10 @@ def send_message(
     trip = get_own_trip(db, user, trip_id)
     agent_in = service.build_agent_input(db, to_trip_out(db, trip).model_dump(mode="json"), trip.id, body.content)
 
+    release_connection(db)  # PERF-002: no database connection held while the model thinks
+    out = chat(agent_in)
     question = ChatMessage(trip_id=trip.id, role="user", content=body.content)
     db.add(question)
-    out = chat(agent_in)
     answer = ChatMessage(trip_id=trip.id, role="assistant", content=out.reply)
     db.add(answer)
     db.flush()

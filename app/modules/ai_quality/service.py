@@ -24,6 +24,7 @@ from sqlglot.errors import SqlglotError
 
 from app.ai.nl2sql import ALLOWED_TABLES, CityRef, NL2SQLIn, to_sql
 from app.core.config import settings
+from app.core.database import release_connection
 from app.modules.ai_quality.models import NLQuery, TrainingExample
 from app.modules.catalog.models import City
 from app.modules.hotels.models import Hotel
@@ -136,10 +137,12 @@ def search(db: Session, user_id: int | None, question: str, city_id: int | None)
     """Runs the whole pipeline and logs it. Returns (NLQuery, cards, understood)."""
     started = time.perf_counter()
     cities = [CityRef(id=i, name=n) for i, n in db.execute(select(City.id, City.name)).all()]
+    examples = training_examples(db)
+    release_connection(db)  # PERF-002: no database connection held while the model writes the SQL
     log = NLQuery(user_id=user_id, question=question)
     understood, cards = None, []
     try:
-        out = to_sql(NL2SQLIn(question=question, city_id=city_id, cities=cities, examples=training_examples(db)))
+        out = to_sql(NL2SQLIn(question=question, city_id=city_id, cities=cities, examples=examples))
         log.generated_sql = out.sql
         understood = out.understood
         rows = run_readonly(out.sql)

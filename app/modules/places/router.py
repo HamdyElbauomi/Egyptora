@@ -9,7 +9,7 @@ from app.ai.place_qa import ask
 from app.ai.rag.retrieve import retrieve
 from app.ai.recognizer import known_monuments, recognize
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate_rows
 from app.core.rate_limit import by_user
@@ -127,5 +127,6 @@ def ask_about_place(
     passages = retrieve(db, body.question, place_ids=[place.id], k=4).hits
     # nothing matched by words (e.g. an Arabic question without embeddings): give the model all the notes
     notes = " ".join(h.text.split("): ", 1)[-1] for h in passages) if passages else place.verified_info
+    release_connection(db)  # PERF-002: no database connection held while the model answers
     out = ask(QaIn(question=body.question, place_name=place.name, verified_info=notes))
     return AnswerOut(answer=out.answer, grounded=out.grounded, source_url=place.source_url if out.grounded else None)

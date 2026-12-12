@@ -133,6 +133,7 @@ Settings are read from environment variables or `.env`:
 | `LLM_TIMEOUT_SECONDS` | Longest wait for one model answer; then the rule-based version answers (AI-002) | `12` |
 | `LLM_RETRIES` | Extra tries after a 429, 502–504 or refused connection (a timeout is not retried) | `1` |
 | `LLM_BREAKER_FAILURES` / `LLM_BREAKER_SECONDS` | After this many provider failures in a row, skip the model for this long and answer with the rules at once | `3` / `30` |
+| `LLM_MAX_CONCURRENT` / `LLM_QUEUE_SECONDS` | Model calls running at once per worker; a request that can't get a slot within this time answers with the rules, so slow models can't take every worker thread (PERF-002) | `8` / `1` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 

@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     llm_retries: int = 1
     llm_breaker_failures: int = 3
     llm_breaker_seconds: float = 30.0
+    # PERF-002: at most this many model calls at once per worker process. A request that can't get a slot within
+    # llm_queue_seconds answers with the rules, so slow model calls can't take every worker thread.
+    llm_max_concurrent: int = 8
+    llm_queue_seconds: float = 1.0
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False

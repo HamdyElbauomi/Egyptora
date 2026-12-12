@@ -67,16 +67,50 @@ class CircuitBreaker:
                     "LLM failed %s times in a row: skipping it for %s s", self.failures, settings.llm_breaker_seconds
                 )
 
+    def give_back_trial(self) -> None:
+        """A trial call that never reached the provider (no free slot) gives the trial back."""
+        with self._lock:
+            self.trial_running = False
+
     def reset(self) -> None:
         self.succeeded()
 
 
 breaker = CircuitBreaker()
 
+# PERF-002: model calls wait on the network for seconds while holding a worker thread. Only llm_max_concurrent of
+# them run at once (per process); the rest answer with the rules instead of filling the thread pool.
+_slots: threading.BoundedSemaphore | None = None
+_slots_size = 0
+_slots_lock = threading.Lock()
+
+
+def _model_slots() -> threading.BoundedSemaphore:
+    global _slots, _slots_size
+    with _slots_lock:
+        if _slots is None or _slots_size != settings.llm_max_concurrent:  # settings can change in tests
+            _slots, _slots_size = (
+                threading.BoundedSemaphore(max(settings.llm_max_concurrent, 1)),
+                settings.llm_max_concurrent,
+            )
+        return _slots
+
 
 def _post(path: str, body: dict, what: str) -> httpx.Response:
     """POST to the provider with the retry and the breaker. Returns a 200 response or raises LLMError."""
     breaker.before_call()
+    slots = _model_slots()
+    if not slots.acquire(timeout=settings.llm_queue_seconds):
+        breaker.give_back_trial()
+        log.warning("model busy: %s calls already waiting, answering with the rules", settings.llm_max_concurrent)
+        raise LLMError("the model is busy")
+    try:
+        return _post_now(path, body, what)
+    finally:
+        slots.release()
+
+
+def _post_now(path: str, body: dict, what: str) -> httpx.Response:
     url = f"{settings.llm_base_url.rstrip('/')}{path}"
     headers = {
         "Authorization": f"Bearer {settings.llm_api_key}",
