@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # AI-001: calls that may reach the model per day, whole site (0 = no cap). Past it the rules answer until
     # midnight Cairo time. Size it to the provider's plan (a free tier allows far fewer).
     llm_daily_limit: int = 1000
+    # DB-006: connections per worker process = db_pool_size + db_max_overflow (+ 2 for the hotel search's
+    # read-only user). Keep workers x instances x that under the database's max_connections (README).
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_timeout_seconds: float = 10.0  # waiting longer for a free connection fails the request
+    db_statement_timeout_ms: int = 15000  # any API query running longer is cancelled (0 = no limit)
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False

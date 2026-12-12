@@ -135,6 +135,9 @@ Settings are read from environment variables or `.env`:
 | `LLM_BREAKER_FAILURES` / `LLM_BREAKER_SECONDS` | After this many provider failures in a row, skip the model for this long and answer with the rules at once | `3` / `30` |
 | `LLM_MAX_CONCURRENT` / `LLM_QUEUE_SECONDS` | Model calls running at once per worker; a request that can't get a slot within this time answers with the rules, so slow models can't take every worker thread (PERF-002) | `8` / `1` |
 | `LLM_DAILY_LIMIT` | Model calls per day for the whole site (Cairo day); past it the rules answer until midnight. 0 = no cap. Size it to the provider's plan (AI-001) | `1000` |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Database connections per worker process (DB-006); see Connection budget | `5` / `5` |
+| `DB_POOL_TIMEOUT_SECONDS` | Longest wait for a free connection before the request fails | `10` |
+| `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
@@ -223,6 +226,14 @@ demo, not for real traffic. Before launch, pick models with a paid plan (or your
   answers with its rule-based version, so the app keeps working;
 - every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
   overview warns from 80% of the daily limit.
+
+### Connection budget
+
+Each API worker process opens at most `DB_POOL_SIZE + DB_MAX_OVERFLOW` connections (10 by default) plus 4 for
+the hotel search's read-only user. Keep `instances × workers per instance × 14` (plus a few for migrations and
+scripts) under the database's `max_connections` (`SHOW max_connections;`; on RDS it depends on the instance size).
+Example: 2 instances × 2 workers × 14 = 56. Lower the pool, or put RDS Proxy in front, if that doesn't fit.
+AI requests give their connection back while the model answers (PERF-002), so a small pool goes a long way.
 
 ### Booking deadlines
 
