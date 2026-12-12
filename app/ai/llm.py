@@ -3,11 +3,19 @@
 Every AI piece that uses it asks for a JSON object and validates what comes back. Anything unexpected
 (network error, timeout, rate limit, text that isn't the JSON asked for) raises LLMError, and the caller
 falls back to its rule-based version, so a model outage never breaks the app.
+
+AI-002: calls time out after LLM_TIMEOUT_SECONDS (12 s); errors that usually pass on a second try (429, 502-504,
+connection refused) are retried once after a short pause; a timeout is not retried (it would double the wait).
+A circuit breaker counts provider failures in a row: after LLM_BREAKER_FAILURES it opens for
+LLM_BREAKER_SECONDS, and every call raises LLMError at once without touching the network, so during an outage
+requests fall back to the rules immediately. After the pause one trial call decides: success closes it.
+A reply that isn't the JSON asked for is the model's fault, not the provider's, and doesn't count.
 """
 
 import json
 import logging
 import re
+import threading
 import time
 
 import httpx
@@ -19,6 +27,96 @@ log = logging.getLogger("egyptora.llm")
 
 class LLMError(Exception):
     pass
+
+
+RETRY_STATUSES = {429, 502, 503, 504}
+
+
+class CircuitBreaker:
+    """In-process breaker for the model provider (one per worker process; shared by chat, search, Q&A, scans)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.failures = 0
+        self.open_until = 0.0
+        self.trial_running = False
+
+    def before_call(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            if now < self.open_until:
+                raise LLMError("the model is paused after repeated failures")
+            if self.failures >= settings.llm_breaker_failures:
+                if self.trial_running:  # someone is already testing whether it's back
+                    raise LLMError("the model is paused after repeated failures")
+                self.trial_running = True
+
+    def succeeded(self) -> None:
+        with self._lock:
+            if self.failures >= settings.llm_breaker_failures:
+                log.warning("LLM back: closing the circuit breaker")
+            self.failures, self.open_until, self.trial_running = 0, 0.0, False
+
+    def failed(self) -> None:
+        with self._lock:
+            self.failures += 1
+            self.trial_running = False
+            if self.failures >= settings.llm_breaker_failures:
+                self.open_until = time.monotonic() + settings.llm_breaker_seconds
+                log.warning(
+                    "LLM failed %s times in a row: skipping it for %s s", self.failures, settings.llm_breaker_seconds
+                )
+
+    def reset(self) -> None:
+        self.succeeded()
+
+
+breaker = CircuitBreaker()
+
+
+def _post(path: str, body: dict, what: str) -> httpx.Response:
+    """POST to the provider with the retry and the breaker. Returns a 200 response or raises LLMError."""
+    breaker.before_call()
+    url = f"{settings.llm_base_url.rstrip('/')}{path}"
+    headers = {
+        "Authorization": f"Bearer {settings.llm_api_key}",
+        "X-Title": "Egyptora",  # OpenRouter shows this on its dashboard; other providers ignore it
+    }
+    attempts = 1 + max(settings.llm_retries, 0)
+    for attempt in range(1, attempts + 1):
+        try:
+            response = httpx.post(url, headers=headers, json=body, timeout=settings.llm_timeout_seconds)
+        except httpx.TimeoutException as exc:
+            breaker.failed()
+            raise LLMError(f"the {what} took longer than {settings.llm_timeout_seconds:g} s") from exc
+        except httpx.HTTPError as exc:
+            if attempt < attempts and isinstance(exc, httpx.ConnectError):
+                _pause(attempt, None)
+                continue
+            breaker.failed()
+            raise LLMError(f"could not reach the {what}: {exc.__class__.__name__}") from exc
+        if response.status_code == 200:
+            breaker.succeeded()
+            return response
+        if response.status_code in RETRY_STATUSES and attempt < attempts:
+            _pause(attempt, response.headers.get("retry-after"))
+            continue
+        if response.status_code in RETRY_STATUSES or response.status_code >= 500:
+            breaker.failed()  # the provider is struggling
+        else:
+            breaker.succeeded()  # a 4xx like 400 is our request's fault: the provider itself is up
+        log.warning("%s %s answered %s", what, body.get("model"), response.status_code)
+        raise LLMError(f"the {what} API answered {response.status_code}")
+    raise LLMError(f"the {what} API did not answer")  # not reached
+
+
+def _pause(attempt: int, retry_after: str | None) -> None:
+    """A short wait before the retry: Retry-After when the provider gives one (at most 2 s), else 0.5 s."""
+    try:
+        wait = float(retry_after) if retry_after else 0.5 * attempt
+    except ValueError:
+        wait = 0.5 * attempt
+    time.sleep(min(max(wait, 0.0), 2.0))
 
 
 def parse_json_object(text: str) -> dict:
@@ -48,31 +146,20 @@ def complete_json(system: str, user: str | list[dict], *, max_tokens: int = 900,
     if not settings.llm_api_key:
         raise LLMError("no LLM_API_KEY configured")
     started = time.perf_counter()
-    try:
-        response = httpx.post(
-            f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {settings.llm_api_key}",
-                # OpenRouter shows these on its dashboard; other providers ignore them
-                "X-Title": "Egyptora",
-            },
-            json={
-                "model": model,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "temperature": 0.2,
-                "max_tokens": max_tokens,
-                "response_format": {"type": "json_object"},
-                # OpenRouter's switch for thinking models; other providers ignore unknown fields
-                "reasoning": {"enabled": settings.llm_reasoning},
-            },
-            timeout=settings.llm_timeout_seconds,
-        )
-    except httpx.HTTPError as exc:
-        raise LLMError(f"could not reach the model: {exc.__class__.__name__}") from exc
+    response = _post(
+        "/chat/completions",
+        {
+            "model": model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0.2,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+            # OpenRouter's switch for thinking models; other providers ignore unknown fields
+            "reasoning": {"enabled": settings.llm_reasoning},
+        },
+        "model",
+    )
     elapsed = round((time.perf_counter() - started) * 1000)
-    if response.status_code != 200:
-        log.warning("LLM %s answered %s in %s ms", model, response.status_code, elapsed)
-        raise LLMError(f"the model API answered {response.status_code}")
     try:
         choice = response.json()["choices"][0]
         content = choice["message"]["content"] or ""
@@ -90,18 +177,7 @@ def embed(texts: list[str]) -> list[list[float]]:
         raise LLMError("no LLM_API_KEY configured")
     if not texts:
         return []
-    try:
-        response = httpx.post(
-            f"{settings.llm_base_url.rstrip('/')}/embeddings",
-            headers={"Authorization": f"Bearer {settings.llm_api_key}", "X-Title": "Egyptora"},
-            json={"model": settings.embedding_model, "input": texts},
-            timeout=settings.llm_timeout_seconds,
-        )
-    except httpx.HTTPError as exc:
-        raise LLMError(f"could not reach the embedding model: {exc.__class__.__name__}") from exc
-    if response.status_code != 200:
-        log.warning("embeddings %s answered %s", settings.embedding_model, response.status_code)
-        raise LLMError(f"the embedding API answered {response.status_code}")
+    response = _post("/embeddings", {"model": settings.embedding_model, "input": texts}, "embedding model")
     try:
         rows = sorted(response.json()["data"], key=lambda r: r["index"])
         vectors = [[float(x) for x in r["embedding"]] for r in rows]
