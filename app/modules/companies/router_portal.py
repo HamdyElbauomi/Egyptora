@@ -37,7 +37,7 @@ _website = TypeAdapter(HttpUrl)  # the same rule as PATCH /company/me (CompanyUp
     status_code=201,
     dependencies=[Depends(by_ip("company-register"))],
 )
-async def register_company(
+def register_company(
     license_file: UploadFile = File(..., description="Tourism license: PDF, JPEG, PNG or WebP, up to 10 MB"),
     owner_name: str = Form(..., min_length=2, max_length=120),
     email: str = Form(..., max_length=255),
@@ -74,7 +74,7 @@ async def register_company(
     user = User(name=owner_name, email=email, password_hash=hash_password(password), role="company")
     db.add(user)
     db.flush()
-    license_url = await save_document(license_file, f"companies/{user.id}")
+    license_url = save_document(license_file, f"companies/{user.id}")
     company = Company(
         owner_user_id=user.id,
         name=company_name.strip(),
@@ -116,7 +116,7 @@ def update_my_company(
 
 
 @router.post("/me/documents", response_model=CompanyOut, dependencies=[Depends(by_user("company-documents"))])
-async def upload_document(
+def upload_document(
     file: UploadFile = File(..., description="New license: PDF, JPEG, PNG or WebP, up to 10 MB"),
     user: User = Depends(company_role),
     db: Session = Depends(get_db),
@@ -125,7 +125,7 @@ async def upload_document(
     Effect: replaces the license file. A rejected company goes back to pending so the admin reviews it again.
     Then: the admin sees the new file in GET /admin/companies/{id}."""
     company = company_of(db, user)
-    new_url = await save_document(file, f"companies/{user.id}")
+    new_url = save_document(file, f"companies/{user.id}")
     old_url = company.license_doc_url
     company.license_doc_url = new_url
     if company.status == "rejected":

@@ -119,7 +119,7 @@ def delete_place(place_id: int, user: User = Depends(admin), db: Session = Depen
 
 
 @router.post("/places/{place_id}/images", response_model=list[PlaceImageOut], status_code=201)
-async def upload_place_images(
+def upload_place_images(
     place_id: int,
     files: list[UploadFile] = File(..., description="JPEG, PNG or WebP, up to 5 MB each, max 10 per upload"),
     user: User = Depends(admin),
@@ -133,7 +133,7 @@ async def upload_place_images(
     saved: list[str] = []
     try:
         for file in files:
-            saved.append(await save_image(file, f"places/{place_id}"))
+            saved.append(save_image(file, f"places/{place_id}"))
     except HTTPException:
         for url in saved:  # one bad file -> nothing is kept, so the upload is all or nothing
             delete_file(url)
