@@ -24,7 +24,7 @@ from sqlglot.errors import SqlglotError
 
 from app.ai.nl2sql import ALLOWED_TABLES, CityRef, NL2SQLIn, to_sql
 from app.core.config import settings
-from app.core.database import release_connection
+from app.core.database import engine_options, release_connection
 from app.modules.ai_quality.models import NLQuery, TrainingExample
 from app.modules.catalog.models import City
 from app.modules.hotels.models import Hotel
@@ -101,7 +101,8 @@ def check_sql(sql: str) -> str:
 @lru_cache
 def readonly_engine() -> Engine:
     # Production requires READONLY_DATABASE_URL (app/core/config.py); development may use the main connection.
-    return create_engine(settings.readonly_database_url or settings.database_url, pool_pre_ping=True)
+    # A small pool (2 + 2 per worker): searches are short, and every query also sets its own timeout below.
+    return create_engine(settings.readonly_database_url or settings.database_url, **engine_options(TIMEOUT_MS, 2, 2))
 
 
 def run_readonly(sql: str) -> list[dict]:
