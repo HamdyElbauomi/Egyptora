@@ -138,6 +138,7 @@ Settings are read from environment variables or `.env`:
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Database connections per worker process (DB-006); see Connection budget | `5` / `5` |
 | `DB_POOL_TIMEOUT_SECONDS` | Longest wait for a free connection before the request fails | `10` |
 | `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
+| `PUBLIC_CACHE_SECONDS` | How long each worker keeps `/landing`, `/cities` and `/interests` (also sent as `Cache-Control` for a CDN); admin and company changes clear it at once on that worker. 0 = off | `60` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
@@ -226,6 +227,25 @@ demo, not for real traffic. Before launch, pick models with a paid plan (or your
   answers with its rule-based version, so the app keeps working;
 - every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
   overview warns from 80% of the daily limit.
+
+### Performance and load testing
+
+Measured locally (2 vCPU container, PostgreSQL on the same machine, 20 clients, `python -m scripts.load_test`):
+
+| Endpoint | 1 worker, before PERF-001 | 1 worker, now |
+|---|---|---|
+| `GET /landing` | 117 req/s, p95 279 ms | ~1,000 req/s, p95 62 ms (cached; the load generator is the limit) |
+| `GET /cities`, `GET /interests` | 354 / 557 req/s | ~1,000 req/s (cached) |
+| `GET /hotels` | 222 req/s, p95 145 ms | same (not cached: filters vary) |
+| `POST /auth/login` | 8 req/s, p95 1.3 s | same |
+
+Sign-in is slow on purpose: bcrypt with cost 12 takes about a quarter of a second of CPU per attempt, which is
+what makes stolen password hashes hard to crack. Capacity for it grows with CPU cores (about 4 sign-ins per
+second per core), not with workers on the same core. Run one uvicorn worker per vCPU.
+
+Before launch, run the same script against staging from a machine near it, one endpoint at a time, and compare
+with the targets you agree on (a reasonable start: p95 under 300 ms for public pages and searches, under 1.5 s
+for sign-in, no errors). Never run it against production.
 
 ### Connection budget
 

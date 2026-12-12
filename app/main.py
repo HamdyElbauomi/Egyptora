@@ -1,6 +1,6 @@
 """FastAPI app: registers every router. Owner: Person 1 (shared — add your router here, nothing else)."""
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 import app.models  # noqa: F401  (loads every table so foreign keys resolve)
 from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
 from app.ai.rag import router as knowledge_admin
+from app.core import cache as public_cache
 from app.core.config import settings
 from app.core.deps import require_role
 from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
@@ -113,6 +114,18 @@ AI_TEST_ROUTERS = (sentiment, planner, chat_agent, recognizer, place_qa, nl2sql)
 if settings.expose_ai_routes:
     for ai in AI_TEST_ROUTERS:
         app.include_router(ai.router, prefix=API_PREFIX, dependencies=[Depends(require_role("admin"))])
+
+
+@app.middleware("http")
+async def clear_public_cache_after_changes(request: Request, call_next):
+    """PERF-001: an admin or company change (a new place, offer, ready-made trip...) shows on the public pages at
+    once in this process; other workers catch up within PUBLIC_CACHE_SECONDS."""
+    response = await call_next(request)
+    if request.method not in ("GET", "HEAD", "OPTIONS") and response.status_code < 400:
+        path = request.url.path
+        if path.startswith((f"{API_PREFIX}/admin", f"{API_PREFIX}/company")):
+            public_cache.clear()
+    return response
 
 
 @app.get("/health", tags=["Health"])

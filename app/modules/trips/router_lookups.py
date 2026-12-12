@@ -1,9 +1,10 @@
 """Feature T2 · Preferences lookups (public, no login needed)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_control, cached
 from app.core.database import get_db
 from app.modules.catalog.models import City, Interest
 from app.modules.catalog.schemas import CityCardOut, CityOut, CitySuggestion, InterestOut, SuggestOut
@@ -17,16 +18,25 @@ router = APIRouter(tags=["T2 · Preferences"])
 
 
 @router.get("/interests", response_model=list[InterestOut])
-def list_interests(db: Session = Depends(get_db)) -> list[Interest]:
+def list_interests(response: Response, db: Session = Depends(get_db)) -> list[InterestOut]:
     """Why: preference step 1 needs the list of interest chips.
-    Then: the chosen interest ids go into POST /trips/generate."""
-    return list(db.scalars(select(Interest).order_by(Interest.id)))
+    Then: the chosen interest ids go into POST /trips/generate. Cached for a minute (PERF-001)."""
+    response.headers["Cache-Control"] = cache_control()
+    return cached(
+        "interests",
+        lambda: [InterestOut.model_validate(i) for i in db.scalars(select(Interest).order_by(Interest.id))],
+    )
 
 
 @router.get("/cities", response_model=list[CityCardOut])
-def list_cities(db: Session = Depends(get_db)) -> list[CityCardOut]:
+def list_cities(response: Response, db: Session = Depends(get_db)) -> list[CityCardOut]:
     """Why: preference step 4 needs the destination cards, each with how many places it has.
-    Then: the chosen city ids go into POST /trips/generate."""
+    Then: the chosen city ids go into POST /trips/generate. Cached for a minute (PERF-001)."""
+    response.headers["Cache-Control"] = cache_control()
+    return cached("cities", lambda: city_cards(db))
+
+
+def city_cards(db: Session) -> list[CityCardOut]:
     places_count = select(Place.city_id, func.count(Place.id).label("n")).group_by(Place.city_id).subquery()
     rows = db.execute(
         select(City, func.coalesce(places_count.c.n, 0))
