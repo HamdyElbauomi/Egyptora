@@ -39,16 +39,25 @@ def is_refundable(booking: Booking, today: date | None = None) -> bool:
     return until is not None and (today or clock.today()) <= until
 
 
-def get_own_booking(db: Session, user: User, booking_id: int) -> Booking:
+def load_booking(db: Session, booking_id: int, *, lock: bool = False) -> Booking | None:
+    """lock=True before changing a booking's status (BE-003): the row stays locked until the commit, so a second
+    request for the same booking (company reject, traveler cancel, payment callback) waits and then sees the new
+    status instead of both passing their checks. Always lock the booking before its payments."""
+    if not lock:
+        return db.get(Booking, booking_id)
+    return db.get(Booking, booking_id, with_for_update=True, populate_existing=True)
+
+
+def get_own_booking(db: Session, user: User, booking_id: int, *, lock: bool = False) -> Booking:
     """Another traveler's booking looks exactly like a missing one (404)."""
-    booking = db.get(Booking, booking_id)
+    booking = load_booking(db, booking_id, lock=lock)
     if booking is None or booking.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Booking {booking_id} not found")
     return booking
 
 
-def get_company_booking(db: Session, company: Company, booking_id: int) -> Booking:
-    booking = db.get(Booking, booking_id)
+def get_company_booking(db: Session, company: Company, booking_id: int, *, lock: bool = False) -> Booking:
+    booking = load_booking(db, booking_id, lock=lock)
     if booking is None or booking.company_id != company.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Booking {booking_id} not found")
     return booking

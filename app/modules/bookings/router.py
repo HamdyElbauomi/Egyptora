@@ -58,7 +58,7 @@ def cancel_booking(
     A paid booking is refunded in full up to free_cancellation_until. After that date, or when the offer had no
     free cancellation, it answers 409 unless accept_no_refund=true (cancelled, no refund).
     409 once the stay has started. The company gets an email."""
-    booking = get_own_booking(db, user, booking_id)
+    booking = get_own_booking(db, user, booking_id, lock=True)
     cancel(db, booking, body.reason, body.accept_no_refund)
     db.commit()
     notify(db, booking, "cancelled")
