@@ -19,7 +19,7 @@ class NLQuery(IdMixin, CreatedAtMixin, Base):
     result_count: Mapped[int | None] = mapped_column(Integer)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     fixed_sql: Mapped[str | None] = mapped_column(Text)
-    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
 
 
 class TrainingExample(IdMixin, CreatedAtMixin, Base):
@@ -27,5 +27,5 @@ class TrainingExample(IdMixin, CreatedAtMixin, Base):
 
     question: Mapped[str] = mapped_column(Text)
     sql: Mapped[str] = mapped_column(Text)
-    source_query_id: Mapped[int | None] = mapped_column(ForeignKey("nl_queries.id", ondelete="SET NULL"))
-    added_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    source_query_id: Mapped[int | None] = mapped_column(ForeignKey("nl_queries.id", ondelete="SET NULL"), index=True)
+    added_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)

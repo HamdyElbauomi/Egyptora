@@ -44,7 +44,7 @@ class Company(IdMixin, CreatedAtMixin, Base):
         Enum(*COMPANY_STATUSES, name="company_status"), default="pending", server_default="pending"
     )
     reject_reason: Mapped[str | None] = mapped_column(Text)
-    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -58,7 +58,7 @@ class Review(IdMixin, CreatedAtMixin, Base):
 
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    trip_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("trips.id", ondelete="SET NULL"))
+    trip_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("trips.id", ondelete="SET NULL"), index=True)
     # the paid, finished stay this review is about (BL-001); one review per booking
     booking_id: Mapped[int | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
     rating: Mapped[int] = mapped_column(Integer)

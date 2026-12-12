@@ -22,7 +22,7 @@ class TripChange(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "trip_changes"
 
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
-    message_id: Mapped[int] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"))
+    message_id: Mapped[int] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"), index=True)
     summary: Mapped[str] = mapped_column(Text)
     explanation: Mapped[str | None] = mapped_column(Text)
     cost_delta: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
