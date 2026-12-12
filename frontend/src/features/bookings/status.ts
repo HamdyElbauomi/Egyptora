@@ -6,4 +6,5 @@ export const STATUS: Record<BookingStatus, { label: string; cls: string; text: s
   paid: { label: 'Paid', cls: 'bg-nile-soft text-nile-strong', text: 'You’re booked. Show the confirmation email at check-in.' },
   rejected: { label: 'Not available', cls: 'bg-muted text-ink-2', text: 'The company couldn’t take this booking.' },
   cancelled: { label: 'Cancelled', cls: 'bg-muted text-ink-3', text: 'This booking was cancelled.' },
+  expired: { label: 'Expired', cls: 'bg-muted text-ink-3', text: 'This booking ran out of time. Nothing was charged.' },
 }

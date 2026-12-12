@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Icon } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
-import { formatDate, formatEgp, plural } from '@/lib/format'
+import { formatDate, formatDeadline, formatEgp, plural } from '@/lib/format'
 import { hotelPhoto } from '@/lib/photos'
 import { ConfirmDialog } from '../trips/edit/ConfirmDialog'
 import { STATUS } from './status'
@@ -82,7 +82,14 @@ function BookingView({ booking: b }: { booking: Booking }) {
           </p>
           <p className="mt-5 rounded-2xl bg-muted px-5 py-4 text-[15px]">
             {s.text}
+            {b.status === 'pending' && b.expires_at && (
+              <span className="mt-1 block text-ink-2">The company answers by {formatDeadline(b.expires_at)} (Egypt time), or the request expires.</span>
+            )}
+            {b.status === 'confirmed' && b.expires_at && (
+              <span className="mt-1 block font-medium">Pay by {formatDeadline(b.expires_at)} (Egypt time) to keep the room.</span>
+            )}
             {b.reject_reason && <span className="mt-1 block text-ink-2">Reason: {b.reject_reason}</span>}
+            {b.status === 'expired' && b.cancel_reason && <span className="mt-1 block text-ink-2">{b.cancel_reason}.</span>}
           </p>
           {canReview && (
             <p className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-4 text-[15px]">

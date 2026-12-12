@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { TextField } from '@/components/ui/TextField'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
-import { formatDate, formatDateRange, formatEgp, plural } from '@/lib/format'
+import { formatDate, formatDateRange, formatDeadline, formatEgp, plural } from '@/lib/format'
 
 const TABS: { key: BookingStatus | 'all'; label: string }[] = [
   { key: 'pending', label: 'To answer' },
@@ -22,6 +22,7 @@ const STATUS: Record<BookingStatus, { label: string; cls: string }> = {
   paid: { label: 'Paid', cls: 'bg-nile-soft text-nile-strong' },
   rejected: { label: 'Rejected', cls: 'bg-muted text-ink-3' },
   cancelled: { label: 'Cancelled', cls: 'bg-muted text-ink-3' },
+  expired: { label: 'Expired', cls: 'bg-muted text-ink-3' },
 }
 
 const BOARD: Record<string, string> = { room_only: 'Room only', breakfast: 'Breakfast', half_board: 'Half board', all_inclusive: 'All inclusive' }
@@ -101,6 +102,10 @@ function BookingRow({ booking: b, onReject }: { booking: Booking; onReject: () =
           <span className="text-xs text-ink-3">
             #{b.id} · asked {formatDate(b.created_at.slice(0, 10))}
           </span>
+          {b.status === 'pending' && b.expires_at && (
+            <span className="text-xs font-medium text-terracotta-strong">Answer by {formatDeadline(b.expires_at)}</span>
+          )}
+          {b.status === 'confirmed' && b.expires_at && <span className="text-xs text-ink-3">Pay by {formatDeadline(b.expires_at)}</span>}
         </p>
         <p className="mt-1.5 text-sm text-ink-2">
           {[formatDateRange(b.check_in, b.check_out), plural(b.nights, 'night'), `${b.room_type} × ${b.rooms}`, BOARD[b.board], plural(b.guests, 'guest')].join(

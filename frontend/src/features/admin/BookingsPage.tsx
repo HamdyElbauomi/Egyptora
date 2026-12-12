@@ -16,6 +16,7 @@ const STATUS: Record<BookingStatus, string> = {
   paid: 'bg-nile-soft text-nile-strong',
   rejected: 'bg-muted text-ink-3',
   cancelled: 'bg-muted text-ink-3',
+  expired: 'bg-muted text-ink-3',
 }
 
 /** A8 · Every booking across companies, newest first. */
@@ -41,6 +42,7 @@ export function BookingsPage() {
             { value: 'confirmed', label: 'Waiting for payment' },
             { value: 'paid', label: 'Paid' },
             { value: 'cancelled', label: 'Cancelled' },
+            { value: 'expired', label: 'Expired' },
             { value: 'rejected', label: 'Rejected' },
           ]}
         />

@@ -23,6 +23,20 @@ export function formatDate(date: string | null | undefined, withYear = false): s
   return (withYear ? longDate : shortDate).format(d)
 }
 
+const cairoDateTime = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: 'Africa/Cairo',
+})
+
+/** A deadline in Egypt time, where the business runs: "13 Dec, 22:15" */
+export function formatDeadline(iso: string | null | undefined): string {
+  return iso ? cairoDateTime.format(new Date(iso)) : ''
+}
+
 export function formatDateRange(start: string | null | undefined, end: string | null | undefined): string {
   if (!start) return ''
   if (!end || end === start) return formatDate(start, true)

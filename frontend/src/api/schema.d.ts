@@ -2745,7 +2745,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "confirmed" | "paid" | "rejected" | "cancelled";
+            status: "pending" | "confirmed" | "paid" | "rejected" | "cancelled" | "expired";
             /** Offer Id */
             offer_id: number | null;
             /** Hotel Id */
@@ -2819,6 +2819,11 @@ export interface components {
             cancelled_at: string | null;
             /** Payments */
             payments: components["schemas"]["BookingPaymentOut"][];
+            /**
+             * Expires At
+             * @description Pending: the company must answer by then. Confirmed: pay by then. Otherwise null (BL-002)
+             */
+            expires_at: string | null;
             /**
              * Can Pay
              * @description Confirmed and not paid yet
@@ -8688,7 +8693,7 @@ export interface operations {
     my_bookings_api_v1_bookings_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled" | "expired") | null;
                 /** @description Only the stays of this trip */
                 trip_id?: number | null;
             };
@@ -8829,7 +8834,7 @@ export interface operations {
     company_bookings_api_v1_company_bookings_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled" | "expired") | null;
                 /** @description Page number, starting at 1 */
                 page?: number;
                 /** @description Items per page (max 100) */
@@ -8930,7 +8935,7 @@ export interface operations {
     all_bookings_api_v1_admin_bookings_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled") | null;
+                status?: ("pending" | "confirmed" | "paid" | "rejected" | "cancelled" | "expired") | null;
                 company_id?: number | null;
                 /** @description Page number, starting at 1 */
                 page?: number;

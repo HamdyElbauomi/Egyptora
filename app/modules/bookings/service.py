@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.mailer import send_email
 from app.modules.accounts.models import User
+from app.modules.bookings.expiry import deadline, expire_if_due
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingIn, BookingOut, BookingPaymentOut
 from app.modules.catalog.models import City
@@ -133,6 +134,7 @@ def create_booking(db: Session, user: User, body: BookingIn) -> Booking:
 
 
 def confirm(booking: Booking) -> None:
+    expire_if_due(booking)  # the 24 hours to answer are over: too late to confirm (BL-002)
     if booking.status != "pending":
         raise conflict(f"Booking is {booking.status}; only pending bookings can be confirmed")
     booking.status, booking.confirmed_at = "confirmed", now()
@@ -211,6 +213,7 @@ def to_booking_out(db: Session, booking: Booking) -> BookingOut:
             BookingPaymentOut(id=p.id, status=p.status, provider=p.provider, amount=p.amount, created_at=p.created_at)
             for p in payments
         ],
+        expires_at=deadline(booking),
         can_pay=booking.status == "confirmed",
         can_cancel=booking.status in OPEN or (booking.status == "paid" and booking.check_in > clock.today()),
     )
@@ -257,6 +260,12 @@ def notify(db: Session, booking: Booking, event: str) -> None:
     elif event == "paid":
         send_email(traveler, f"Paid, you're booked: {ref}", f"{stay}.\nShow this email at check-in.")
         send_email(owner, f"Booking paid: {ref}", f"{booking.guest_name} paid for {stay}.")
+    elif event == "expired":
+        send_email(traveler, f"Booking expired: {ref}", f"{stay}.\n{booking.cancel_reason}. Nothing was charged.")
+        if booking.confirmed_at is None:
+            send_email(owner, f"Booking request expired: {ref}", f"{stay}.\nIt wasn't answered within 24 hours.")
+        else:
+            send_email(owner, f"Unpaid booking expired: {ref}", f"{stay}.\nThe room is free again.")
     elif event == "cancelled":
         send_email(
             owner,

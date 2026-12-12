@@ -8,11 +8,12 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
 from app.modules.accounts.models import User
+from app.modules.bookings.expiry import expire_first
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingOut, BookingStatus
 from app.modules.bookings.service import to_booking_out
 
-router = APIRouter(prefix="/admin/bookings", tags=["A8 · Admin bookings"])
+router = APIRouter(prefix="/admin/bookings", tags=["A8 · Admin bookings"], dependencies=[Depends(expire_first)])
 
 
 @router.get("", response_model=Page[BookingOut])

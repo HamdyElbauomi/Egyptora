@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.models import User
+from app.modules.bookings.expiry import expire_if_due
 from app.modules.bookings.models import Booking
 from app.modules.bookings.service import load_booking, mark_paid, now
 from app.modules.hotels.models import Hotel
@@ -41,6 +42,9 @@ def start_payment(db: Session, user: User, booking: Booking) -> tuple[Payment, b
     BE-004: pressing Pay again within 30 minutes returns the same pending payment and checkout link, so a double
     click or a retry doesn't open two payments for one booking. After that a new attempt is made; the old one can
     still settle, and money arriving for a booking that is already paid is refunded (settle)."""
+    if expire_if_due(booking):  # BL-002: past the 24 hours to pay, or the check-in day has passed
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This booking has expired: {booking.cancel_reason}")
     if booking.status != "confirmed":
         raise HTTPException(
             status.HTTP_409_CONFLICT,

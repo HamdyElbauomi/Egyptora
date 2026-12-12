@@ -164,7 +164,7 @@ function HotelsToBook({ trip, summary }: { trip: Trip; summary: Summary }) {
       <ul className="mt-4 space-y-3.5">
         {summary.hotels.map((h) => {
           const hotelId = trip.itinerary.find((d) => d.hotel?.offer_id === h.offer_id)?.hotel?.hotel_id
-          const booked = bookings.find((b) => b.offer_id === h.offer_id && b.status !== 'cancelled' && b.status !== 'rejected')
+          const booked = bookings.find((b) => b.offer_id === h.offer_id && !['cancelled', 'rejected', 'expired'].includes(b.status))
           return (
             <li key={`${h.offer_id}-${h.first_night}`} className="flex items-center gap-3.5">
               <img src={hotelPhoto(hotelId ?? h.offer_id)} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
