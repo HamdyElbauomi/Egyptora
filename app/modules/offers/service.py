@@ -4,13 +4,13 @@ An offer is "live" (travelers can see and book it) when:
     offer.status == "active" AND its company is approved AND valid_to is empty or not in the past.
 """
 
-from datetime import date
 from statistics import median
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.catalog.models import City
 from app.modules.companies.models import Company
@@ -24,7 +24,7 @@ BUDGET_ORDER = ("low", "mid", "high")
 
 
 def live_conditions():
-    today = date.today()
+    today = clock.today()
     return and_(
         Offer.status == "active",
         Company.status == "approved",

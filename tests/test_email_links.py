@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import text
 
-from app.core import mailer
+from app.core import clock, mailer
 from app.core.config import settings
 from app.core.database import engine
 from app.modules.accounts.links import _hash
@@ -104,7 +104,7 @@ def test_booking_needs_a_confirmed_email(client, hotel, company):  # noqa: F811
     o = offer(client, seller, h["id"], 900)
     email = f"booker-{uid()}@test.dev"
     headers = sign_up(client, email)
-    body = {"offer_id": o["id"], "check_in": (date.today() + timedelta(days=10)).isoformat(), "nights": 1,
+    body = {"offer_id": o["id"], "check_in": (clock.today() + timedelta(days=10)).isoformat(), "nights": 1,
             "guest_name": "Nour", "guest_phone": "01001234567"}  # fmt: skip
     refused = client.post(f"{API}/bookings", json=body, headers=headers)
     assert refused.status_code == 403 and "Confirm your email" in refused.json()["detail"]

@@ -16,6 +16,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.ai.planner import CandidateOffer, CandidatePlace, PlanIn, PlanOut, plan_trip
+from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.catalog.models import City
 from app.modules.catalog.service import ensure_interests_exist, recommended_city_count
@@ -353,12 +354,12 @@ def check_offer_for_day(db: Session, trip: Trip, day: TripDay, offer_id: int) ->
     if row is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Offer not found")
     offer, company, hotel = row
-    expired = offer.valid_to is not None and offer.valid_to < date.today()
+    expired = offer.valid_to is not None and offer.valid_to < clock.today()
     if offer.status != "active" or company.status != "approved" or expired:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This offer is not available any more")
     if hotel.city_id != day.city_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This hotel is not in the day's city")
-    night = day_date(trip, day) or date.today()
+    night = day_date(trip, day) or clock.today()
     if (offer.valid_from and night < offer.valid_from) or (offer.valid_to and night > offer.valid_to):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"This offer is not valid on {night.isoformat()}")
     return offer

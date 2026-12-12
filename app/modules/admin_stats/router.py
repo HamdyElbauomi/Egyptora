@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.modules.accounts.models import User
@@ -54,10 +55,10 @@ TREND_DAYS = 14
 
 
 def trips_per_day(db: Session) -> list[DayCount]:
-    """The last 14 days (UTC), oldest first, with zero for days without trips."""
-    today = datetime.now(UTC).date()
+    """The last 14 days in Cairo time (BL-005), oldest first, with zero for days without trips."""
+    today = clock.today()
     first = today - timedelta(days=TREND_DAYS - 1)
-    day = func.date(func.timezone("UTC", Trip.created_at))
+    day = func.date(func.timezone(clock.BUSINESS_TZ.key, Trip.created_at))
     counts = dict(db.execute(select(day, func.count(Trip.id)).where(day >= first).group_by(day)).all())
     days = [first + timedelta(days=i) for i in range(TREND_DAYS)]
     return [DayCount(date=d, trips=int(counts.get(d, 0))) for d in days]

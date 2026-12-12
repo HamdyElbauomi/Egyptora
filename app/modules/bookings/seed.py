@@ -5,11 +5,12 @@ demo or a local run would have nothing to review. This stay ended two days ago w
 the test card provider), so traveler1 can show the review flow on that company's page.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
 from app.modules.companies.models import Company
@@ -31,7 +32,7 @@ def seed(db: Session) -> None:
     offer = db.scalar(select(Offer).where(Offer.company_id == company.id, Offer.status == "active").order_by(Offer.id))
     if offer is None:
         return
-    check_in = date.today() - timedelta(days=NIGHTS + 2)
+    check_in = clock.today() - timedelta(days=NIGHTS + 2)
     paid_at = datetime.now(UTC) - timedelta(days=30)
     booking = Booking(
         user_id=user.id,
