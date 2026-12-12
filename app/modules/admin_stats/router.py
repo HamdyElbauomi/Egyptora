@@ -33,6 +33,7 @@ from app.modules.hotels.models import Hotel
 from app.modules.offers.models import Offer
 from app.modules.offers.router_admin import LOW_PRICE_RATIO
 from app.modules.offers.service import market_median
+from app.modules.payments.models import Payment
 from app.modules.places.models import Place
 from app.modules.trips.models import Trip, TripDay
 
@@ -165,8 +166,9 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
             stale_bookings=count(
                 db,
                 select(Booking.id).where(
-                    Booking.status == "pending", Booking.created_at < datetime.now(UTC) - timedelta(days=2)
+                    Booking.status == "pending", Booking.created_at < datetime.now(UTC) - timedelta(hours=12)
                 ),
             ),
+            refunds_due=count(db, select(Payment.id).where(Payment.refund_due.is_(True))),
         ),
     )

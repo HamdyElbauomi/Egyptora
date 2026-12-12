@@ -2272,6 +2272,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/payments/refunds-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds Due
+         * @description Why: money arrived for a booking that was already closed (cancelled, rejected, expired, or paid by another
+         *     attempt) and the automatic refund failed. The traveler is owed it. Oldest first.
+         *     Then: POST /admin/payments/{id}/refund once the provider works again, or refund it in the provider's dashboard.
+         */
+        get: operations["refunds_due_api_v1_admin_payments_refunds_due_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payments/{payment_id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund Again
+         * @description Why: retries the automatic refund that failed. 409 if this payment isn't waiting for a refund;
+         *     502 (and it stays listed) if the provider refuses again.
+         */
+        post: operations["refund_again_api_v1_admin_payments__payment_id__refund_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/ai/knowledge/rebuild": {
         parameters: {
             query?: never;
@@ -4196,6 +4239,11 @@ export interface components {
             failed_searches: number;
             /** Stale Bookings */
             stale_bookings: number;
+            /**
+             * Refunds Due
+             * @description Payments owed back to travelers after a failed automatic refund (BE-010)
+             */
+            refunds_due: number;
         };
         /** OfferImportOut */
         OfferImportOut: {
@@ -4774,6 +4822,27 @@ export interface components {
         RefreshIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** RefundDueOut */
+        RefundDueOut: {
+            /** Payment Id */
+            payment_id: number;
+            /** Booking Id */
+            booking_id: number;
+            /** Booking Status */
+            booking_status: string;
+            /** Company Name */
+            company_name: string;
+            /** Amount */
+            amount: number;
+            /** Currency */
+            currency: string;
+            /** Provider */
+            provider: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
         };
         /** RegisterIn */
         RegisterIn: {
@@ -9221,6 +9290,57 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    refunds_due_api_v1_admin_payments_refunds_due_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundDueOut"][];
+                };
+            };
+        };
+    };
+    refund_again_api_v1_admin_payments__payment_id__refund_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

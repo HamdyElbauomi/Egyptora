@@ -1,5 +1,6 @@
 """Starting a payment, settling it (success or failure) and refunds."""
 
+import logging
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -14,6 +15,8 @@ from app.modules.hotels.models import Hotel
 from app.modules.payments.models import Payment
 from app.modules.payments.providers import PaymentError, current_provider, provider_named
 from app.modules.payments.schemas import PaymentOut
+
+log = logging.getLogger("egyptora.payments")
 
 
 def to_payment_out(db: Session, payment: Payment) -> PaymentOut:
@@ -103,8 +106,29 @@ def settle(
         payment.status, payment.refunded_at = "refunded", now()
         return "refunded"
     except PaymentError as exc:
+        # BE-010: the traveler paid for nothing. The admin overview counts these and the admin retries the refund.
         payment.failure_reason = f"Paid after the booking closed; refund failed, refund it by hand: {exc}"
+        payment.refund_due = True
+        log.error(
+            "payment %s for closed booking %s: automatic refund failed (%s); listed for the admin to refund",
+            payment.id, payment.booking_id, exc.__class__.__name__,
+        )  # fmt: skip
         return "ignored"
+
+
+def retry_refund(db: Session, payment: Payment) -> None:
+    """The admin retries a refund that failed (BE-010). Locks the booking, then the payment (BE-003).
+    409 unless the payment is still waiting for one; 502, and still listed, if the provider refuses again."""
+    load_booking(db, payment.booking_id, lock=True)
+    db.refresh(payment, with_for_update=True)
+    if not payment.refund_due or payment.status != "succeeded":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This payment doesn't need a refund")
+    try:
+        provider_named(payment.provider).refund(payment)
+    except PaymentError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Refund failed again: {exc}") from exc
+    payment.status, payment.refunded_at, payment.refund_due = "refunded", now(), False
+    payment.failure_reason = None
 
 
 def refund_booking(db: Session, booking: Booking) -> None:

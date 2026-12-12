@@ -31,6 +31,7 @@ from app.modules.offers import router_admin as offers_admin
 from app.modules.offers import router_portal as offers_portal
 from app.modules.offers import router_public as offers_public
 from app.modules.payments import router as payments
+from app.modules.payments import router_admin as payments_admin
 from app.modules.places import router as places
 from app.modules.places import router_admin as places_admin
 from app.modules.sharing import router as sharing
@@ -91,6 +92,7 @@ ROUTERS = [
     bookings_portal.router,
     bookings_admin.router,
     payments.router,
+    payments_admin.router,
     # AI knowledge (retrieval index)
     knowledge_admin.router,
     # private files through signed links

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAtMixin, IdMixin
@@ -26,6 +26,8 @@ class Payment(IdMixin, CreatedAtMixin, Base):
         Enum(*PAYMENT_STATUSES, name="payment_status"), default="pending", server_default="pending"
     )
     failure_reason: Mapped[str | None] = mapped_column(Text)
+    # BE-010: paid after the booking closed and the automatic refund failed; the admin refunds it
+    refund_due: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(

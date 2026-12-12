@@ -84,7 +84,8 @@ class NeedsAttention(BaseModel):
     low_price_offers: int  # GET /admin/offers (price_check = low, not flagged yet)
     scans_to_review: int  # GET /admin/ai/scans
     failed_searches: int  # GET /admin/ai/queries?status=failed (not fixed yet)
-    stale_bookings: int  # GET /admin/bookings?status=pending, older than 2 days
+    stale_bookings: int  # GET /admin/bookings?status=pending, waiting 12+ hours (they expire at 24, BL-002)
+    refunds_due: int = Field(description="Payments owed back to travelers after a failed automatic refund (BE-010)")
 
 
 class StatsOut(BaseModel):

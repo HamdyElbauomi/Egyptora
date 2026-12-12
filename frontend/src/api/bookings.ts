@@ -121,3 +121,23 @@ export function useAdminBookings(status: BookingStatus | undefined, page: number
     queryFn: async () => unwrap(await api.GET('/api/v1/admin/bookings', { params: { query: { status, page, limit: 20 } } })),
   })
 }
+
+/** BE-010: payments owed back to travelers after an automatic refund failed. */
+export function useRefundsDue() {
+  return useQuery({
+    queryKey: ['admin-refunds-due'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/admin/payments/refunds-due')),
+  })
+}
+
+export function useRetryRefund() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (paymentId: number) =>
+      unwrap(await api.POST('/api/v1/admin/payments/{payment_id}/refund', { params: { path: { payment_id: paymentId } } })),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-refunds-due'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-stats'] })
+    },
+  })
+}

@@ -160,10 +160,17 @@ function Attention({ stats }: { stats: Stats }) {
       to: '/admin/ai?tab=scans',
     },
     {
+      count: n.refunds_due,
+      icon: 'alert',
+      title: `${plural(n.refunds_due, 'payment')} to refund by hand`,
+      text: 'Paid after the booking closed; the automatic refund failed',
+      to: '/admin/bookings',
+    },
+    {
       count: n.stale_bookings,
       icon: 'cal',
-      title: `${plural(n.stale_bookings, 'booking request')} unanswered for 2+ days`,
-      text: 'Remind the company or help the traveler',
+      title: `${plural(n.stale_bookings, 'booking request')} waiting 12+ hours`,
+      text: 'They expire at 24 hours: remind the company',
       to: '/admin/bookings?status=pending',
     },
     {
