@@ -22,6 +22,10 @@ class BookingIn(BaseModel):
     trip_id: int | None = Field(default=None, description="Your trip this stay belongs to, if any")
 
 
+class StaffCancelIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=500, examples=["The hotel closed for repairs on these dates"])
+
+
 class CancelIn(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
     accept_no_refund: bool = Field(
@@ -72,6 +76,9 @@ class BookingOut(BaseModel):
     confirmed_at: datetime | None
     paid_at: datetime | None
     cancelled_at: datetime | None
+    cancelled_by: Literal["traveler", "company", "admin", "system"] | None = Field(
+        description="Who ended the booking: the traveler, the company, the admin, or system (it expired)"
+    )
     payments: list[BookingPaymentOut]
     expires_at: datetime | None = Field(
         description="Pending: the company must answer by then. Confirmed: pay by then. Otherwise null (BL-002)"

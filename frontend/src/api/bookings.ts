@@ -97,6 +97,22 @@ export function useDecideBooking() {
   })
 }
 
+/** BL-003: the company (paid bookings, until the stay ends) or the admin (any open or paid booking) cancels with a
+    reason; a paid booking is refunded in full. */
+export function useStaffCancelBooking(who: 'company' | 'admin') {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
+      who === 'company'
+        ? unwrap(await api.POST('/api/v1/company/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } }, body: { reason } }))
+        : unwrap(await api.POST('/api/v1/admin/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } }, body: { reason } })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [who === 'company' ? 'company-bookings' : 'admin-bookings'] })
+      if (who === 'company') void queryClient.invalidateQueries({ queryKey: ['company-dashboard'] })
+    },
+  })
+}
+
 /* ------------------------------------------------------------------ admin */
 
 export function useAdminBookings(status: BookingStatus | undefined, page: number) {

@@ -2117,6 +2117,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/bookings/{booking_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Paid Booking
+         * @description Why: the hotel can't host a paid booking after all (overbooked, closed for repairs). BL-003.
+         *     Effect: the booking is cancelled and the traveler is refunded in full, whatever the cancellation policy, and
+         *     gets an email with your reason. Only paid bookings, until the stay ends (unpaid ones: use reject); 502 and no
+         *     change if the payment provider refuses the refund.
+         */
+        post: operations["cancel_paid_booking_api_v1_company_bookings__booking_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/bookings": {
         parameters: {
             query?: never;
@@ -2131,6 +2154,29 @@ export interface paths {
         get: operations["all_bookings_api_v1_admin_bookings_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bookings/{booking_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Any Booking
+         * @description Why: the Egyptora team steps in (a dispute, a company that stopped answering, a hotel that closed). BL-003.
+         *     Effect: cancels a pending, confirmed or paid booking; a paid one is refunded in full. The traveler and the
+         *     company get an email with the reason, and the booking records which admin did it. 409 if it is already closed;
+         *     502 and no change if the payment provider refuses the refund.
+         */
+        post: operations["cancel_any_booking_api_v1_admin_bookings__booking_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2817,6 +2863,11 @@ export interface components {
             paid_at: string | null;
             /** Cancelled At */
             cancelled_at: string | null;
+            /**
+             * Cancelled By
+             * @description Who ended the booking: the traveler, the company, the admin, or system (it expired)
+             */
+            cancelled_by: ("traveler" | "company" | "admin" | "system") | null;
             /** Payments */
             payments: components["schemas"]["BookingPaymentOut"][];
             /**
@@ -4973,6 +5024,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** StaffCancelIn */
+        StaffCancelIn: {
+            /**
+             * Reason
+             * @example The hotel closed for repairs on these dates
+             */
+            reason: string;
         };
         /** StatsOut */
         StatsOut: {
@@ -8932,6 +8991,41 @@ export interface operations {
             };
         };
     };
+    cancel_paid_booking_api_v1_company_bookings__booking_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     all_bookings_api_v1_admin_bookings_get: {
         parameters: {
             query?: {
@@ -8955,6 +9049,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_BookingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_any_booking_api_v1_admin_bookings__booking_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
                 };
             };
             /** @description Validation Error */

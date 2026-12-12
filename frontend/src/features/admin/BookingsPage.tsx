@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useAdminBookings, type BookingStatus } from '@/api/bookings'
+import { useAdminBookings, type Booking, type BookingStatus } from '@/api/bookings'
+import { StaffCancelDialog } from '@/features/bookings/StaffCancelDialog'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -25,6 +26,7 @@ export function BookingsPage() {
   const tab = (params.get('status') as Tab | null) ?? 'all'
   const [page, setPage] = useState(1)
   const list = useAdminBookings(tab === 'all' ? undefined : tab, page)
+  const [cancelling, setCancelling] = useState<Booking | null>(null)
 
   return (
     <>
@@ -58,7 +60,7 @@ export function BookingsPage() {
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="text-xs text-ink-3 uppercase">
               <tr className="border-b border-line">
-                {['#', 'Hotel', 'Company', 'Stay', 'Guest', 'Total', 'Status'].map((h) => (
+                {['#', 'Hotel', 'Company', 'Stay', 'Guest', 'Total', 'Status', ''].map((h) => (
                   <th key={h} className="px-5 py-3 font-semibold tracking-wider">
                     {h}
                   </th>
@@ -94,6 +96,14 @@ export function BookingsPage() {
                   <td className="px-5 py-3.5 font-medium">{formatEgp(b.total_price)}</td>
                   <td className="px-5 py-3.5">
                     <span className={`rounded-full px-2.5 py-1 text-xs capitalize ${STATUS[b.status]}`}>{b.status}</span>
+                    {b.cancelled_by && b.status !== 'expired' && <span className="mt-1 block text-xs text-ink-3">by {b.cancelled_by}</span>}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    {['pending', 'confirmed', 'paid'].includes(b.status) && (
+                      <Button variant="ghost" size="sm" onClick={() => setCancelling(b)}>
+                        {b.status === 'paid' ? 'Cancel & refund' : 'Cancel'}
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -111,6 +121,7 @@ export function BookingsPage() {
           </Button>
         </div>
       )}
+      <StaffCancelDialog booking={cancelling} who="admin" onClose={() => setCancelling(null)} />
     </>
   )
 }

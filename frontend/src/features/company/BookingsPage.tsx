@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCompanyBookings, useDecideBooking, type Booking, type BookingStatus } from '@/api/bookings'
+import { StaffCancelDialog } from '@/features/bookings/StaffCancelDialog'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -25,6 +26,9 @@ const STATUS: Record<BookingStatus, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'bg-muted text-ink-3' },
 }
 
+/** Today in Egypt, as YYYY-MM-DD (check_out is compared as text) */
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+
 const BOARD: Record<string, string> = { room_only: 'Room only', breakfast: 'Breakfast', half_board: 'Half board', all_inclusive: 'All inclusive' }
 
 /** C7 · Booking requests: confirm you have the room (the traveler then pays) or say why you can't. */
@@ -34,6 +38,7 @@ export function BookingsPage() {
   const [page, setPage] = useState(1)
   const list = useCompanyBookings(tab === 'all' ? undefined : tab, page)
   const [rejecting, setRejecting] = useState<Booking | null>(null)
+  const [cancelling, setCancelling] = useState<Booking | null>(null)
 
   return (
     <>
@@ -69,7 +74,7 @@ export function BookingsPage() {
         ) : (
           <ul className="space-y-3">
             {list.data.data.map((b) => (
-              <BookingRow key={b.id} booking={b} onReject={() => setRejecting(b)} />
+              <BookingRow key={b.id} booking={b} onReject={() => setRejecting(b)} onCancel={() => setCancelling(b)} />
             ))}
           </ul>
         )}
@@ -85,11 +90,12 @@ export function BookingsPage() {
         )}
       </div>
       <RejectDialog booking={rejecting} onClose={() => setRejecting(null)} />
+      <StaffCancelDialog booking={cancelling} who="company" onClose={() => setCancelling(null)} />
     </>
   )
 }
 
-function BookingRow({ booking: b, onReject }: { booking: Booking; onReject: () => void }) {
+function BookingRow({ booking: b, onReject, onCancel }: { booking: Booking; onReject: () => void; onCancel: () => void }) {
   const decide = useDecideBooking()
   const toast = useToast()
   const s = STATUS[b.status]
@@ -120,6 +126,11 @@ function BookingRow({ booking: b, onReject }: { booking: Booking; onReject: () =
           {b.note && <span className="text-ink-3"> · “{b.note}”</span>}
         </p>
         {b.reject_reason && <p className="mt-1 text-xs text-ink-3">Reason given: {b.reject_reason}</p>}
+        {b.status === 'cancelled' && b.cancel_reason && (
+          <p className="mt-1 text-xs text-ink-3">
+            {b.cancelled_by === 'traveler' ? 'Traveler’s reason' : b.cancelled_by === 'admin' ? 'Cancelled by Egyptora' : 'Your reason'}: {b.cancel_reason}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-3 md:justify-end">
         <p className="mr-2 text-right">
@@ -149,6 +160,11 @@ function BookingRow({ booking: b, onReject }: { booking: Booking; onReject: () =
         {b.status === 'confirmed' && (
           <Button variant="ghost" size="sm" onClick={onReject}>
             Withdraw
+          </Button>
+        )}
+        {b.status === 'paid' && b.check_out > today() && (
+          <Button variant="ghost" size="sm" onClick={onCancel}>
+            Cancel &amp; refund
           </Button>
         )}
       </div>

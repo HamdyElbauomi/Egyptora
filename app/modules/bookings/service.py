@@ -140,10 +140,11 @@ def confirm(booking: Booking) -> None:
     booking.status, booking.confirmed_at = "confirmed", now()
 
 
-def reject(booking: Booking, reason: str) -> None:
+def reject(booking: Booking, reason: str, by: User | None = None) -> None:
     if booking.status not in OPEN:
         raise conflict(f"Booking is {booking.status}; only pending or unpaid confirmed bookings can be rejected")
     booking.status, booking.reject_reason, booking.cancelled_at = "rejected", reason.strip(), now()
+    booking.cancelled_by, booking.cancelled_by_user_id = "company", by.id if by else None
 
 
 def cancel(db: Session, booking: Booking, reason: str | None, accept_no_refund: bool) -> bool:
@@ -165,6 +166,32 @@ def cancel(db: Session, booking: Booking, reason: str | None, accept_no_refund: 
                 "Send accept_no_refund=true to cancel anyway."
             )
     booking.status, booking.cancel_reason, booking.cancelled_at = "cancelled", (reason or "").strip() or None, now()
+    booking.cancelled_by, booking.cancelled_by_user_id = "traveler", booking.user_id
+    return refunded
+
+
+def cancel_by_staff(db: Session, booking: Booking, reason: str, by: User, role: str) -> bool:
+    """BL-003 (owner decision 2026-12-12): the company or the admin cancels, with a reason, and a paid booking is
+    refunded in full whatever the cancellation policy (it isn't the traveler's choice). The booking must be locked.
+    The company can cancel a paid booking until the stay ends (unpaid ones it rejects); the admin can cancel any
+    booking that isn't already closed. Returns True when a payment was refunded; a refund the provider refuses is
+    a 502 and changes nothing."""
+    from app.modules.payments.service import refund_booking
+
+    if role == "company":
+        if booking.status in OPEN:
+            raise conflict("This booking isn't paid yet: reject it instead")
+        if booking.status != "paid":
+            raise conflict(f"Booking is {booking.status}")
+        if booking.check_in + timedelta(days=booking.nights) <= clock.today():
+            raise conflict("The stay has ended; ask the Egyptora team if something needs to change")
+    elif booking.status not in (*OPEN, "paid"):
+        raise conflict(f"Booking is already {booking.status}")
+    refunded = booking.status == "paid"
+    if refunded:
+        refund_booking(db, booking)
+    booking.status, booking.cancel_reason, booking.cancelled_at = "cancelled", reason.strip(), now()
+    booking.cancelled_by, booking.cancelled_by_user_id = role, by.id
     return refunded
 
 
@@ -209,6 +236,7 @@ def to_booking_out(db: Session, booking: Booking) -> BookingOut:
         confirmed_at=booking.confirmed_at,
         paid_at=booking.paid_at,
         cancelled_at=booking.cancelled_at,
+        cancelled_by=booking.cancelled_by,
         payments=[
             BookingPaymentOut(id=p.id, status=p.status, provider=p.provider, amount=p.amount, created_at=p.created_at)
             for p in payments
@@ -266,6 +294,16 @@ def notify(db: Session, booking: Booking, event: str) -> None:
             send_email(owner, f"Booking request expired: {ref}", f"{stay}.\nIt wasn't answered within 24 hours.")
         else:
             send_email(owner, f"Unpaid booking expired: {ref}", f"{stay}.\nThe room is free again.")
+    elif event in ("cancelled_by_company", "cancelled_by_admin"):
+        by = company_name if event == "cancelled_by_company" else "The Egyptora team"
+        refund = "Your payment is refunded in full." if booking.paid_at else "Nothing was charged."
+        send_email(
+            traveler,
+            f"{by} cancelled your booking: {ref}",
+            f"{stay}.\nReason: {booking.cancel_reason}\n{refund} We're sorry for the trouble.",
+        )
+        if event == "cancelled_by_admin":
+            send_email(owner, f"Egyptora cancelled a booking: {ref}", f"{stay}.\nReason: {booking.cancel_reason}")
     elif event == "cancelled":
         send_email(
             owner,
