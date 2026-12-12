@@ -65,7 +65,7 @@ function BookForm({
   const [form, setForm] = useState({
     checkIn: stay && stay.checkIn >= today() ? stay.checkIn : '',
     nights: stay?.nights ?? 2,
-    rooms: 1,
+    rooms: trip?.rooms ?? 1, // BL-004: one room per two travelers, as the trip's cost assumes
     guests: Math.max(1, trip?.travelers ?? 2),
     name: user?.name ?? '',
     phone: '',

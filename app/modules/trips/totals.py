@@ -10,22 +10,40 @@ from sqlalchemy.orm import Session
 from app.modules.offers.models import Offer
 from app.modules.trips.models import Trip, TripDay, TripItem
 
+PEOPLE_PER_ROOM = 2  # owner decision (BL-004): travelers share rooms of two
+
+
+def rooms_for(travelers: int) -> int:
+    """Rooms the group needs: one per two travelers, rounded up."""
+    people = max(travelers, 1)
+    return -(-people // PEOPLE_PER_ROOM)
+
+
+def costs(items_per_person: int, room_nights: int, travelers: int) -> tuple[int, int]:
+    """(group cost, cost per person). Items (tickets, meals) are priced per person; hotels per room per night.
+    The per-person figure is the group cost shared equally, rounded up to a whole pound."""
+    people = max(travelers, 1)
+    group = items_per_person * people + room_nights * rooms_for(people)
+    return group, -(-group // people)
+
 
 def recalculate_total(db: Session, trip_id: int) -> int:
+    """Sets trip.group_cost and trip.total_cost (per person, the figure budget_total is compared with).
+    Returns the per-person cost."""
     db.flush()  # the session doesn't autoflush: make pending changes visible to the sums below
     items_cost = db.scalar(
         select(func.coalesce(func.sum(TripItem.cost), 0))
         .join(TripDay, TripItem.trip_day_id == TripDay.id)
         .where(TripDay.trip_id == trip_id)
     )
-    hotels_cost = db.scalar(
+    room_nights = db.scalar(
         select(func.coalesce(func.sum(Offer.price_per_night), 0))
         .join(TripDay, TripDay.offer_id == Offer.id)
         .where(TripDay.trip_id == trip_id)
     )
-    total = int(items_cost or 0) + int(hotels_cost or 0)
     trip = db.get(Trip, trip_id)
-    if trip is not None:
-        trip.total_cost = total
-        db.add(trip)
-    return total
+    if trip is None:
+        return 0
+    trip.group_cost, trip.total_cost = costs(int(items_cost or 0), int(room_nights or 0), trip.travelers)
+    db.add(trip)
+    return trip.total_cost

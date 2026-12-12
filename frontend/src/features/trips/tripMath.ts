@@ -35,7 +35,9 @@ export interface CostBreakdown {
   total: number
 }
 
-export function costBreakdown(itinerary: TripDay[], total: number): CostBreakdown {
+/** Per-person costs (BL-004): each traveler's share of the rooms (rooms of two), plus their own tickets.
+    `total` is the trip's per-person figure; what's left over is food, transport and extras. */
+export function costBreakdown(itinerary: TripDay[], total: number, travelers = 1, rooms = 1): CostBreakdown {
   let hotels = 0
   let nights = 0
   let tickets = 0
@@ -46,7 +48,8 @@ export function costBreakdown(itinerary: TripDay[], total: number): CostBreakdow
     }
     for (const item of day.items) tickets += item.cost
   }
-  return { hotels, nights, tickets, other: Math.max(0, total - hotels - tickets), total }
+  const share = Math.ceil((hotels * rooms) / Math.max(1, travelers))
+  return { hotels: share, nights, tickets, other: Math.max(0, total - share - tickets), total }
 }
 
 /** "Cairo → Luxor" in visiting order, one entry per stay. */
