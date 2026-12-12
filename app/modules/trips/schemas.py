@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, time
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.core.limits import Text
 
@@ -95,11 +95,19 @@ class DayHotelOut(BaseModel):
     company_id: int
     company_name: str
     room_type: str
-    price_per_night: int
+    price_per_night: int = Field(description="The price when this night's offer was chosen; the trip counts this")
+    current_price_per_night: int = Field(description="The offer's price now; differs when the company changed it")
+    available: bool = Field(description="False when the offer is paused, expired or its company not approved")
     free_cancellation: bool
     breakfast_included: bool
     board: str
     airport_pickup: bool
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def price_changed(self) -> bool:
+        """BL-006: the company changed the price since it was chosen (choose the offer again to take it)."""
+        return self.current_price_per_night != self.price_per_night
 
 
 class TripDayOut(BaseModel):
@@ -110,6 +118,9 @@ class TripDayOut(BaseModel):
     city_name: str
     title: str | None
     hotel: DayHotelOut | None
+    removed_offer: str | None = Field(
+        default=None, description="The offer this night had, which its company deleted (BL-006); pick another hotel"
+    )
     items: list[TripItemOut]
     day_cost: int  # items + tonight's hotel
 

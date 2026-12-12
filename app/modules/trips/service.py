@@ -23,7 +23,7 @@ from app.modules.catalog.service import ensure_interests_exist, recommended_city
 from app.modules.companies.models import Company
 from app.modules.hotels.models import Hotel
 from app.modules.offers.models import Offer
-from app.modules.offers.service import best_offers_for_cities
+from app.modules.offers.service import best_offers_for_cities, live_conditions
 from app.modules.places.models import Place, PlaceInterest
 from app.modules.trips.models import Trip, TripCity, TripDay, TripInterest, TripItem
 from app.modules.trips.schemas import (
@@ -411,6 +411,7 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
 
     offer_ids = {d.offer_id for d in days if d.offer_id}
     hotels: dict[int, DayHotelOut] = {}
+    live = set(db.scalars(select(Offer.id).join(Company).where(Offer.id.in_(offer_ids), live_conditions())))
     for offer, hotel, company in db.execute(
         select(Offer, Hotel, Company)
         .join(Hotel, Hotel.id == Offer.hotel_id)
@@ -418,6 +419,8 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
         .where(Offer.id.in_(offer_ids))
     ).all():
         hotels[offer.id] = DayHotelOut(
+            current_price_per_night=offer.price_per_night,
+            available=offer.id in live,
             offer_id=offer.id,
             hotel_id=hotel.id,
             hotel_name=hotel.name,
@@ -435,6 +438,9 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
     itinerary = []
     for d in days:
         hotel = hotels.get(d.offer_id) if d.offer_id else None
+        if hotel is not None and d.offer_price is not None:
+            # BL-006: the price the night was chosen at; the offer's price now is current_price_per_night
+            hotel = hotel.model_copy(update={"price_per_night": d.offer_price})
         items = items_by_day[d.id]
         itinerary.append(
             TripDayOut(
@@ -445,6 +451,7 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
                 city_name=names.get(d.city_id, ""),
                 title=d.title,
                 hotel=hotel,
+                removed_offer=d.removed_offer if d.offer_id is None else None,
                 items=items,
                 day_cost=sum(i.cost for i in items) + (hotel.price_per_night if hotel else 0),
             )

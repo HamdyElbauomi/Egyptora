@@ -192,7 +192,15 @@ function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
     return (
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-muted p-5">
         <p className="flex items-center gap-3 text-[15px] text-ink-2">
-          <Icon name="bed" size={20} /> No hotel picked for this night yet.
+          <Icon name="bed" size={20} />
+          {day.removed_offer ? (
+            <span>
+              <span className="font-medium text-terracotta-strong">The offer you chose was removed by the company</span>
+              <span className="block text-sm">{day.removed_offer}. Pick another hotel for this night.</span>
+            </span>
+          ) : (
+            'No hotel picked for this night yet.'
+          )}
         </p>
         {action}
       </div>
@@ -212,6 +220,14 @@ function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
         <p className="mt-1 text-sm text-ink-2">
           {[hotel.room_type, extras, `by ${hotel.company_name}`].filter(Boolean).join(' · ')}
         </p>
+        {!hotel.available ? (
+          <p className="mt-1.5 text-sm font-medium text-terracotta-strong">No longer offered — pick another hotel for this night.</p>
+        ) : hotel.price_changed ? (
+          <p className="mt-1.5 text-sm text-terracotta-strong">
+            The company changed the price to {formatEgp(hotel.current_price_per_night)} a night. Your trip still counts the price you chose; choose it
+            again to update.
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2">
         <p className="text-lg font-medium">

@@ -781,6 +781,8 @@ export interface paths {
          * @description Why: the traveler picks which company they book that night with (from GET /hotels/{id}/offers).
          *     Rules: the offer must be live, in the day's city, and valid on that night's date. offer_id=null removes it.
          *     The total is recalculated; the company's dashboard counts it in times_chosen.
+         *     The night keeps this price even if the company changes it later (BL-006); choosing the same offer again takes
+         *     its current price.
          */
         put: operations["choose_offer_api_v1_trips__trip_id__days__day_id__offer_put"];
         post?: never;
@@ -1637,7 +1639,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Offer
-         * @description Why: remove an offer for good. Trip nights that had chosen it keep the night with no hotel.
+         * @description Why: remove an offer for good. Trip nights that had chosen it keep the night with no hotel, and the trip
+         *     tells the traveler which offer was removed so they can pick another (BL-006).
          */
         delete: operations["delete_offer_api_v1_company_offers__offer_id__delete"];
         options?: never;
@@ -3566,8 +3569,21 @@ export interface components {
             company_name: string;
             /** Room Type */
             room_type: string;
-            /** Price Per Night */
+            /**
+             * Price Per Night
+             * @description The price when this night's offer was chosen; the trip counts this
+             */
             price_per_night: number;
+            /**
+             * Current Price Per Night
+             * @description The offer's price now; differs when the company changed it
+             */
+            current_price_per_night: number;
+            /**
+             * Available
+             * @description False when the offer is paused, expired or its company not approved
+             */
+            available: boolean;
             /** Free Cancellation */
             free_cancellation: boolean;
             /** Breakfast Included */
@@ -3576,6 +3592,11 @@ export interface components {
             board: string;
             /** Airport Pickup */
             airport_pickup: boolean;
+            /**
+             * Price Changed
+             * @description BL-006: the company changed the price since it was chosen (choose the offer again to take it).
+             */
+            readonly price_changed: boolean;
         };
         /** DaySummary */
         DaySummary: {
@@ -5386,6 +5407,11 @@ export interface components {
             /** Title */
             title: string | null;
             hotel: components["schemas"]["DayHotelOut"] | null;
+            /**
+             * Removed Offer
+             * @description The offer this night had, which its company deleted (BL-006); pick another hotel
+             */
+            removed_offer?: string | null;
             /** Items */
             items: components["schemas"]["TripItemOut"][];
             /** Day Cost */

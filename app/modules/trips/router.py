@@ -249,8 +249,11 @@ def choose_offer(
 ) -> TripOut:
     """Why: the traveler picks which company they book that night with (from GET /hotels/{id}/offers).
     Rules: the offer must be live, in the day's city, and valid on that night's date. offer_id=null removes it.
-    The total is recalculated; the company's dashboard counts it in times_chosen."""
+    The total is recalculated; the company's dashboard counts it in times_chosen.
+    The night keeps this price even if the company changes it later (BL-006); choosing the same offer again takes
+    its current price."""
     trip = get_own_trip(db, user, trip_id)
     day = get_own_day(db, trip, day_id)
     day.offer_id = check_offer_for_day(db, trip, day, body.offer_id).id if body.offer_id is not None else None
+    day.offer_price, day.removed_offer = None, None  # recalculated from the offer chosen now
     return saved(db, trip)
