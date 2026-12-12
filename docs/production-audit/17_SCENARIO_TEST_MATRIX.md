@@ -1,14 +1,16 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
+
+Phase 3 re-audit (2026-12-12, main 602bfde): 8 scenarios re-tested (SC-022, SC-031, SC-032, SC-034, SC-036 to SC-039); 7 now pass, SC-031 stays blocked by the owner decision on payments.
 
 Phase 2 re-audit (2026-12-12, main 262f7fa): 11 scenarios re-tested (SC-005 to SC-008, SC-013, SC-014, SC-016, SC-020, SC-041, SC-042, SC-054), all now pass.
 
 Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 71 scenarios — Pass 45, Fail 18, Not Tested 4, Blocked 4.
+Totals: 71 scenarios — Pass 52, Fail 12, Not Tested 3, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -33,7 +35,7 @@ Totals: 71 scenarios — Pass 45, Fail 18, Not Tested 4, Blocked 4.
 | SC-019 | Headers | Security headers on API responses | HSTS, nosniff, frame protection | None present | Fail | SEC-009 |
 | SC-020 | Docs | GET /docs in production configuration | Disabled or protected | 404 for /docs, /redoc and /openapi.json with complete live production settings (#43) | Pass | SEC-017 |
 | SC-021 | Trips | Plan a trip from interests, cities and dates | Itinerary created | 201 with production AI settings (AI_MOCK=false, no model), live and demo (after #36; was 500 at the re-audit) | Pass | AI-008 |
-| SC-022 | Trips | Change travelers from 1 to 2 | Per-person cost changes | Cost unchanged | Fail | BL-004 |
+| SC-022 | Trips | Change travelers from 1 to 2 | Per-person cost changes | Per person falls when the room is shared; group cost and rooms shown (#53, integration run: 4800 → 2400 each) | Pass | BL-004 |
 | SC-023 | Trips | Another user's trip by id | 404 | 404 (tests) | Pass | — |
 | SC-024 | Chat | Ask the chat to change the trip | Proposal shown; Keep applies it | Works with rules engine (tests, browser) | Pass | — |
 | SC-025 | Chat | Chat while the model provider is down | Fast fallback | Code review: waits up to 25 s per call, then falls back | Fail | AI-002 |
@@ -42,15 +44,15 @@ Totals: 71 scenarios — Pass 45, Fail 18, Not Tested 4, Blocked 4.
 | SC-028 | Sharing | Open a shared trip link anonymously | Read-only trip | Works (tests, browser) | Pass | — |
 | SC-029 | Booking | Book an offer, company confirms, traveler pays (fake) | Paid booking | Paid, re-tested with production settings and DEMO_MODE=true on a scratch database | Pass | SEC-001 |
 | SC-030 | Payments | Call fake-complete in production configuration | 404 | 404 with PAYMENT_PROVIDER=paymob (#30, integration run) | Pass | SEC-001 |
-| SC-031 | Payments | Paymob sandbox payment end to end | Paid booking | No sandbox keys | Blocked | BE-009 |
-| SC-032 | Payments | Paymob callback with a different amount | Rejected | Code review: amount not checked | Fail | BE-008 |
+| SC-031 | Payments | Paymob sandbox payment end to end | Paid booking | Not run: no real payments at launch (owner decision 2026-12-12); adapter checked against Paymob's docs (#47) | Blocked | BE-009 |
+| SC-032 | Payments | Paymob callback with a different amount | Rejected | Signed callback with another amount or currency changes nothing and is logged (#47) | Pass | BE-008 |
 | SC-033 | Payments | Paymob callback with bad HMAC | 403 | 403 (tests) | Pass | — |
-| SC-034 | Payments | Pay after the check-in date passed | 409 | Code review: allowed | Fail | BL-002 |
+| SC-034 | Payments | Pay after the check-in date passed | 409 | 409 "This booking has expired: The check-in day has passed" (#50) | Pass | BL-002 |
 | SC-035 | Payments | Payment arrives after the traveler cancelled | Refund | Refunded (tests) | Pass | — |
-| SC-036 | Booking | Double-click Book | One booking | Two bookings | Fail | BE-004 |
-| SC-037 | Booking | Cancel and payment callback at the same time | Consistent final state | Not reproduced; no row locks | Not Tested | BE-003 |
-| SC-038 | Booking | Pending request older than a week | Expired | Stays pending | Fail | BL-002 |
-| SC-039 | Booking | Company cancels a paid booking | Refund flow | Not possible | Fail | BL-003 |
+| SC-036 | Booking | Double-click Book | One booking | Second click returns the first booking (200); 5 copies at once over 2 workers → one booking (#49) | Pass | BE-004 |
+| SC-037 | Booking | Cancel and payment callback at the same time | Consistent final state | Payment during cancel waits for the lock and is refunded; reject during payment gets 409 (#48, two-session tests) | Pass | BE-003 |
+| SC-038 | Booking | Pending request older than a week | Expired | Expired after 24 hours, both sides emailed, late confirm 409 (#50) | Pass | BL-002 |
+| SC-039 | Booking | Company cancels a paid booking | Refund flow | Company cancels with a reason; traveler refunded in full and emailed (#51) | Pass | BL-003 |
 | SC-040 | Booking | Another traveler's booking by id | 404 | 404 (tests) | Pass | — |
 | SC-041 | Reviews | Review a company without a booking | 403 | 403 unless a paid booking with the company whose stay has ended (#40) | Pass | BL-001 |
 | SC-042 | Reviews | Second review by creating a new trip | Rejected | 409: one review per booking (#40) | Pass | BL-001 |

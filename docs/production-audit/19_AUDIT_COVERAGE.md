@@ -1,6 +1,6 @@
 # 19 — Audit Coverage
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 ## Environment
 
@@ -114,6 +114,23 @@ Integration run (repeated after #36): two scratch databases owned by a scratch r
 | Fallback log lines | e.g. "trip planner answered by the rule-based planner (no model planner yet) cities=1 days=3 offers=3 places=6"; the review text and the guest name appear in no log |
 | Tests: TEST_DATABASE_URL pointing at the scratch live database | Refused before connecting; its data intact |
 
+## Phase 3 re-audit (2026-12-12, main 602bfde)
+
+| Area | Command or method | Result |
+|---|---|---|
+| Backend tests | `pytest --cov=app` | 399 passed; coverage 96% |
+| Lint and format | `ruff check .`, `ruff format --check .` | Clean |
+| Migrations | `alembic upgrade head && alembic check`; an empty database → head; downgrade/upgrade of each new migration | No new upgrade operations; head is 0015 |
+| Python dependencies | `pip-audit -r requirements.txt`, `-r requirements-dev.txt` | No known vulnerabilities |
+| Frontend | `npm run lint`, `typecheck`, `test`, `build` | All pass; 21 tests; JS chunk 666.86 kB |
+| npm dependencies | `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities |
+| CI | GitHub Actions on PRs #46–#54 | `test` and `frontend` passed on every merged commit; #51 first failed on migration 0011 from an empty database, fixed in the same PR |
+| Paymob documentation | developers.paymob.com (HMAC, callbacks, FAQ), docs.paymob.com and docs.oman.paymob.com (refund, HMAC sample) | Adapter matches; two differences fixed in #47 |
+| Browser | Local stack (Playwright, Chrome) | Deadlines in Egypt time, company and admin cancel dialogs, refunds panel, per-person and group cost, price-change notice |
+| Races | Two database sessions per test; 5 parallel HTTP requests against 2 workers | One booking, one payment; with the locks removed the tests fail |
+
+The integration run was repeated with the Phase 3 checks added; the demo server now runs with 2 workers too. Results are in 23_PHASE3_COMPLETION_REPORT.md.
+
 ## Phase 2 re-audit (2026-12-12, main 262f7fa)
 
 | Area | Command or method | Result |
@@ -137,5 +154,6 @@ The Phase 1 integration run was repeated with the Phase 2 checks added (same met
 - Destructive checks (DB-001) were confirmed by reading the code only.
 - The SQL-guard check ran SELECT statements on the local development database only; no data was changed. Results are described, not reproduced, in this report; no hashes or personal data are included.
 - No secrets appear in these documents.
+- The Phase 3 re-audit changed no application code (the fixes are in PRs #46–#54). Its integration run used scratch databases and roles, dropped afterwards. Browser checks that needed a particular state changed one dev row briefly and put it back.
 - The Phase 2 re-audit changed no application code (the fixes are in PRs #37–#45). Its integration run used scratch databases and roles, dropped afterwards, with throwaway secrets that were never written down.
 - The Phase 1 re-audit changed no application code. Its integration run used scratch databases and a scratch role (dropped afterwards) and generated throwaway secrets that were never written down.

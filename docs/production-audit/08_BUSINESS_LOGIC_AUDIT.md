@@ -1,6 +1,6 @@
 # 08 — Business Logic Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 Scope: trips and totals, bookings, payments, reviews and trust score, offers and price alerts, landing content.
 
@@ -69,7 +69,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | Medium |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#50, #51) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | REL-005 |
@@ -86,6 +86,14 @@ What works well (evidence):
 - **Acceptance criteria:** Expired bookings change status automatically; /pay after check-in → 409.
 - **Verification method:** Unit tests with frozen time.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #50, #51
+- **What changed:** Owner decision: 24 hours for the company to answer and 24 hours to pay; no payment after the check-in day (Cairo time). New status "expired" (migration 0011) with the reason in cancel_reason. Booking routes expire overdue bookings first (one UPDATE); confirm and pay check their own booking's deadline after locking it; money arriving after expiry is refunded; `python -m scripts.expire_bookings` does the sweep for a scheduler so the emails go out on time. BookingOut.expires_at; the traveler sees "Pay by" and the company "Answer by", in Egypt time. #51 fixed migration 0011 for fresh databases (the enum value is added in its own commit).
+- **Verification:** tests/test_booking_expiry.py (10 tests: 23 h vs 24 h, late confirm and pay 409 even without a sweep, same-day booking due at midnight Cairo, paying on the check-in day works, check-in passed, money after expiry refunded, paid never expires, the scheduler command, filters). Integration run: a new request's deadline is created_at + 1 day; 25 hours later it is expired ("The company didn't answer within 24 hours", by system) and confirming gives 409; the scheduler command finds nothing left.
+- **Remaining risk:** The emails depend on traffic or on the scheduler: schedule `scripts.expire_bookings` (every ~15 minutes) on the server. No background worker yet (REL-005).
+
+
 ### BL-003 — No company-side cancellation, no admin intervention on bookings
 
 | Field | Value |
@@ -94,7 +102,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#51) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | SEC-014 |
@@ -111,6 +119,14 @@ What works well (evidence):
 - **Acceptance criteria:** Admin can refund a paid booking; traveler notified.
 - **Verification method:** API tests.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #51
+- **What changed:** Owner decision: both the company and the admin can cancel, with a full refund. POST /company/bookings/{id}/cancel (paid bookings until the stay ends; unpaid ones use reject) and POST /admin/bookings/{id}/cancel (any pending, confirmed or paid booking), each with a reason; a paid booking is refunded in full whatever the policy; a refused refund is a 502 that changes nothing. The traveler gets an email with the reason (the company too when the admin cancels). bookings.cancelled_by and cancelled_by_user_id (migration 0012) record who ended every booking. Frontend: "Cancel & refund" for companies and the admin with a reason dialog.
+- **Verification:** tests/test_staff_cancel.py (refund past the free-cancellation date, rules, other company 404, admin paid and pending, roles 403, refused refund 502, who ended it). Integration run: Sunrise cancels a paid booking → cancelled by company, payment refunded; the admin cancels a booking → by admin; every ended booking records who.
+- **Remaining risk:** A general audit trail for admin and company actions remains SEC-014 (Phase 5); this records who ended each booking.
+
+
 ### BL-004 — Trip cost shown 'per person' counts a whole room per night
 
 | Field | Value |
@@ -119,7 +135,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#53) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -136,6 +152,14 @@ What works well (evidence):
 - **Acceptance criteria:** Totals change with travelers/rooms as documented.
 - **Verification method:** Unit tests for totals.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #53
+- **What changed:** Owner decision: show the group total and each person's share, with rooms of two (rooms = travelers / 2 rounded up). trips.group_cost (migration 0014, existing trips recalculated) = items × travelers + room price × rooms per night; total_cost stays the per-person figure budgets are compared with, now the group cost shared equally. Changing travelers changes the cost. The summary uses the same per-person figures (its total is the trip's own), hotel subtotals include the rooms, and the booking form from a trip suggests the trip's rooms. The trip and summary show "EGP X for N travelers · R rooms of two".
+- **Verification:** tests/test_trip_costs.py (rooms for 0–5 travelers, costs for 1–4, 1 → 2 → 3 travelers on a real trip, budget per person, summary agrees) and frontend tripMath tests. Integration run: the sample trip with 1, 2, 3 travelers gives 1 room 4800 each; 1 room 2400 each (4800 group); 2 rooms 3200 each (9600 group).
+- **Remaining risk:** Rooms of two is an assumption shown to the traveler; a single-room or family-room choice would be a later feature.
+
+
 ### BL-005 — Server 'today' is UTC while the business runs on Egypt time
 
 | Field | Value |
@@ -144,7 +168,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#46) |
 | Confidence | Potential risk |
 | Effort | Small |
 | Dependencies | None |
@@ -161,6 +185,14 @@ What works well (evidence):
 - **Acceptance criteria:** Rules use Cairo date regardless of server TZ.
 - **Verification method:** Unit tests with frozen time.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #46
+- **What changed:** New app/core/clock.py: clock.today() is the Africa/Cairo date (summer time included). Every date.today() in the app uses it (booking and payment rules, offer validity, reviews, trip dates, seeds), and the admin trend groups by Cairo day. tzdata added for images without system zone data.
+- **Verification:** tests/test_clock.py: 23:59 vs 00:30 Cairo in winter and summer; at 00:30 Cairo on the 13th (still the 12th in UTC) a check-in on the 12th is refused as past and one on the 13th accepted.
+- **Remaining risk:** None found.
+
+
 ### BL-006 — Trip totals follow live offer prices, and deleting an offer silently changes trips
 
 | Field | Value |
@@ -169,7 +201,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#54) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | None |
@@ -185,3 +217,10 @@ What works well (evidence):
 - **Recommended fix:** Store chosen price on trip_days; show 'price changed' badges.
 - **Acceptance criteria:** Trip shows the price at choice time and a change notice.
 - **Verification method:** Unit tests.
+
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #54
+- **What changed:** trip_days.offer_price (migration 0015) is the price per night when the offer was chosen; totals use it, so price changes no longer move saved trips. The trip shows the offer's current price, price_changed and available (paused/expired); choosing the offer again takes the new price; a model listener drops the snapshot whenever code picks a different offer (chat, regenerate). Deleting an offer records which one it was on the night (removed_offer) and recalculates the affected trips; the trip page says so.
+- **Verification:** tests/test_trip_prices.py (price change kept and shown, choose again, deleted offer named and total recalculated, paused flagged, listener). Integration run: the company raises a chosen offer by 500 → the trip total stays the same and the night shows 1200, now 1700, changed.
+- **Remaining risk:** Travelers are told in the trip, not by email.

@@ -1,6 +1,6 @@
 # 20 — Production Release Checklist
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 Tick each item only with evidence (PR link, test run, screenshot or runbook). Items reference the issue that must be closed.
 
@@ -16,7 +16,7 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 - [ ] **AWS-005** — Secrets management — *done when:* Secrets only in Secrets Manager; least-privilege access.
 - [x] **BE-001** — Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 — *done when:* All listed inputs return 422; no 500 in the API log. — **resolved in #34, verified 2026-11-30**
 - [ ] **BE-002** — Blocking calls inside async endpoints stall the whole worker — *done when:* Concurrent /health latency stays low during a slow scan.
-- [ ] **BE-009** — Paymob integration not verified against Paymob (only a mocked API) — *done when:* Sandbox payment, decline and refund work; recorded callback verifies.
+- [x] **BE-009** — Paymob integration not verified against Paymob (only a mocked API) — *done when:* Sandbox payment, decline and refund work; recorded callback verifies. — **for a launch without real payments (owner decision 2026-12-12): checked against Paymob's documentation in #47. Before switching real payments on, the sandbox run below is required.**
 - [x] **BL-001** — Anyone can post unlimited reviews and move a company's trust score — *done when:* Review without a finished paid booking → 403; second review for the same booking → 409. — **resolved in #40, verified 2026-12-12**
 - [x] **DB-001** — Running the test suite against a non-test database drops all its tables — *done when:* pytest aborts with a clear message when pointed at a non-test DB. — **resolved in #35, verified 2026-11-30**
 - [ ] **DB-005** — Backup, restore and retention not defined — *done when:* Restore rehearsed in staging; retention jobs running.
@@ -36,8 +36,8 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 - [ ] **AWS-006** — Email sending service (SES) and domain authentication — *done when:* Test emails pass SPF/DKIM.
 - [ ] **AWS-007** — No Infrastructure as Code, IAM least-privilege or cost plan — *done when:* Staging fully created from code.
 - [ ] **AWS-008** — Monitoring and logs in AWS — *done when:* Alarm test in staging.
-- [ ] **BE-008** — Paymob callback does not verify amount and currency — *done when:* Mismatched callbacks leave the payment pending and are logged.
-- [ ] **BL-002** — Bookings never expire; payment allowed after the stay date — *done when:* Expired bookings change status automatically; /pay after check-in → 409.
+- [x] **BE-008** — Paymob callback does not verify amount and currency — *done when:* Mismatched callbacks leave the payment pending and are logged. — **resolved in #47, verified 2026-12-12**
+- [x] **BL-002** — Bookings never expire; payment allowed after the stay date — *done when:* Expired bookings change status automatically; /pay after check-in → 409. — **resolved in #50, #51, verified 2026-12-12**
 - [ ] **DEV-004** — No environment separation (dev/staging/prod configuration) — *done when:* Staging and prod run with validated, separate settings.
 - [ ] **QA-001** — No end-to-end tests in CI for the main journeys — *done when:* CI fails when a journey breaks.
 - [ ] **REL-001** — Health check does not check the database or dependencies — *done when:* With DB down, /health/ready returns 503.
@@ -61,9 +61,9 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 
 ## Payments
 
-- [ ] Paymob sandbox: success, decline, callback HMAC, refund all verified (BE-009)
-- [ ] Callback amount/currency check in place (BE-008)
-- [ ] Booking expiry and pay-before-check-in rules live (BL-002)
+- [ ] Paymob sandbox: success, decline, callback HMAC, refund all verified (BE-009) — only when real payments are switched on
+- [x] Callback amount/currency check in place (BE-008, #47)
+- [ ] Booking expiry and pay-before-check-in rules live (BL-002: built in #50; schedule `python -m scripts.expire_bookings` every ~15 minutes on the server)
 
 ## Security
 

@@ -1,8 +1,8 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
-95 issues, 36 release blockers. After Phase 2: 17 resolved, 78 open, 24 open release blockers (after Phase 1: 7 resolved, 29 open release blockers). FE-004 was resolved together with SEC-007. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 3: 27 resolved, 68 open, 21 open release blockers (after Phase 2: 17 resolved, 24 open release blockers; after Phase 1: 7 resolved, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch): checked against Paymob's documentation, sandbox run still required before real payments. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
@@ -18,7 +18,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AWS-005 | AWS Deployment Readiness | Secrets management | High | Yes | Confirmed | Small | SEC-002 | Open |
 | BE-001 | Backend | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | None | Resolved (#34) |
 | BE-002 | Backend | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | PERF-002 | Open |
-| BE-009 | Backend | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | SEC-001 | Open |
+| BE-009 | Backend | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | SEC-001 | Resolved (#47) |
 | BL-001 | Business Logic | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | None | Resolved (#40) |
 | DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Resolved (#35) |
 | DB-005 | Database | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | AWS-002 | Open |
@@ -38,8 +38,8 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AWS-006 | AWS Deployment Readiness | Email sending service (SES) and domain authentication | Medium | Yes | Confirmed | Small | REL-004 | Open |
 | AWS-007 | AWS Deployment Readiness | No Infrastructure as Code, IAM least-privilege or cost plan | Medium | Yes | Confirmed | Large | None | Open |
 | AWS-008 | AWS Deployment Readiness | Monitoring and logs in AWS | Medium | Yes | Confirmed | Small | OBS-001, OBS-002 | Open |
-| BE-008 | Backend | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | BE-009 | Open |
-| BL-002 | Business Logic | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | REL-005 | Open |
+| BE-008 | Backend | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | BE-009 | Resolved (#47) |
+| BL-002 | Business Logic | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | REL-005 | Resolved (#50, #51) |
 | DEV-004 | DevOps / CI-CD | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | SEC-002 | Open |
 | QA-001 | Testing | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium | None | Open |
 | REL-001 | Reliability | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | None | Open |
@@ -48,11 +48,11 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AI-003 | AI / ML | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | SEC-004 | Open |
 | AI-004 | AI / ML | No evaluation set for AI quality (search, chat, Q&A, recognition, RAG) | Medium | No | Confirmed | Medium | None | Open |
 | AI-006 | AI / ML | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | None | Open |
-| BE-003 | Backend | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | None | Open |
-| BE-004 | Backend | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | None | Open |
+| BE-003 | Backend | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | None | Resolved (#48) |
+| BE-004 | Backend | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | None | Resolved (#49) |
 | BE-005 | Backend | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | REL-004 | Open |
-| BL-003 | Business Logic | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | SEC-014 | Open |
-| BL-004 | Business Logic | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | None | Open |
+| BL-003 | Business Logic | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | SEC-014 | Resolved (#51) |
+| BL-004 | Business Logic | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | None | Resolved (#53) |
 | CQ-002 | Code Quality | Dependencies are unpinned | Medium | No | Confirmed | Small | DEV-001 | Open |
 | DB-002 | Database | Foreign keys without indexes | Medium | No | Confirmed | Small | None | Open |
 | DB-003 | Database | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | None | Open |
@@ -81,9 +81,9 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AI-007 | AI / ML | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium | None | Open |
 | BE-006 | Backend | Registration race returns 500 instead of 409 | Low | No | Potential risk | Small | None | Open |
 | BE-007 | Backend | Uploaded file written before the database commit (orphans) | Low | No | Confirmed | Small | AWS-001 | Open |
-| BE-010 | Backend | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | OBS-002 | Open |
-| BL-005 | Business Logic | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | None | Open |
-| BL-006 | Business Logic | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | None | Open |
+| BE-010 | Backend | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | OBS-002 | Resolved (#52) |
+| BL-005 | Business Logic | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | None | Resolved (#46) |
+| BL-006 | Business Logic | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | None | Resolved (#54) |
 | CQ-001 | Code Quality | `environment` setting and other dead configuration | Low | No | Confirmed | Small | SEC-002 | Open |
 | CQ-003 | Code Quality | Repeated label maps and formatting logic in the frontend | Low | No | Confirmed | Small | None | Open |
 | CQ-004 | Code Quality | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small | PRIV-006 | Open |

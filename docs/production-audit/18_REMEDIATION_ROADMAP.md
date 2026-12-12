@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -40,22 +40,24 @@ All nine are resolved and verified together (22_PHASE2_COMPLETION_REPORT.md). FE
 
 ## Phase 3 — Payments and bookings correctness
 
-Make every money path verified, atomic and recoverable. 10 issues, 3 release blockers. **Status: Not started** (0 of 10 resolved).
+Make every money path verified, atomic and recoverable. 10 issues, 3 release blockers. **Status: Complete** (10 of 10 resolved).
+
+All ten are resolved and verified together (23_PHASE3_COMPLETION_REPORT.md). BE-009 within the owner decision below: checked against Paymob's documentation; the sandbox run is still required before real payments are switched on.
 
 **Owner decision (2026-12-12):** the launch takes no real payments. Live payments stay switchable (the Paymob code and the production checks remain), but they are not run against Paymob for now; the demo keeps fake payments (DEMO_MODE). BE-009 is therefore verified with Paymob's documented callback format and HMAC in tests, not with the Paymob sandbox, and the "Paymob sandbox flow passing" gate applies only when real payments are switched on.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Medium | SEC-001 | Open |
-| 2 | BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Small | BE-009 | Open |
-| 3 | BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Medium | None | Open |
-| 4 | BE-004 | No idempotency for booking creation and payment start | Medium | No | Small | None | Open |
-| 5 | BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Medium | REL-005 | Open |
-| 6 | BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Medium | SEC-014 | Open |
-| 7 | BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Small | OBS-002 | Open |
-| 8 | BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Small | None | Open |
-| 9 | BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Small | None | Open |
-| 10 | BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Medium | None | Open |
+| 1 | BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Medium | SEC-001 | Resolved (#47) |
+| 2 | BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Small | BE-009 | Resolved (#47) |
+| 3 | BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Medium | None | Resolved (#48) |
+| 4 | BE-004 | No idempotency for booking creation and payment start | Medium | No | Small | None | Resolved (#49) |
+| 5 | BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Medium | REL-005 | Resolved (#50, #51) |
+| 6 | BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Medium | SEC-014 | Resolved (#51) |
+| 7 | BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Small | OBS-002 | Resolved (#52) |
+| 8 | BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Small | None | Resolved (#53) |
+| 9 | BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Small | None | Resolved (#46) |
+| 10 | BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Medium | None | Resolved (#54) |
 
 ## Phase 4 — AI and performance robustness
 

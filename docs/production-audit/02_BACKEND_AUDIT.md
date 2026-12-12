@@ -1,6 +1,6 @@
 # 02 — Backend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 Scope: `app/` (FastAPI 0.165, SQLAlchemy 2.1, Pydantic 2), 113 routes across accounts, catalog, places, trips, chat, sharing, companies, offers, hotels, bookings, payments, landing, admin stats, AI quality and RAG.
 
@@ -100,7 +100,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#48) |
 | Confidence | Potential risk |
 | Effort | Medium |
 | Dependencies | None |
@@ -117,6 +117,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Acceptance criteria:** Concurrent transition tests always end in a valid state.
 - **Verification method:** Concurrency test with two threads per pair of transitions.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #48
+- **What changed:** Status changes lock the booking row (SELECT … FOR UPDATE, read again under the lock): confirm, reject, traveler cancel, company/admin cancel, starting a payment, and settle(), which locks the booking, then the payment, and re-reads both. Every path takes the locks in the same order (booking, then payment).
+- **Verification:** tests/test_booking_races.py: two real database sessions, one holding the lock: a payment arriving during a cancel waits and is refunded; a reject during payment waits and gets 409; a repeated callback is ignored; with the locks removed these three tests fail. Plus 9 confirm/reject/cancel requests at once over the API (never a 500, final status consistent). Integration run with 2 workers: Pay pressed 5 times at once → one payment row.
+- **Remaining risk:** None found.
+
+
 ### BE-004 — No idempotency for booking creation and payment start
 
 | Field | Value |
@@ -125,7 +133,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#49) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -141,6 +149,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Recommended fix:** Accept an Idempotency-Key; reuse an existing pending payment for the same booking.
 - **Acceptance criteria:** Repeated requests with the same key return the same resource.
 - **Verification method:** API tests for repeats.
+
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #49
+- **What changed:** Natural keys instead of an Idempotency-Key header: the same booking request (offer, check-in, nights, rooms) while the traveler's request is open returns that booking with 200, under a lock on the traveler's row so copies sent together make one booking; Pay within 30 minutes of a pending attempt returns it with 200 and the same checkout link (one call to Paymob). Declined or older attempts are not reused.
+- **Verification:** tests/test_idempotency.py (twice, 5 copies at once, other dates/rooms/after cancel, Pay twice, Pay ×3 with Paymob = one Intention call, declined or old attempt). Integration run with 2 workers: 201 then 200 with the same id; 5 copies at once → one 201, four 200s, one booking.
+- **Remaining risk:** A traveler who really wants two identical rooms requests rooms=2 instead (by design).
+
 
 ### BE-005 — Emails are sent synchronously inside the request
 
@@ -227,7 +243,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | Medium |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#47) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | BE-009 |
@@ -244,6 +260,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Acceptance criteria:** Mismatched callbacks leave the payment pending and are logged.
 - **Verification method:** Unit tests with mismatched amounts.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #47
+- **What changed:** The webhook compares amount_cents with the payment's amount × 100 and the currency with the payment's before settling. A correctly signed callback with another amount or currency (or a non-numeric amount) changes nothing and logs a warning with the payment id and the two amounts, no personal data; Paymob still gets 200.
+- **Verification:** tests/test_paymob_contract.py: 10 EGP, 1 piastre more, USD and "abc" all leave the payment pending and the booking confirmed, the warning is logged without personal data, and the right callback afterwards still pays.
+- **Remaining risk:** None found.
+
+
 ### BE-009 — Paymob integration not verified against Paymob (only a mocked API)
 
 | Field | Value |
@@ -252,7 +276,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#47) |
 | Confidence | Could not verify |
 | Effort | Medium |
 | Dependencies | SEC-001 |
@@ -269,6 +293,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Acceptance criteria:** Sandbox payment, decline and refund work; recorded callback verifies.
 - **Verification method:** Staging e2e test.
 
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #47
+- **What changed:** Owner decision (2026-12-12): the launch takes no real payments; live payments stay switchable. So the adapter was checked against Paymob's published documentation instead of a sandbox run: the HMAC message matches Paymob's own sample string exactly, and the Intention body (amount in cents, integer integration ids, items adding up, special_reference returned as merchant_order_id, callback URLs, Token secret key) and the refund request follow the docs. Two differences were found and fixed: the refund sends transaction_id as an integer, and "true"/"false" sent as text are read correctly (a text "false" counted as true before). The provider docstring and the README say what was and wasn't checked.
+- **Verification:** tests/test_paymob_contract.py (HMAC sample string, Egypt sample, booleans, Intention body, declined callback) and tests/test_bookings.py (refund request and auth header).
+- **Remaining risk:** Acceptance deviation by owner decision: no sandbox payment, decline or refund was run. Run them with Paymob test keys before switching real payments on (README, release checklist).
+
+
 ### BE-010 — Refund failure leaves a paid booking for a closed request without alert
 
 | Field | Value |
@@ -277,7 +309,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#52) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | OBS-002 |
@@ -293,3 +325,10 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Recommended fix:** Create an admin task/alert and log at ERROR (OBS-002).
 - **Acceptance criteria:** Failed refunds appear in the admin overview.
 - **Verification method:** Unit test.
+
+#### Resolution (Phase 3, verified 2026-12-12 on main 602bfde)
+
+- **Pull request(s):** #52
+- **What changed:** When money arrives for a closed booking and the automatic refund fails, the payment is marked refund_due (migration 0013) and an ERROR is logged with ids only. The admin overview counts them, the admin bookings page lists them with a Retry refund button (POST /admin/payments/{id}/refund; 502 and still listed if the provider refuses again).
+- **Verification:** tests/test_refunds_due.py (listed and logged without personal data, retry until it works then 409, roles, a working refund lists nothing). Integration run: list empty and overview count 0 after the normal flows.
+- **Remaining risk:** Alerting outside the app (email, pager) comes with OBS-002.

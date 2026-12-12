@@ -1,6 +1,6 @@
 # 07 — Performance & Scalability Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
 
 Scope: request cost (SQL queries per endpoint), single-worker throughput, blocking work, frontend bundle, scale scenarios.
 
