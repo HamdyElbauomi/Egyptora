@@ -54,18 +54,32 @@ def set_links(db: Session, template: TripTemplate, city_ids: list[int] | None, i
 
 
 def to_template_out(db: Session, template: TripTemplate) -> TemplateOut:
-    cities = db.execute(
-        select(City.id, City.name)
-        .join(TripTemplateCity, TripTemplateCity.city_id == City.id)
-        .where(TripTemplateCity.template_id == template.id)
+    return to_template_outs(db, [template])[0]
+
+
+def to_template_outs(db: Session, templates: list[TripTemplate]) -> list[TemplateOut]:
+    """PERF-003: two queries for any number of templates (their cities, their interests)."""
+    ids = [t.id for t in templates]
+    cities: dict[int, list] = {i: [] for i in ids}
+    for template_id, city_id, name in db.execute(
+        select(TripTemplateCity.template_id, City.id, City.name)
+        .join(City, City.id == TripTemplateCity.city_id)
+        .where(TripTemplateCity.template_id.in_(ids))
         .order_by(TripTemplateCity.position)
-    ).all()
-    interests = db.execute(
-        select(Interest.id, Interest.name)
-        .join(TripTemplateInterest, TripTemplateInterest.interest_id == Interest.id)
-        .where(TripTemplateInterest.template_id == template.id)
+    ):
+        cities[template_id].append((city_id, name))
+    interests: dict[int, list] = {i: [] for i in ids}
+    for template_id, interest_id, name in db.execute(
+        select(TripTemplateInterest.template_id, Interest.id, Interest.name)
+        .join(Interest, Interest.id == TripTemplateInterest.interest_id)
+        .where(TripTemplateInterest.template_id.in_(ids))
         .order_by(Interest.name)
-    ).all()
+    ):
+        interests[template_id].append((interest_id, name))
+    return [_template_out(t, cities[t.id], interests[t.id]) for t in templates] if ids else []
+
+
+def _template_out(template: TripTemplate, cities: list, interests: list) -> TemplateOut:
     return TemplateOut(
         id=template.id,
         title=template.title,
@@ -85,7 +99,7 @@ def list_templates(db: Session, *, active_only: bool) -> list[TemplateOut]:
     stmt = select(TripTemplate).order_by(TripTemplate.position, TripTemplate.id)
     if active_only:
         stmt = stmt.where(TripTemplate.is_active.is_(True))
-    return [to_template_out(db, t) for t in db.scalars(stmt)]
+    return to_template_outs(db, list(db.scalars(stmt)))
 
 
 # ---------- offer of the week ----------

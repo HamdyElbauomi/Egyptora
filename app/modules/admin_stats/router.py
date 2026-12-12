@@ -1,6 +1,8 @@
 """Feature A1 · Admin overview. Owner: Person 3."""
 
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from statistics import median
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
@@ -34,7 +36,7 @@ from app.modules.companies.models import Company, Review
 from app.modules.hotels.models import Hotel
 from app.modules.offers.models import Offer
 from app.modules.offers.router_admin import LOW_PRICE_RATIO
-from app.modules.offers.service import market_median
+from app.modules.offers.service import live_conditions
 from app.modules.payments.models import Payment
 from app.modules.places.models import Place
 from app.modules.trips.models import Trip, TripDay
@@ -83,6 +85,28 @@ def top_destinations(db: Session, total_trips: int, limit: int = 5) -> list[City
     ]
 
 
+def count_low_price_offers(db: Session) -> int:
+    """Active offers under LOW_PRICE_RATIO of the median of the other live offers for the same hotel and room
+    type (offers.service.market_median). PERF-003: two queries in all, not one per offer."""
+    groups: dict[tuple[int, str], list[tuple[int, int]]] = defaultdict(list)
+    for offer_id, hotel_id, room, price in db.execute(
+        select(Offer.id, Offer.hotel_id, func.lower(Offer.room_type), Offer.price_per_night)
+        .join(Company, Company.id == Offer.company_id)
+        .where(live_conditions())
+    ):
+        groups[(hotel_id, room)].append((offer_id, price))
+    low = 0
+    for offer_id, hotel_id, room, price in db.execute(
+        select(Offer.id, Offer.hotel_id, func.lower(Offer.room_type), Offer.price_per_night).where(
+            Offer.status == "active"
+        )
+    ):
+        others = [p for i, p in groups[(hotel_id, room)] if i != offer_id]
+        if others and price < LOW_PRICE_RATIO * int(median(others)):
+            low += 1
+    return low
+
+
 @router.get("/stats", response_model=StatsOut)
 def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get_db)) -> StatsOut:
     """Why: the admin's first screen needs the health of the platform at a glance:
@@ -98,12 +122,7 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
     reviews_total, avg_rating = db.execute(select(func.count(Review.id), func.avg(Review.rating))).one()
     metrics = build_metrics(db)
 
-    active_offers = list(db.scalars(select(Offer).where(Offer.status == "active")))
-    low_price = 0
-    for offer in active_offers:
-        median = market_median(db, offer)
-        if median and offer.price_per_night < LOW_PRICE_RATIO * median:
-            low_price += 1
+    low_price = count_low_price_offers(db)
 
     booking_status = grouped(db, Booking.status)
     paid_revenue = db.scalar(select(func.coalesce(func.sum(Booking.total_price), 0)).where(Booking.status == "paid"))
