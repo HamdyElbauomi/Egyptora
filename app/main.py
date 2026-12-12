@@ -39,10 +39,15 @@ from app.modules.trips import router_lookups as trips_lookups
 
 API_PREFIX = "/api/v1"
 
+# SEC-017: production doesn't hand out the route map (Swagger, ReDoc, the OpenAPI schema). The frontend's types
+# are generated from a development server, so nothing else needs them there.
+HIDE_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "prod" else {}
+
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
     description="Egyptora backend. Each endpoint's description says why it exists and what it unlocks next.",
+    **HIDE_DOCS,
 )
 
 app.add_middleware(
