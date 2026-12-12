@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     db_max_overflow: int = 5
     db_pool_timeout_seconds: float = 10.0  # waiting longer for a free connection fails the request
     db_statement_timeout_ms: int = 15000  # any API query running longer is cancelled (0 = no limit)
+    # PERF-001: GET /landing, /cities and /interests are kept this long per worker (0 = off); see app/core/cache.py
+    public_cache_seconds: int = 60
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False
