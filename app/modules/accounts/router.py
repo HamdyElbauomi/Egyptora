@@ -5,7 +5,7 @@ Already working, because every other person needs login and the role check from 
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -71,7 +71,8 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokensOut:
     Then: all other people use this token in their routes."""
     check_login_lock(body.email)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
-    if user is None or not verify_password(body.password, user.password_hash):
+    # an unknown email still costs a full password check, so the timing doesn't reveal which emails exist (SEC-012)
+    if not verify_password(body.password, user.password_hash if user else None) or user is None:
         record_login_failure(body.email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
     tokens = sessions.start(db, user)
@@ -169,15 +170,18 @@ FORGOT_ANSWER = "If an account uses this email, we've sent it a link to choose a
     status_code=202,
     dependencies=[Depends(by_ip("password-forgot"))],
 )
-def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)) -> AccountMessageOut:
+def forgot_password(
+    body: ForgotPasswordIn, background: BackgroundTasks, db: Session = Depends(get_db)
+) -> AccountMessageOut:
     """Why: a traveler or company who forgot the password gets a reset link by email (valid 30 minutes, once).
     The answer is the same whether or not the email has an account, so it can't be used to find accounts;
-    at most 3 emails per address per hour."""
+    at most 3 emails per address per hour. The email goes out after the answer, so talking to the mail server
+    doesn't make answers for real accounts slower (SEC-012)."""
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is not None and reset_email_allowed(user.email):
         token = links.issue(db, user, "reset_password")
         db.commit()
-        links.send_password_reset(user, token)
+        background.add_task(links.send_password_reset, user, token)
     return AccountMessageOut(detail=FORGOT_ANSWER)
 
 
