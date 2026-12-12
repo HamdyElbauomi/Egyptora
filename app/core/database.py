@@ -33,3 +33,12 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+def release_connection(db: Session) -> None:
+    """Call before a slow outside call (the language model) when nothing is waiting to be saved: ends the
+    read-only transaction so the connection goes back to the pool while the request waits (PERF-002). Objects
+    already loaded stay usable (expire_on_commit=False); the next query takes a connection again."""
+    if db.new or db.dirty or db.deleted:
+        raise RuntimeError("release_connection() would commit unsaved changes")
+    db.commit()
