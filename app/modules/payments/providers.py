@@ -3,9 +3,12 @@
 - FakeProvider (PAYMENT_PROVIDER=fake, the default): no real money. The checkout link opens the app's test card
   page, which calls POST /payments/{id}/fake-complete. For development, tests and a DEMO_MODE site.
 - PaymobProvider (PAYMENT_PROVIDER=paymob): Paymob's Intention API and Unified Checkout. The app refuses to
-  start unless all PAYMOB_ keys are set (app/core/config.py), so there is no silent fallback. It follows
-  Paymob's docs, but has only been tested against a mocked API, not a live Paymob account; try it with Paymob
-  test keys before going live.
+  start unless all PAYMOB_ keys are set (app/core/config.py), so there is no silent fallback.
+
+Checked against Paymob's published documentation (BE-009; tests/test_paymob_contract.py): the Intention body,
+the Unified Checkout link, the 20 HMAC fields and their order (Paymob's own sample string), the callback shape
+and the refund request. Not yet run against a live Paymob account: the launch takes no real payments (owner
+decision, 2026-12-12). Before switching real payments on, run one sandbox payment, decline and refund.
 """
 
 import hashlib
@@ -61,6 +64,11 @@ PAYMOB_HMAC_FIELDS = (
 )  # fmt: skip
 
 
+def is_true(value: object) -> bool:
+    """Paymob sends JSON booleans in callbacks but "true"/"false" strings in some answers; read both."""
+    return value is True or (isinstance(value, str) and value.lower() == "true")
+
+
 def _field(obj: dict, path: str) -> str:
     value: object = obj
     for key in path.split("."):
@@ -70,9 +78,13 @@ def _field(obj: dict, path: str) -> str:
     return "" if value is None else str(value)
 
 
+def paymob_hmac_message(obj: dict) -> str:
+    """The text Paymob signs: the 20 fields' values joined with nothing in between."""
+    return "".join(_field(obj, f) for f in PAYMOB_HMAC_FIELDS)
+
+
 def paymob_signature(obj: dict, secret: str) -> str:
-    message = "".join(_field(obj, f) for f in PAYMOB_HMAC_FIELDS)
-    return hmac.new(secret.encode(), message.encode(), hashlib.sha512).hexdigest()
+    return hmac.new(secret.encode(), paymob_hmac_message(obj).encode(), hashlib.sha512).hexdigest()
 
 
 def paymob_signature_ok(obj: dict, received: str | None) -> bool:
@@ -146,8 +158,13 @@ class PaymobProvider:
             raise PaymentError("this payment has no Paymob transaction id to refund")
         self._post(
             "/api/acceptance/void_refund/refund",
-            {"transaction_id": payment.provider_txn_id, "amount_cents": payment.amount * 100},
+            # Paymob documents transaction_id as an integer
+            {"transaction_id": _as_int(payment.provider_txn_id), "amount_cents": payment.amount * 100},
         )
+
+
+def _as_int(value: str) -> int | str:
+    return int(value) if value.isdigit() else value
 
 
 def provider_named(name: str) -> PaymentProvider:
