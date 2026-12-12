@@ -60,7 +60,7 @@ def test_place_qa_uses_the_model_and_falls_back(model):
     model.replies = [{"answer": "It has a gift shop.", "grounded": False}]
     assert ask(q).answer == NOT_COVERED.format(name="Karnak")
 
-    model.replies = [httpx.ConnectTimeout("slow"), 429]
+    model.replies = [httpx.ConnectTimeout("slow"), 429, 429]  # a timeout isn't retried; a 429 is, once
     assert ask(q).grounded is True  # the sentence matcher answered
     assert ask(q).grounded is True
 

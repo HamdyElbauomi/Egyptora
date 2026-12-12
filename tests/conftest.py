@@ -66,6 +66,16 @@ def database():
     Base.metadata.drop_all(engine, tables=REAL_TABLES)
 
 
+@pytest.fixture(autouse=True)
+def closed_model_breaker():
+    """The model's circuit breaker (AI-002) lives for the whole process: start every test with it closed."""
+    from app.ai import llm
+
+    llm.breaker.reset()
+    yield
+    llm.breaker.reset()
+
+
 @pytest.fixture
 def db():
     with SessionLocal() as session:
