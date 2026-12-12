@@ -23,6 +23,7 @@ import sys
 from dataclasses import dataclass
 
 import app.models  # noqa: F401
+from app.ai.rag import index as rag_index
 from app.core.config import Settings, settings
 from app.core.database import SessionLocal
 from app.modules.accounts import seed as accounts_seed
@@ -71,6 +72,9 @@ CATALOG_STEPS = [
     ("places (Person 4)", places_seed.seed),
     ("search training examples (Person 5)", ai_quality_seed.seed),
     ("ready-made trips for the landing page", landing_seed.seed),
+    # AI-006: questions only read the index, so build the places' passages now (no embeddings: offline and free;
+    # python -m scripts.build_knowledge adds them)
+    ("passages for place Q&A and the chat", lambda db: rag_index.sync(db)),
 ]
 # Fake data, after the accounts + companies that main() seeds first with the plan's password.
 SAMPLE_STEPS = [

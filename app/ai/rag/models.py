@@ -7,7 +7,7 @@ which is fast enough for a few thousand passages.
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,6 +16,7 @@ from app.core.database import Base, IdMixin
 
 class KnowledgeChunk(IdMixin, Base):
     __tablename__ = "knowledge_chunks"
+    __table_args__ = (UniqueConstraint("place_id", "position", name="uq_knowledge_chunk_place_position"),)
 
     place_id: Mapped[int] = mapped_column(ForeignKey("places.id", ondelete="CASCADE"), index=True)
     city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="CASCADE"), index=True)

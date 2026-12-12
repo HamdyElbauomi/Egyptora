@@ -14,10 +14,9 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.rag.index import embed_missing, embeddings_on, sync
+from app.ai.rag.index import embeddings_on
 from app.ai.rag.models import KnowledgeChunk
 from app.core.config import settings
-from app.core.database import SessionLocal
 
 log = logging.getLogger("egyptora.rag")
 
@@ -50,28 +49,6 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
-def refresh(place_ids: list[int] | None, city_ids: list[int] | None) -> None:
-    """Brings the passages (and, when on, their vectors) up to date in a separate session, so the caller's
-    own unsaved changes are never committed by a lookup."""
-    from app.ai.llm import LLMError
-    from app.modules.places.models import Place
-
-    with SessionLocal() as s:
-        ids = place_ids
-        if ids is None and city_ids is not None:
-            ids = list(s.scalars(select(Place.id).where(Place.city_id.in_(city_ids))))
-        sync(s, ids)
-        if embeddings_on():
-            stmt = select(KnowledgeChunk.id)
-            if ids is not None:
-                stmt = stmt.where(KnowledgeChunk.place_id.in_(ids))
-            try:
-                embed_missing(s, list(s.scalars(stmt)))
-            except LLMError as exc:
-                log.warning("could not embed passages, using keywords: %s", exc)
-        s.commit()
-
-
 def retrieve(
     db: Session,
     question: str,
@@ -80,8 +57,8 @@ def retrieve(
     city_ids: list[int] | None = None,
     k: int = 4,
 ) -> Retrieval:
-    """The k passages that best match the question, best first, limited to these places or cities."""
-    refresh(place_ids, city_ids)
+    """The k passages that best match the question, best first, limited to these places or cities.
+    Only reads (AI-006): passages are built when places are saved, not here."""
     stmt = select(KnowledgeChunk)
     if place_ids is not None:
         stmt = stmt.where(KnowledgeChunk.place_id.in_(place_ids))

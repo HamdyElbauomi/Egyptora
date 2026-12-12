@@ -1,5 +1,9 @@
 """Keeps knowledge_chunks in step with the places table, and fills in embeddings.
 
+AI-006: the index changes only when places change: the admin's place routes call reindex() after saving,
+`python -m scripts.seed` builds the passages, and `python -m scripts.build_knowledge` rebuilds everything and
+adds missing vectors. Answering a question only reads (app/ai/rag/retrieve.py).
+
 A place's document is its verified info plus its practical facts (hours, ticket, era). It is cut into
 passages of a few sentences, each starting with "<Place> (<City>):" so a passage makes sense on its own.
 """
@@ -132,3 +136,21 @@ def rebuild(db: Session, *, embed: bool = True) -> dict:
         "passages_with_vectors": with_vectors,
         "error": error,
     }
+
+
+def reindex(place_ids: list[int]) -> None:
+    """Brings these places' passages (and, when on, their vectors) up to date, in a session of its own.
+    AI-006: called after a place is saved (as a background task, so the admin doesn't wait for the embedding
+    API), never while answering a question."""
+    from app.ai.llm import LLMError
+    from app.core.database import SessionLocal
+
+    with SessionLocal() as s:
+        sync(s, place_ids)
+        if embeddings_on():
+            ids = list(s.scalars(select(KnowledgeChunk.id).where(KnowledgeChunk.place_id.in_(place_ids))))
+            try:
+                embed_missing(s, ids)
+            except LLMError as exc:
+                log.warning("could not embed passages, retrieval matches words until the next save: %s", exc)
+        s.commit()

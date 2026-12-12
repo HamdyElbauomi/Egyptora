@@ -2,10 +2,11 @@
 
 import shutil
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.rag.index import reindex
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
@@ -60,7 +61,9 @@ def list_places(
 
 
 @router.post("/places", response_model=PlaceOut, status_code=201)
-def add_place(body: PlaceIn, user: User = Depends(admin), db: Session = Depends(get_db)) -> PlaceOut:
+def add_place(
+    body: PlaceIn, background: BackgroundTasks, user: User = Depends(admin), db: Session = Depends(get_db)
+) -> PlaceOut:
     """Why: add a place with verified info, a source link and its interests.
     Then: the trip planner can put it in trips, and the camera can recognize it if it has a recognition_label."""
     ensure_city_exists(db, body.city_id)
@@ -71,12 +74,17 @@ def add_place(body: PlaceIn, user: User = Depends(admin), db: Session = Depends(
     set_interests(db, place.id, body.interest_ids)
     db.commit()
     db.refresh(place)
+    background.add_task(reindex, [place.id])  # AI-006: its passages for Q&A and the chat, after the answer
     return to_out(place, sorted(set(body.interest_ids)))
 
 
 @router.patch("/places/{place_id}", response_model=PlaceOut)
 def update_place(
-    place_id: int, body: PlaceUpdateIn, user: User = Depends(admin), db: Session = Depends(get_db)
+    place_id: int,
+    body: PlaceUpdateIn,
+    background: BackgroundTasks,
+    user: User = Depends(admin),
+    db: Session = Depends(get_db),
 ) -> PlaceOut:
     """Why: fix wrong history, hours or ticket price. Only the fields you send are changed;
     interest_ids, when sent, replaces the whole list.
@@ -96,6 +104,7 @@ def update_place(
         set_interests(db, place_id, interest_ids)
     db.commit()
     db.refresh(place)
+    background.add_task(reindex, [place_id])  # AI-006: rebuilt only if its text changed
     return to_out(place, interest_ids_by_place(db, [place_id])[place_id])
 
 
