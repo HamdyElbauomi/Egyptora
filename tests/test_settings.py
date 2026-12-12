@@ -112,6 +112,25 @@ def test_app_refuses_to_start_with_dev_settings_in_prod(tmp_path):
     assert DEV_JWT_SECRET not in result.stderr  # the error names variables, never their values
 
 
+def test_api_docs_are_not_served_in_production(tmp_path):
+    """SEC-017: with complete production settings the app starts, but Swagger, ReDoc and the schema are 404."""
+    env = {key.upper(): str(value) for key, value in SAFE.items()}
+    env |= {"CORS_ORIGINS": '["https://egyptora.example"]', "PYTHONPATH": str(ROOT), "UPLOAD_DIR": str(tmp_path)}
+    script = (
+        "from fastapi.testclient import TestClient\n"
+        "from app.main import app\n"
+        "c = TestClient(app)\n"
+        "print([c.get(p).status_code for p in ('/docs', '/redoc', '/openapi.json', '/health')])\n"
+    )
+    result = subprocess.run([sys.executable, "-c", script], env=env, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip().splitlines()[-1] == "[404, 404, 404, 200]"
+
+
+def test_api_docs_are_served_in_development(client):
+    assert [client.get(p).status_code for p in ("/docs", "/openapi.json")] == [200, 200]
+
+
 # ---------- SEC-001: payments never fall back to fake on their own ----------
 
 

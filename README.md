@@ -100,7 +100,7 @@ python -m scripts.seed
 uvicorn app.main:app --reload
 ```
 
-Interactive API docs: **http://localhost:8000/docs**
+Interactive API docs: **http://localhost:8000/docs** (development only: with `ENVIRONMENT=prod`, `/docs`, `/redoc` and `/openapi.json` are not served)
 
 Sample accounts (development only, password `egyptora123`; never used on a server, see [Configuration](#configuration)): `admin@egyptora.dev`, `traveler1@egyptora.dev`, `sunrise@egyptora.dev`.
 
