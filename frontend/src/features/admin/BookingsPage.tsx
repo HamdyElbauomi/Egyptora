@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useAdminBookings, type Booking, type BookingStatus } from '@/api/bookings'
+import { useAdminBookings, useRefundsDue, useRetryRefund, type Booking, type BookingStatus } from '@/api/bookings'
+import { useToast } from '@/components/ui/Toast'
 import { StaffCancelDialog } from '@/features/bookings/StaffCancelDialog'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -31,6 +32,7 @@ export function BookingsPage() {
   return (
     <>
       <AdminHeader title="Bookings" subtitle="Requests travelers sent to companies, and where each one stands." />
+      <RefundsDue />
       <div className="mt-6">
         <Tabs<Tab>
           value={tab}
@@ -123,5 +125,45 @@ export function BookingsPage() {
       )}
       <StaffCancelDialog booking={cancelling} who="admin" onClose={() => setCancelling(null)} />
     </>
+  )
+}
+
+/** BE-010: money that arrived for a closed booking and couldn't go back automatically. */
+function RefundsDue() {
+  const due = useRefundsDue()
+  const retry = useRetryRefund()
+  const toast = useToast()
+  if (!due.data || due.data.length === 0) return null
+  return (
+    <section className="mt-6 rounded-[20px] border border-terracotta/40 bg-terracotta-soft p-5">
+      <h2 className="font-bold text-terracotta-strong">{plural(due.data.length, 'payment')} to refund by hand</h2>
+      <p className="mt-1 text-sm text-ink-2">
+        These travelers paid after their booking closed, and the automatic refund failed. Retry once the payment provider works, or refund in its dashboard.
+      </p>
+      <ul className="mt-4 space-y-2">
+        {due.data.map((r) => (
+          <li key={r.payment_id} className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
+            <span className="font-medium">{formatEgp(r.amount)}</span>
+            <span className="text-ink-2">
+              booking #{r.booking_id} ({r.booking_status}) · {r.company_name} · {r.provider}
+              {r.paid_at && ` · paid ${formatDate(r.paid_at.slice(0, 10))}`}
+            </span>
+            <Button
+              size="sm"
+              className="ml-auto"
+              loading={retry.isPending && retry.variables === r.payment_id}
+              onClick={() =>
+                retry.mutate(r.payment_id, {
+                  onSuccess: () => toast('Refunded'),
+                  onError: (err) => toast(err.message, 'error'),
+                })
+              }
+            >
+              Retry refund
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
