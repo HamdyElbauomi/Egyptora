@@ -1,11 +1,14 @@
 """Feature A5 (search part) · AI quality: metrics, failed queries, training examples. Owner: Person 5."""
 
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.usage import AIUsage, calls_today
+from app.core import clock
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
@@ -22,6 +25,8 @@ from app.modules.ai_quality.schemas import (
     SearchMetrics,
     TrainingExampleOut,
     TrainingMetrics,
+    UsageOut,
+    UsageRow,
 )
 from app.modules.ai_quality.service import cards_for_ids, hotel_ids_in_order, run_readonly
 from app.modules.chat.models import ChatMessage, TripChange
@@ -186,3 +191,25 @@ def delete_training_example(example_id: int, user: User = Depends(admin), db: Se
     db.delete(example)
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/usage", response_model=UsageOut)
+def model_usage(
+    days: int = Query(14, ge=1, le=90), user: User = Depends(admin), db: Session = Depends(get_db)
+) -> UsageOut:
+    """Why: the model costs money (or a free tier's daily cap). AI-001: calls, failures, calls answered by the
+    rules without asking, and tokens, per Cairo day and feature, newest first; plus today against LLM_DAILY_LIMIT.
+    Then: raise or lower LLM_DAILY_LIMIT, or change the model, in the server's settings."""
+    first = clock.today() - timedelta(days=days - 1)
+    rows = db.scalars(
+        select(AIUsage).where(AIUsage.day >= first).order_by(AIUsage.day.desc(), AIUsage.feature, AIUsage.model)
+    )
+    return UsageOut(
+        daily_limit=settings.llm_daily_limit,
+        calls_today=calls_today(),
+        chat_model=settings.llm_model,
+        vision_model=settings.llm_vision_model or settings.llm_model,
+        embedding_model=settings.embedding_model,
+        provider=urlparse(settings.llm_base_url).hostname or settings.llm_base_url,
+        days=[UsageRow.model_validate(r, from_attributes=True) for r in rows],
+    )

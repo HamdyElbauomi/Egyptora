@@ -140,7 +140,7 @@ def llm_sql(body: NL2SQLIn) -> NL2SQLOut:
         "checked_examples": body.examples[:8],
     }
     system = SQL_SYSTEM.format(schema=SCHEMA.strip())
-    out = complete_json(system, json.dumps(payload, ensure_ascii=False), max_tokens=400)
+    out = complete_json(system, json.dumps(payload, ensure_ascii=False), feature="search", max_tokens=400)
     sql, understood = out.get("sql"), out.get("understood")
     if not isinstance(sql, str) or not sql.strip().lower().startswith("select"):
         raise LLMError("the model did not write a SELECT")

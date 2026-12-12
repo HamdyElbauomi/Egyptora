@@ -258,3 +258,11 @@ export function useLabelScan() {
     ['admin-scans', 'admin-metrics'],
   )
 }
+
+export type Usage = Schemas['UsageOut']
+
+/** AI-001: model calls and tokens per day and feature, and today against the daily limit. */
+export function useModelUsage() {
+  return useQuery({ queryKey: ['admin-ai-usage'], queryFn: async () => unwrap(await api.GET('/api/v1/admin/ai/usage', { params: { query: { days: 14 } } })) })
+}
+

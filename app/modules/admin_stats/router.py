@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.usage import calls_today
 from app.core import clock
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.modules.accounts.models import User
@@ -170,5 +172,7 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
                 ),
             ),
             refunds_due=count(db, select(Payment.id).where(Payment.refund_due.is_(True))),
+            ai_calls_today=calls_today(),
+            ai_daily_limit=settings.llm_daily_limit,
         ),
     )

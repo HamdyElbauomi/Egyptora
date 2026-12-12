@@ -160,6 +160,13 @@ function Attention({ stats }: { stats: Stats }) {
       to: '/admin/ai?tab=scans',
     },
     {
+      count: n.ai_daily_limit > 0 && n.ai_calls_today >= 0.8 * n.ai_daily_limit ? 1 : 0,
+      icon: 'spark',
+      title: `Model calls today: ${formatNumber(n.ai_calls_today)} of ${formatNumber(n.ai_daily_limit)}`,
+      text: 'Past the daily limit the AI answers with its rules until midnight',
+      to: '/admin/ai?tab=usage',
+    },
+    {
       count: n.refunds_due,
       icon: 'alert',
       title: `${plural(n.refunds_due, 'payment')} to refund by hand`,

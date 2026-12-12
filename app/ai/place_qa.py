@@ -77,6 +77,7 @@ def llm_answer(body: AskIn) -> AskOut:
     out = complete_json(
         QA_SYSTEM,
         json.dumps({"place": body.place_name, "verified_notes": body.verified_info, "question": body.question}),
+        feature="qa",
         max_tokens=300,
     )
     answer, grounded = out.get("answer"), out.get("grounded")

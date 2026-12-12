@@ -81,7 +81,7 @@ def context(body: ChatIn) -> str:
 
 
 def llm_agent(body: ChatIn) -> ChatOut:
-    out = complete_json(SYSTEM, context(body), max_tokens=500)
+    out = complete_json(SYSTEM, context(body), feature="chat", max_tokens=500)
     reply = out.get("reply")
     action = out.get("action") or {"type": "none"}
     if not isinstance(reply, str) or not reply.strip() or not isinstance(action, dict):

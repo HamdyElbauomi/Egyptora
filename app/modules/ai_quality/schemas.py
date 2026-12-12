@@ -1,8 +1,8 @@
 """Response shapes for the admin AI-quality screen. Owner: Person 5."""
 
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class NLQueryOut(BaseModel):
@@ -85,3 +85,26 @@ class MetricsOut(BaseModel):
     scans: ScanMetrics
     chat: ChatMetrics
     training: TrainingMetrics
+
+
+class UsageRow(BaseModel):
+    day: date
+    feature: str  # chat | search | qa | scan | embeddings
+    model: str
+    calls: int = Field(description="Answered by the provider")
+    failures: int = Field(description="Reached the provider, then failed (timeout, 5xx)")
+    skipped: int = Field(description="Answered by the rules without asking: breaker open, busy, or over the limit")
+    prompt_tokens: int
+    completion_tokens: int
+
+
+class UsageOut(BaseModel):
+    """AI-001: what the model was asked, per day and feature, and today's count against the daily limit."""
+
+    daily_limit: int = Field(description="Calls that may reach the model per day, whole site; 0 = no cap")
+    calls_today: int
+    chat_model: str
+    vision_model: str
+    embedding_model: str
+    provider: str = Field(description="The API host the models are called through")
+    days: list[UsageRow]

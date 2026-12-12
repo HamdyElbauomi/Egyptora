@@ -86,6 +86,8 @@ class NeedsAttention(BaseModel):
     failed_searches: int  # GET /admin/ai/queries?status=failed (not fixed yet)
     stale_bookings: int  # GET /admin/bookings?status=pending, waiting 12+ hours (they expire at 24, BL-002)
     refunds_due: int = Field(description="Payments owed back to travelers after a failed automatic refund (BE-010)")
+    ai_calls_today: int = Field(description="Model calls today, whole site (AI-001)")
+    ai_daily_limit: int = Field(description="LLM_DAILY_LIMIT; 0 = no cap. The overview warns from 80%")
 
 
 class StatsOut(BaseModel):
