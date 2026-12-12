@@ -205,6 +205,14 @@ has an account, at most 3 emails per address per hour. Links are single-use, sto
 (confirmation 48 hours, reset 30 minutes). Without `SMTP_HOST` (development), emails and their links are printed
 in the API console; production requires `SMTP_HOST` and never logs an email's text.
 
+### Booking deadlines
+
+A company has 24 hours to confirm or reject a request, and the traveler has 24 hours to pay once it is confirmed.
+No payment is taken after the check-in day (Egypt time). A booking past its deadline becomes `expired`: nothing
+is charged, the room is free again and both sides get an email. Bookings are expired whenever bookings are shown or
+changed, and by `python -m scripts.expire_bookings`, which a scheduler should run every 15 minutes or so (cron, or an
+EventBridge schedule on AWS) so the emails go out on time when nobody is using the site.
+
 ### Sessions
 
 Each sign-in starts a session stored in `user_sessions`; every access and refresh token carries its id, and every

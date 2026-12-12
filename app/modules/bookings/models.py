@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAtMixin, IdMixin
 
-BOOKING_STATUSES = ("pending", "confirmed", "paid", "rejected", "cancelled")
+BOOKING_STATUSES = ("pending", "confirmed", "paid", "rejected", "cancelled", "expired")
 
 
 class Booking(IdMixin, CreatedAtMixin, Base):

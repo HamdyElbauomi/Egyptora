@@ -5,7 +5,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { Icon } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
-import { formatDateRange, formatEgp, plural } from '@/lib/format'
+import { formatDateRange, formatDeadline, formatEgp, plural } from '@/lib/format'
 import { hotelPhoto } from '@/lib/photos'
 import { STATUS } from './status'
 
@@ -51,6 +51,9 @@ export function BookingsPage() {
                     <p className="mt-1 text-sm text-ink-2">
                       {[b.city_name, formatDateRange(b.check_in, b.check_out), plural(b.nights, 'night'), b.company_name].join(' · ')}
                     </p>
+                    {b.status === 'confirmed' && b.expires_at && (
+                      <p className="mt-1 text-sm font-medium text-terracotta-strong">Pay by {formatDeadline(b.expires_at)}</p>
+                    )}
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-medium ${s.cls}`}>{s.label}</span>
                   <span className="w-28 text-right font-medium">{formatEgp(b.total_price)}</span>

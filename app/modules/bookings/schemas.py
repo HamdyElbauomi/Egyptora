@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.modules.offers.schemas import Board
 
-BookingStatus = Literal["pending", "confirmed", "paid", "rejected", "cancelled"]
+BookingStatus = Literal["pending", "confirmed", "paid", "rejected", "cancelled", "expired"]
 
 
 class BookingIn(BaseModel):
@@ -73,5 +73,8 @@ class BookingOut(BaseModel):
     paid_at: datetime | None
     cancelled_at: datetime | None
     payments: list[BookingPaymentOut]
+    expires_at: datetime | None = Field(
+        description="Pending: the company must answer by then. Confirmed: pay by then. Otherwise null (BL-002)"
+    )
     can_pay: bool = Field(description="Confirmed and not paid yet")
     can_cancel: bool

@@ -8,13 +8,14 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
 from app.modules.accounts.models import User
+from app.modules.bookings.expiry import expire_first
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingOut, BookingStatus, RejectIn
 from app.modules.bookings.service import confirm, get_company_booking, notify, reject, to_booking_out
 from app.modules.companies.service import company_of
 from app.modules.offers.service import approved_company_of
 
-router = APIRouter(prefix="/company/bookings", tags=["C7 · Company bookings"])
+router = APIRouter(prefix="/company/bookings", tags=["C7 · Company bookings"], dependencies=[Depends(expire_first)])
 company_role = require_role("company")
 
 

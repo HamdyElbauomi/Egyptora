@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
+from app.modules.bookings.expiry import expire_first
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingIn, BookingOut, BookingStatus, CancelIn
 from app.modules.bookings.service import (
@@ -19,7 +20,7 @@ from app.modules.bookings.service import (
     to_booking_out,
 )
 
-router = APIRouter(prefix="/bookings", tags=["T13 · Bookings"])
+router = APIRouter(prefix="/bookings", tags=["T13 · Bookings"], dependencies=[Depends(expire_first)])
 traveler = require_role("traveler")
 
 
