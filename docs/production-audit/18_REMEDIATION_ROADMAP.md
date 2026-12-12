@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -22,23 +22,27 @@ The six planned issues and AI-008, which the Phase 1 re-audit found (an interact
 
 ## Phase 2 — Access control and data exposure
 
-Close data leaks and abuse paths before any public traffic. 9 issues, 5 release blockers. **Status: Not started** (0 of 9 resolved).
+Close data leaks and abuse paths before any public traffic. 9 issues, 5 release blockers. **Status: Complete** (9 of 9 resolved).
+
+All nine are resolved and verified together (22_PHASE2_COMPLETION_REPORT.md). FE-004 (Phase 9) was resolved with SEC-007.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | SEC-004 | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Medium | AI-003 | Open |
-| 2 | SEC-006 | Company license documents and traveler scan photos are publicly readable | High | Yes | Medium | AWS-001 | Open |
-| 3 | SEC-005 | No rate limiting or brute-force protection anywhere | High | Yes | Medium | AWS-004 | Open |
-| 4 | BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Small | None | Open |
-| 5 | SEC-013 | No email verification and no password reset | Medium | Yes | Medium | REL-004 | Open |
-| 6 | SEC-007 | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Medium | None | Open |
-| 7 | SEC-012 | Account enumeration and timing differences on login/registration | Low | No | Small | SEC-005 | Open |
-| 8 | SEC-015 | Company sign-up form fields not validated (website, phone) | Low | No | Small | BE-001 | Open |
-| 9 | SEC-017 | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Small | SEC-002 | Open |
+| 1 | SEC-004 | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Medium | AI-003 | Resolved (#37) |
+| 2 | SEC-006 | Company license documents and traveler scan photos are publicly readable | High | Yes | Medium | AWS-001 | Resolved (#38) |
+| 3 | SEC-005 | No rate limiting or brute-force protection anywhere | High | Yes | Medium | AWS-004 | Resolved (#39) |
+| 4 | BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Small | None | Resolved (#40) |
+| 5 | SEC-013 | No email verification and no password reset | Medium | Yes | Medium | REL-004 | Resolved (#41) |
+| 6 | SEC-007 | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Medium | None | Resolved (#42) |
+| 7 | SEC-012 | Account enumeration and timing differences on login/registration | Low | No | Small | SEC-005 | Resolved (#45) |
+| 8 | SEC-015 | Company sign-up form fields not validated (website, phone) | Low | No | Small | BE-001 | Resolved (#44) |
+| 9 | SEC-017 | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Small | SEC-002 | Resolved (#43) |
 
 ## Phase 3 — Payments and bookings correctness
 
 Make every money path verified, atomic and recoverable. 10 issues, 3 release blockers. **Status: Not started** (0 of 10 resolved).
+
+**Owner decision (2026-12-12):** the launch takes no real payments. Live payments stay switchable (the Paymob code and the production checks remain), but they are not run against Paymob for now; the demo keeps fake payments (DEMO_MODE). BE-009 is therefore verified with Paymob's documented callback format and HMAC in tests, not with the Paymob sandbox, and the "Paymob sandbox flow passing" gate applies only when real payments are switched on.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
@@ -147,7 +151,7 @@ Quality, accessibility and scale work after launch blockers are gone. 19 issues,
 | 1 | SEC-008 | Tokens stored in localStorage with no Content-Security-Policy | Medium | No | Medium | SEC-007, SEC-009 | Open |
 | 2 | FE-001 | Text colour contrast below WCAG AA on several screens | Medium | No | Small | None | Open |
 | 3 | FE-002 | English-only interface for an Egyptian/Arabic audience | Medium | No | Large | None | Open |
-| 4 | FE-004 | Sign-out in one tab is not reflected in other tabs | Low | No | Small | None | Open |
+| 4 | FE-004 | Sign-out in one tab is not reflected in other tabs | Low | No | Small | None | Resolved (#42) |
 | 5 | FE-005 | Payment result page polls forever if the provider callback never arrives | Low | No | Small | BE-009 | Open |
 | 6 | FE-006 | No share previews or basic SEO metadata | Improvement | No | Small | None | Open |
 | 7 | FE-007 | Admin delete uses the browser confirm() dialog | Improvement | No | Small | None | Open |

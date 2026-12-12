@@ -1,6 +1,6 @@
 # 19 — Audit Coverage
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 ## Environment
 
@@ -114,10 +114,28 @@ Integration run (repeated after #36): two scratch databases owned by a scratch r
 | Fallback log lines | e.g. "trip planner answered by the rule-based planner (no model planner yet) cities=1 days=3 offers=3 places=6"; the review text and the guest name appear in no log |
 | Tests: TEST_DATABASE_URL pointing at the scratch live database | Refused before connecting; its data intact |
 
+## Phase 2 re-audit (2026-12-12, main 262f7fa)
+
+| Area | Command or method | Result |
+|---|---|---|
+| Backend tests | `pytest --cov=app` | 332 passed; coverage 95% |
+| Lint and format | `ruff check .`, `ruff format --check .` | Clean |
+| Migrations | `alembic upgrade head && alembic check` | No new upgrade operations (0010 `user_sessions` is the head) |
+| Python dependencies | `pip-audit -r requirements.txt`, `-r requirements-dev.txt` | No known vulnerabilities (a plain `pip-audit` lists packages of the audit machine itself, not of the project) |
+| Frontend | `npm run lint`, `typecheck`, `test`, `build` | All pass; 19 tests; JS chunk 659.67 kB |
+| npm dependencies | `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities |
+| CI | GitHub Actions on PRs #37–#45 | `test` and `frontend` passed on every PR |
+| Phase 2 code review | `git diff 02f4f1d 262f7fa` | Findings in 22_PHASE2_COMPLETION_REPORT.md |
+| Browser | Two tabs on the local stack (Playwright, Chrome) | Second tab signed in from the first; "Sign out on all devices" signed out both; old refresh token 401 |
+| Timing | Live API against a mail server that waits 2 s | Forgot-password 0.018 s (account) / 0.004 s (none); sign-in ~0.24 s either way |
+
+The Phase 1 integration run was repeated with the Phase 2 checks added (same method: scratch role and databases, settings passed explicitly, live server with 2 workers, everything dropped afterwards). Results are in 22_PHASE2_COMPLETION_REPORT.md.
+
 ## Safety notes
 
 - No application source file was modified. The only additions are the files in `docs/production-audit/`.
 - Destructive checks (DB-001) were confirmed by reading the code only.
 - The SQL-guard check ran SELECT statements on the local development database only; no data was changed. Results are described, not reproduced, in this report; no hashes or personal data are included.
 - No secrets appear in these documents.
+- The Phase 2 re-audit changed no application code (the fixes are in PRs #37–#45). Its integration run used scratch databases and roles, dropped afterwards, with throwaway secrets that were never written down.
 - The Phase 1 re-audit changed no application code. Its integration run used scratch databases and a scratch role (dropped afterwards) and generated throwaway secrets that were never written down.

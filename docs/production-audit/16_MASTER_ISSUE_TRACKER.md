@@ -1,8 +1,8 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
-95 issues, 36 release blockers. After Phase 1: 7 resolved, 88 open, 29 open release blockers. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 2: 17 resolved, 78 open, 24 open release blockers (after Phase 1: 7 resolved, 29 open release blockers). FE-004 was resolved together with SEC-007. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
@@ -19,7 +19,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | BE-001 | Backend | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | None | Resolved (#34) |
 | BE-002 | Backend | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | PERF-002 | Open |
 | BE-009 | Backend | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | SEC-001 | Open |
-| BL-001 | Business Logic | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | None | Open |
+| BL-001 | Business Logic | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | None | Resolved (#40) |
 | DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Resolved (#35) |
 | DB-005 | Database | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | AWS-002 | Open |
 | DEV-001 | DevOps / CI-CD | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | CQ-002 | Open |
@@ -30,9 +30,9 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | PRIV-002 | Privacy & Compliance | No account deletion or data export | High | Yes | Confirmed | Medium | DB-004 | Open |
 | PRIV-003 | Privacy & Compliance | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small | AI-001, PRIV-001 | Open |
 | SEC-003 | Security | Internal AI endpoints are public and unauthenticated | High | Yes | Confirmed | Small | SEC-002 | Resolved (#33) |
-| SEC-004 | Security | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | AI-003 | Open |
-| SEC-005 | Security | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | AWS-004 | Open |
-| SEC-006 | Security | Company license documents and traveler scan photos are publicly readable | High | Yes | Confirmed | Medium | AWS-001 | Open |
+| SEC-004 | Security | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | AI-003 | Resolved (#37) |
+| SEC-005 | Security | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | AWS-004 | Resolved (#39) |
+| SEC-006 | Security | Company license documents and traveler scan photos are publicly readable | High | Yes | Confirmed | Medium | AWS-001 | Resolved (#38) |
 | SEC-010 | Security | Seed script creates an admin with a published password; no safe first-admin bootstrap | High | Yes | Confirmed | Small | SEC-002 | Resolved (#31, #32) |
 | AWS-004 | AWS Deployment Readiness | Compute: container service, autoscaling and health checks | Medium | Yes | Confirmed | Medium | DEV-001, REL-001 | Open |
 | AWS-006 | AWS Deployment Readiness | Email sending service (SES) and domain authentication | Medium | Yes | Confirmed | Small | REL-004 | Open |
@@ -43,7 +43,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | DEV-004 | DevOps / CI-CD | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | SEC-002 | Open |
 | QA-001 | Testing | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium | None | Open |
 | REL-001 | Reliability | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | None | Open |
-| SEC-013 | Security | No email verification and no password reset | Medium | Yes | Confirmed | Medium | REL-004 | Open |
+| SEC-013 | Security | No email verification and no password reset | Medium | Yes | Confirmed | Medium | REL-004 | Resolved (#41) |
 | AI-002 | AI / ML | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small | PERF-002 | Open |
 | AI-003 | AI / ML | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | SEC-004 | Open |
 | AI-004 | AI / ML | No evaluation set for AI quality (search, chat, Q&A, recognition, RAG) | Medium | No | Confirmed | Medium | None | Open |
@@ -73,7 +73,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | REL-002 | Reliability | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | OBS-001 | Open |
 | REL-004 | Reliability | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | BE-005 | Open |
 | REL-005 | Reliability | No background job runner | Medium | No | Confirmed | Medium | None | Open |
-| SEC-007 | Security | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Confirmed | Medium | None | Open |
+| SEC-007 | Security | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Confirmed | Medium | None | Resolved (#42) |
 | SEC-008 | Security | Tokens stored in localStorage with no Content-Security-Policy | Medium | No | Confirmed | Medium | SEC-007, SEC-009 | Open |
 | SEC-009 | Security | No security headers (HSTS, CSP, X-Content-Type-Options, frame protection) | Medium | No | Confirmed | Small | AWS-003 | Open |
 | SEC-014 | Security | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | OBS-001 | Open |
@@ -89,7 +89,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | CQ-004 | Code Quality | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small | PRIV-006 | Open |
 | DB-006 | Database | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | PERF-005 | Open |
 | FE-003 | Frontend | API base URL is hard-wired to the same origin | Low | No | Confirmed | Small | AWS-003 | Open |
-| FE-004 | Frontend | Sign-out in one tab is not reflected in other tabs | Low | No | Confirmed | Small | None | Open |
+| FE-004 | Frontend | Sign-out in one tab is not reflected in other tabs | Low | No | Confirmed | Small | None | Resolved (#42) |
 | FE-005 | Frontend | Payment result page polls forever if the provider callback never arrives | Low | No | Confirmed | Small | BE-009 | Open |
 | PERF-004 | Performance & Scalability | Frontend ships one 653 kB JavaScript bundle | Low | No | Confirmed | Small | None | Open |
 | PRIV-006 | Privacy & Compliance | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small | None | Open |
@@ -97,9 +97,9 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | QA-005 | Testing | Coverage gaps in money and model code paths | Low | No | Confirmed | Small | None | Open |
 | REL-003 | Reliability | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | DEV-001 | Open |
 | SEC-011 | Security | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | SEC-006 | Open |
-| SEC-012 | Security | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | SEC-005 | Open |
-| SEC-015 | Security | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | BE-001 | Open |
+| SEC-012 | Security | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | SEC-005 | Resolved (#45) |
+| SEC-015 | Security | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | BE-001 | Resolved (#44) |
 | SEC-016 | Security | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | None | Open |
-| SEC-017 | Security | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | SEC-002 | Open |
+| SEC-017 | Security | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | SEC-002 | Resolved (#43) |
 | FE-006 | Frontend | No share previews or basic SEO metadata | Improvement | No | Confirmed | Small | None | Open |
 | FE-007 | Frontend | Admin delete uses the browser confirm() dialog | Improvement | No | Confirmed | Small | None | Open |

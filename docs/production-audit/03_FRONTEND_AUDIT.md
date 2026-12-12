@@ -1,6 +1,6 @@
 # 03 — Frontend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 Scope: `frontend/` (React 19, Vite 8, TanStack Query, Tailwind 4, openapi-fetch), traveler, company portal and admin console.
 
@@ -114,7 +114,7 @@ What works well (evidence):
 | Category | Frontend |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#42) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -130,6 +130,14 @@ What works well (evidence):
 - **Recommended fix:** Listen to `storage` events and update the in-memory session.
 - **Acceptance criteria:** Other tabs update within a second.
 - **Verification method:** Manual/e2e.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #42
+- **What changed:** Fixed with SEC-007: tabs share one session through the browser `storage` event, so signing in, out or refreshing in one tab applies to the others at once, and a tab never keeps a refresh token another tab has replaced.
+- **Verification:** frontend src/auth/tokens.test.ts; browser check with two tabs: the second tab signed in from the first, "Sign out on all devices" signed out both.
+- **Remaining risk:** None found.
+
 
 ### FE-005 — Payment result page polls forever if the provider callback never arrives
 

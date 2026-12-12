@@ -1,6 +1,6 @@
 # 08 — Business Logic Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 Scope: trips and totals, bookings, payments, reviews and trust score, offers and price alerts, landing content.
 
@@ -36,7 +36,7 @@ What works well (evidence):
 | Category | Business Logic |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#40) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -52,6 +52,14 @@ What works well (evidence):
 - **Recommended fix:** Base eligibility on bookings with status paid and check_out < today; one review per booking.
 - **Acceptance criteria:** Review without a finished paid booking → 403; second review for the same booking → 409.
 - **Verification method:** API tests for each case.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #40
+- **What changed:** A review needs a paid booking with the company whose stay has ended, one review per booking (unique constraint). The trust score only moves on such reviews.
+- **Verification:** tests/test_reviews_stats.py (only finished, paid stays; one review per booking); integration run on the demo server: reviewing a stay booked a moment ago 403, the seeded finished stay 201 (sentiment negative from the text), the same stay again 409.
+- **Remaining risk:** None found.
+
 
 ### BL-002 — Bookings never expire; payment allowed after the stay date
 

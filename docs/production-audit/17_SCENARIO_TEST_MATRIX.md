@@ -1,12 +1,14 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
 
+Phase 2 re-audit (2026-12-12, main 262f7fa): 11 scenarios re-tested (SC-005 to SC-008, SC-013, SC-014, SC-016, SC-020, SC-041, SC-042, SC-054), all now pass.
+
 Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 71 scenarios — Pass 34, Fail 29, Not Tested 4, Blocked 4.
+Totals: 71 scenarios — Pass 45, Fail 18, Not Tested 4, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -14,22 +16,22 @@ Totals: 71 scenarios — Pass 34, Fail 29, Not Tested 4, Blocked 4.
 | SC-002 | Auth | Register with an 80-character password | 422 validation error | 422 naming password (re-test after #34) | Pass | BE-001 |
 | SC-003 | Auth | Register with language longer than 8 characters | 422 | 422 naming language (re-test after #34) | Pass | BE-001 |
 | SC-004 | Auth | Log in with an 80-character password | 401 or 422, never 500 | 422 (re-test after #34) | Pass | BE-001 |
-| SC-005 | Auth | 10 wrong passwords in a row for one account | Throttled or locked after a few attempts | All 10 returned 401 immediately | Fail | SEC-005 |
-| SC-006 | Auth | Register with an existing email | Generic response or rate-limited | 409 'Email already registered' | Fail | SEC-012 |
-| SC-007 | Auth | Use refresh token after logout | 401 | Code review: logout is a no-op, refresh still works | Fail | SEC-007 |
-| SC-008 | Auth | Forgot password | Reset email flow | No endpoint | Fail | SEC-013 |
+| SC-005 | Auth | 10 wrong passwords in a row for one account | Throttled or locked after a few attempts | Locked: after 10 wrong passwords for one account, 429 with Retry-After for 15 minutes; 20 sign-ins per minute per IP (tests, Phase 2 integration run) | Pass | SEC-005 |
+| SC-006 | Auth | Register with an existing email | Generic response or rate-limited | 409 kept on purpose (the form needs it); rate-limited to 10 sign-ups per hour per IP (#39, #45) | Pass | SEC-012 |
+| SC-007 | Auth | Use refresh token after logout | 401 | Refresh 401 and access token 401 right after logout, on 4 tries across 2 workers (#42, integration run) | Pass | SEC-007 |
+| SC-008 | Auth | Forgot password | Reset email flow | Reset link by email, 30 minutes, single use; same answer for every email (#41) | Pass | SEC-013 |
 | SC-009 | Auth | Token with role claim changed | Role ignored | Role re-read from DB (app/core/deps.py) | Pass | — |
 | SC-010 | Config | Start without JWT_SECRET | Startup refused in prod | Startup refused, every problem listed, no values echoed (#29, integration run) | Pass | SEC-002 |
 | SC-011 | AI routes | POST /api/v1/ai/nl2sql without a token | 401/404 in prod | 404 with production settings; 401 without login / 403 for non-admins when mounted elsewhere (#33) | Pass | SEC-003 |
 | SC-012 | AI routes | POST /api/v1/ai/chat without a token | 401/404 in prod | 404 with production settings; admin-only when mounted (#33) | Pass | SEC-003 |
-| SC-013 | Hotel search | SQL with comma join to users passes the guard | Rejected | check_sql accepted it; run_readonly returned rows (local DB) | Fail | SEC-004 |
-| SC-014 | Hotel search | SQL with quoted "users" table | Rejected | Accepted | Fail | SEC-004 |
+| SC-013 | Hotel search | SQL with comma join to users passes the guard | Rejected | Refused by the parse-tree check; the read-only user gets permission denied for users (#37) | Pass | SEC-004 |
+| SC-014 | Hotel search | SQL with quoted "users" table | Rejected | Refused, also with U& escaped names (#37) | Pass | SEC-004 |
 | SC-015 | Hotel search | DROP/UPDATE statement from the model | Rejected | Rejected by keyword check (tests) | Pass | — |
-| SC-016 | Uploads | Open a company licence URL without a token | 401/403 | File served | Fail | SEC-006 |
+| SC-016 | Uploads | Open a company licence URL without a token | 401/403 | Stored path 404; only a signed, expiring link opens it; tampered link 403 (#38) | Pass | SEC-006 |
 | SC-017 | Uploads | Upload a non-image with Content-Type image/jpeg | Rejected | Code review: stored as .jpg | Fail | SEC-011 |
 | SC-018 | Uploads | Upload an image larger than 5 MB | 400 | 400 (tests) | Pass | — |
 | SC-019 | Headers | Security headers on API responses | HSTS, nosniff, frame protection | None present | Fail | SEC-009 |
-| SC-020 | Docs | GET /docs in production configuration | Disabled or protected | 200 with complete live production settings (Phase 1 integration run) | Fail | SEC-017 |
+| SC-020 | Docs | GET /docs in production configuration | Disabled or protected | 404 for /docs, /redoc and /openapi.json with complete live production settings (#43) | Pass | SEC-017 |
 | SC-021 | Trips | Plan a trip from interests, cities and dates | Itinerary created | 201 with production AI settings (AI_MOCK=false, no model), live and demo (after #36; was 500 at the re-audit) | Pass | AI-008 |
 | SC-022 | Trips | Change travelers from 1 to 2 | Per-person cost changes | Cost unchanged | Fail | BL-004 |
 | SC-023 | Trips | Another user's trip by id | 404 | 404 (tests) | Pass | — |
@@ -50,8 +52,8 @@ Totals: 71 scenarios — Pass 34, Fail 29, Not Tested 4, Blocked 4.
 | SC-038 | Booking | Pending request older than a week | Expired | Stays pending | Fail | BL-002 |
 | SC-039 | Booking | Company cancels a paid booking | Refund flow | Not possible | Fail | BL-003 |
 | SC-040 | Booking | Another traveler's booking by id | 404 | 404 (tests) | Pass | — |
-| SC-041 | Reviews | Review a company without a booking | 403 | Allowed after choosing its offer in a trip | Fail | BL-001 |
-| SC-042 | Reviews | Second review by creating a new trip | Rejected | Allowed | Fail | BL-001 |
+| SC-041 | Reviews | Review a company without a booking | 403 | 403 unless a paid booking with the company whose stay has ended (#40) | Pass | BL-001 |
+| SC-042 | Reviews | Second review by creating a new trip | Rejected | 409: one review per booking (#40) | Pass | BL-001 |
 | SC-043 | Company | Register with a 41-character phone | 422 | 422; no file left on disk (#34) | Pass | SEC-015, BE-007 |
 | SC-044 | Company | Pending company cannot publish offers | 403 | 403 (tests) | Pass | — |
 | SC-045 | Admin | Non-admin calls /admin/stats | 403 | 403 (tests) | Pass | — |
@@ -63,7 +65,7 @@ Totals: 71 scenarios — Pass 34, Fail 29, Not Tested 4, Blocked 4.
 | SC-051 | Privacy | Find privacy policy and terms | Linked pages | Not present | Fail | PRIV-001 |
 | SC-052 | Frontend | Colour contrast (axe WCAG AA) on landing, sign-in, plan, trip, hotels, bookings | 0 violations | 34 contrast violations in total | Fail | FE-001 |
 | SC-053 | Frontend | Phone width 390 px on traveler screens | No horizontal scroll | No overflow found on screens visited | Pass | — |
-| SC-054 | Frontend | Sign out in one tab, act in another | Other tab signed out | Code review: stays signed in until reload | Fail | FE-004 |
+| SC-054 | Frontend | Sign out in one tab, act in another | Other tab signed out | Other tab follows at once through the storage event (#42, browser check) | Pass | FE-004 |
 | SC-055 | Frontend | Arabic / RTL interface | Available | English only | Fail | FE-002 |
 | SC-056 | Load | 10 concurrent users (cheap reads) | p95 < 500 ms | Measured at 20 concurrency: /hotels p95 156 ms, /landing p95 367 ms (local) | Pass | PERF-001 |
 | SC-057 | Load | 100 concurrent users | p95 < 500 ms | Not measured (estimate only in 07) | Not Tested | PERF-005, QA-004 |

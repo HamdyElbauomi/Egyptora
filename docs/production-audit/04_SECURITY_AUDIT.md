@@ -1,6 +1,6 @@
 # 04 — Security Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-11-30 after Phase 1 at main 02f4f1d · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 2 at main 262f7fa · these documents change no application code.
 
 Scope: authentication, authorisation, input validation, uploads, payments, AI endpoints, configuration, dependencies. Only safe, local, non-destructive probes were run.
 
@@ -147,7 +147,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#37) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | AI-003 |
@@ -164,6 +164,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Both bypass queries are rejected; with the read-only role, `SELECT 1 FROM users` fails with permission denied.
 - **Verification method:** Unit tests with a bypass corpus (comma join, quoted identifiers, schema-qualified names, set operations, functions); integration test with the restricted role.
 
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #37
+- **What changed:** The hand-written keyword checks were replaced by a sqlglot parse tree: one SELECT only, every table must be `hotel_best_price` (comma joins, sub-queries, CTEs and quoted or U&-escaped names to any other table are refused), and only allow-listed functions. The generated SQL runs through a separate PostgreSQL user (`READONLY_DATABASE_URL`, created by `scripts.create_readonly_role`) that can read only that view, in a read-only transaction with a statement timeout. Production refuses to start without that URL or with the main user in it.
+- **Verification:** tests/test_sql_guard.py (the audit bypasses, quoted and escaped names, sub-queries, CTEs, functions; the read-only role refuses the bypass even without the checker; the role script is safe to re-run); integration run: the read-only user gets `permission denied for table users` for the comma-join bypass and `cannot execute UPDATE in a read-only transaction`; demo hotel search returned 4 results and `pg_stat_activity` showed it ran as the read-only user.
+- **Remaining risk:** None found. A new AI-written query shape that the parser refuses falls back to the rules, which the tests cover.
+
+
 ### SEC-005 — No rate limiting or brute-force protection anywhere
 
 | Field | Value |
@@ -172,7 +180,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#39) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | AWS-004 |
@@ -189,6 +197,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Exceeding configured limits returns 429; limits documented; tests cover auth and one AI route.
 - **Verification method:** API tests that the N+1th request in the window gets 429.
 
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #39
+- **What changed:** Postgres-backed rate limits (shared by every worker and server, keys stored as hashes): per IP on sign-in (20/min), sign-up (10/h), company sign-up (5/h), refresh, password reset and email links; per user on AI, scans, uploads and reviews, with daily quotas on model-backed features. An account is locked for 15 minutes after 10 wrong passwords, whatever the IP. Answers are 429 with `Retry-After`. Production refuses `RATE_LIMITS_ENABLED=false`.
+- **Verification:** tests/test_rate_limits.py; integration run with 2 workers: 22 wrong sign-ins from one IP → 20 × 401 then 429 with Retry-After, `rate_limit_hits` holds hashed keys only.
+- **Remaining risk:** Behind a load balancer, uvicorn must trust its forwarded IP (documented in the README); AWS WAF rate rules add a first line (AWS-003).
+
+
 ### SEC-006 — Company license documents and traveler scan photos are publicly readable
 
 | Field | Value |
@@ -197,7 +213,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#38) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | AWS-001 |
@@ -214,6 +230,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Unauthenticated GET of a license URL returns 401/403; owner and admin can download it.
 - **Verification method:** API tests for owner, other company, traveler, admin, anonymous.
 
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #38
+- **What changed:** Uploads are split into public folders (place photos, served as before) and private ones (company licences, scan photos), which are no longer mounted. Private files are opened through `/api/v1/files/...` links signed with HMAC that expire after 15 to 30 minutes, the same model as S3 presigned URLs, so `<img>` and `<a>` keep working. Responses carry the signed link (the `FileUrl` serializer), the stored value never leaves the server.
+- **Verification:** tests/test_private_files.py (owner, admin, other users, expired, tampered, path traversal); integration run: signed licence link 200 without a login, the stored `/uploads/companies/...` path 404, scan photo at `/uploads/scans` 404, tampered link 403.
+- **Remaining risk:** On AWS this moves to private S3 with presigned URLs (AWS-001); the link format is already the same shape.
+
+
 ### SEC-007 — Access and refresh tokens cannot be revoked; password change keeps old sessions alive
 
 | Field | Value |
@@ -222,7 +246,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#42) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | None |
@@ -238,6 +262,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Recommended fix:** Add `token_version` on users (included in JWT and checked) or a refresh-token table with rotation and reuse detection.
 - **Acceptance criteria:** After logout or password change, old refresh and access tokens are rejected.
 - **Verification method:** API tests for logout, password change, reuse of a rotated refresh token.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #42
+- **What changed:** Every sign-in creates a server-side session (`user_sessions`, migration 0010); access and refresh tokens carry its id and every request checks it is active. Sign-out ends both tokens at once; `POST /auth/logout-all` ends every session; a password change signs out the other devices and a reset signs out all of them. Refresh tokens are single use and rotate; a replayed old one revokes the session (60 s grace for two tabs refreshing together). Only hashes of token ids are stored. Tokens from before the change are refused (everyone signs in once after the upgrade).
+- **Verification:** tests/test_sessions.py (11 tests), tests/test_email_links.py (reset ends sessions), frontend tokens.test.ts; integration run with 2 workers: refresh rotates, replay 401 and the newest access token 401, the user's other session untouched, logout 204 then `/me` 401 on 4 tries across workers, `user_sessions` holds hashes only.
+- **Remaining risk:** None found. Each authenticated request now makes one primary-key lookup.
+
 
 ### SEC-008 — Tokens stored in localStorage with no Content-Security-Policy
 
@@ -354,7 +386,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#45) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | SEC-005 |
@@ -371,6 +403,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Acceptance criteria:** Login timing is similar for known/unknown emails.
 - **Verification method:** Timing test (rough) and rate-limit test.
 
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #45
+- **What changed:** A sign-in with an unknown email checks a stand-in bcrypt hash with the same cost (it never matches), so it takes as long as a wrong password. The forgot-password email goes out as a background task after the answer. Sign-up still answers 409 for a taken email (the form needs to say so); as the audit allows, it is rate-limited instead (10 per hour per IP, SEC-005).
+- **Verification:** tests/test_enumeration.py; live run against a mail server that waits 2 s: forgot-password 0.018 s for a real account and 0.004 s for an unknown one; integration run: sign-in with a wrong password 0.239 s / 0.239 s vs unknown email 0.238 s / 0.237 s.
+- **Remaining risk:** Sign-up enumeration stays possible at 10 tries per hour per IP (accepted trade-off). The first unknown sign-in in each server process takes one extra hash while the stand-in is made.
+
+
 ### SEC-013 — No email verification and no password reset
 
 | Field | Value |
@@ -379,7 +419,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Medium |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#41) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | REL-004 |
@@ -395,6 +435,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Recommended fix:** Add verify-email and reset-password flows using the mailer (needs REL-004 for reliable sending).
 - **Acceptance criteria:** Users can verify and reset; tokens expire and are single use.
 - **Verification method:** API tests for both flows, including expired/reused tokens.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #41
+- **What changed:** Sign-up sends an email confirmation link; a traveler must confirm before booking and the admin can approve a company only once its email is confirmed. Forgot-password sends a reset link (30 minutes, single use, at most 3 per address per hour) and answers the same for every email. Links are random tokens stored as hashes, used once. Production requires SMTP_HOST; emails are never logged there.
+- **Verification:** tests/test_email_links.py; integration run: new traveler `email_verified = False`, forgot-password 202 for known and unknown emails, no link or email body in the API log.
+- **Remaining risk:** SMTP settings must be filled on the server before launch (Amazon SES or another SMTP service). Emails are not retried if the mail server is down (REL-004).
+
 
 ### SEC-014 — No audit trail for admin and company actions
 
@@ -429,7 +477,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#44) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | BE-001 |
@@ -447,6 +495,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Verification method:** API tests for long phone and non-http website.
 
 - **Phase 1 re-audit note:** Partly addressed by BE-001 (#34): a phone over 40 characters is now a 422 and the website is limited to 2048 characters. Still open: the website is not validated as an http(s) URL.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #44
+- **What changed:** The company sign-up website is validated with the same `HttpUrl` rule as the profile update: anything but an http(s) link is a 422, an empty field is stored as nothing. The phone limit came with BE-001 (#34).
+- **Verification:** tests/test_input_limits.py (javascript:, ftp:, plain text → 422; valid link, empty and blank → 201); integration run: `website=javascript:alert(1)` 422, https link 201.
+- **Remaining risk:** Rows saved before the fix are not re-checked; the launch uses a new database.
+
 
 ### SEC-016 — Shared-trip links never expire and expose private notes
 
@@ -481,7 +537,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#43) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | SEC-002 |
@@ -499,3 +555,10 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Verification method:** API test with production settings.
 
 - **Found in:** Phase 1 re-audit, 2026-11-30, main 02f4f1d.
+
+#### Resolution (Phase 2, verified 2026-12-12 on main 262f7fa)
+
+- **Pull request(s):** #43
+- **What changed:** With ENVIRONMENT=prod the app is created without `/docs`, `/redoc` and `/openapi.json`. Development keeps them; the frontend generates its types from a development server.
+- **Verification:** tests/test_settings.py starts the real app with complete production settings: the three paths 404 and `/health` 200; integration run: 404 404 404.
+- **Remaining risk:** None found. Swagger is still available on a development server (for example to show the API in a presentation).
