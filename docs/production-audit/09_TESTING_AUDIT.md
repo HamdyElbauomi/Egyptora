@@ -1,6 +1,6 @@
 # 09 — Testing Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: `tests/` (27 files, 115 test functions, 125 test cases with parametrisation), `frontend/src/**/*.test.ts(x)` (7 files, 16 tests), CI.
 

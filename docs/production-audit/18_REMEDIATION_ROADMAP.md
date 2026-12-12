@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -61,20 +61,22 @@ All ten are resolved and verified together (23_PHASE3_COMPLETION_REPORT.md). BE-
 
 ## Phase 4 — AI and performance robustness
 
-Keep the API responsive when models are slow, and control model cost. 10 issues, 3 release blockers. **Status: Not started** (0 of 10 resolved).
+Keep the API responsive when models are slow, and control model cost. 10 issues, 3 release blockers. **Status: Complete for this phase** (9 of 10 resolved; all 3 release blockers resolved).
+
+Verified together in 24_PHASE4_COMPLETION_REPORT.md. PERF-001 is partly addressed (#64: caching, a load-test script, measured numbers); its acceptance criterion is a load test in staging, so it moves to the Phase 8 gates.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Small | PERF-002 | Open |
-| 2 | PERF-002 | Model calls hold threadpool threads for up to 25 s | High | Yes | Medium | BE-002, AI-002 | Open |
-| 3 | AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Medium | SEC-003, SEC-005 | Open |
-| 4 | AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Small | PERF-002 | Open |
-| 5 | AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Medium | SEC-004 | Open |
-| 6 | AI-006 | RAG index refresh runs on the request path | Medium | No | Small | None | Open |
-| 7 | PERF-003 | N+1 query patterns on list endpoints | Medium | No | Small | None | Open |
-| 8 | DB-002 | Foreign keys without indexes | Medium | No | Small | None | Open |
-| 9 | DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Small | PERF-005 | Open |
-| 10 | PERF-001 | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Medium | QA-004 | Open |
+| 1 | BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Small | PERF-002 | Resolved (#58) |
+| 2 | PERF-002 | Model calls hold threadpool threads for up to 25 s | High | Yes | Medium | BE-002, AI-002 | Resolved (#57) |
+| 3 | AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Medium | SEC-003, SEC-005 | Resolved (#59) |
+| 4 | AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Small | PERF-002 | Resolved (#55) |
+| 5 | AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Medium | SEC-004 | Resolved (#60) |
+| 6 | AI-006 | RAG index refresh runs on the request path | Medium | No | Small | None | Resolved (#56) |
+| 7 | PERF-003 | N+1 query patterns on list endpoints | Medium | No | Small | None | Resolved (#63) |
+| 8 | DB-002 | Foreign keys without indexes | Medium | No | Small | None | Resolved (#61) |
+| 9 | DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Small | PERF-005 | Resolved (#62) |
+| 10 | PERF-001 | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Medium | QA-004 | Open (partly #64; staging load test in Phase 8) |
 
 ## Phase 5 — Observability and reliability
 

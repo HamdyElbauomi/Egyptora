@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 
@@ -70,7 +70,7 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 | Category | Database |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#61) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -86,6 +86,14 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 - **Recommended fix:** Add a migration with indexes for the hot ones (trip_days.offer_id, bookings.offer_id/hotel_id, trip_items.place_id, reviews.trip_id, scans.place_id, price_alerts.offer_id).
 - **Acceptance criteria:** EXPLAIN of the dashboard and booking queries uses indexes.
 - **Verification method:** Migration test + EXPLAIN check.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #61
+- **What changed:** Migration 0018 adds an index on each of the 19 foreign keys that had none; the models declare them so alembic check agrees. A test fails if a foreign key without an index appears.
+- **Verification:** tests/test_db_indexes.py (none missing; the hot queries use their index with sequential scans turned off). Integration run: 0 foreign keys without an index on the scratch live database.
+- **Remaining risk:** None found.
+
 
 ### DB-003 — Business rules exist only in Pydantic, not in the database
 
@@ -170,7 +178,7 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 | Category | Database |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#62) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | PERF-005 |
@@ -186,3 +194,10 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 - **Recommended fix:** Configure pool via settings; consider RDS Proxy; set statement_timeout per role.
 - **Acceptance criteria:** Documented connection budget; timeouts applied.
 - **Verification method:** Load test at target concurrency.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #62
+- **What changed:** engine_options(): pool from DB_POOL_SIZE / DB_MAX_OVERFLOW (5 + 5 per worker), DB_POOL_TIMEOUT_SECONDS (10), DB_STATEMENT_TIMEOUT_MS (15 s) on every connection, pre-ping and 30-minute recycle; the read-only search engine has 2 + 2. The README has the connection budget (instances × workers × 14 under max_connections).
+- **Verification:** tests/test_db_pool.py (pool follows settings, statement_timeout 15s on API connections, a 2 s sleep under a 200 ms timeout is cancelled). Integration run: an API connection reports 15s, pool 5 + 5.
+- **Remaining risk:** RDS Proxy is suggested, not set up (Phase 8).

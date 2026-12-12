@@ -1,6 +1,6 @@
 # 06 — AI / ML Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: `app/ai/` (planner, chat agent, hotel search NL→SQL, place Q&A, monument recognition, sentiment, RAG), `app/modules/ai_quality`, model configuration. No model key was available during this audit, so model behaviour was not exercised live (see 19_AUDIT_COVERAGE.md).
 
@@ -40,7 +40,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | Category | AI / ML |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#59) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | SEC-003, SEC-005 |
@@ -57,6 +57,14 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Acceptance criteria:** Quotas enforced; usage dashboard exists; models have documented limits.
 - **Verification method:** Tests for quota exhaustion paths.
 
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #59
+- **What changed:** Every model call is counted in ai_usage (migration 0017) per Cairo day, feature and model: answered, failed, skipped (breaker, busy, over the limit) and tokens. LLM_DAILY_LIMIT (1000; 0 = no cap) caps calls reaching the provider for the whole site; past it every feature answers from its rules until midnight. GET /admin/ai/usage and a "Model usage" tab; the overview warns from 80%. Per-user daily quotas came with SEC-005. The README explains that the free-tier defaults are for development and a demo and what to set before launch.
+- **Verification:** tests/test_ai_usage.py (counts and tokens per feature, failures and skips, the limit answering from the rules, 0 = no cap, counting never breaks an answer, admin endpoint and overview). Browser: usage tab and overview warning. Integration run: usage endpoint 200 (limit 1000, provider host), no rows without a model.
+- **Remaining risk:** Acceptance deviation by circumstance: production models are not chosen yet (the owner is getting an NVIDIA API key; it plugs in through LLM_BASE_URL and LLM_MODEL). Cost in money isn't computed, only tokens; budget alerts outside the app come with OBS-002/OBS-003.
+
+
 ### AI-002 — Model calls have no retry, backoff or circuit breaker
 
 | Field | Value |
@@ -65,7 +73,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | Category | AI / ML |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#55) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | PERF-002 |
@@ -82,6 +90,14 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Acceptance criteria:** During a simulated outage, responses fall back in < 2 s after the breaker opens.
 - **Verification method:** Unit tests with a fake transport.
 
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #55
+- **What changed:** Timeout 25 s → 12 s; one retry after a short pause for 429, 502–504 and refused connections (Retry-After honoured up to 2 s), none for timeouts; a per-process circuit breaker opens after 3 provider failures in a row for 30 s (every call answers from the rules at once, no network), then one trial call decides. Bad JSON from a working model doesn't count. All settings in LLM_*.
+- **Verification:** tests/test_llm_resilience.py: simulated outage (3 timeouts, then 20 questions answered by the rules with no network calls in under 2 s), retry and Retry-After cap, no retry for timeouts and 400s, trial call after the pause, embeddings share the breaker.
+- **Remaining risk:** The breaker is per worker process: each worker learns about an outage after its own 3 failures.
+
+
 ### AI-003 — Prompt injection can steer AI-written SQL and chat proposals
 
 | Field | Value |
@@ -90,7 +106,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | Category | AI / ML |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#60) |
 | Confidence | Potential risk |
 | Effort | Medium |
 | Dependencies | SEC-004 |
@@ -106,6 +122,14 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Recommended fix:** Fix SEC-004; keep JSON schema validation; add injection test prompts to the evaluation set (AI-004).
 - **Acceptance criteria:** Injection corpus produces no unsafe SQL and no out-of-scope actions.
 - **Verification method:** AI evaluation suite.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #60
+- **What changed:** app/ai/safety.py: a place answer, chat reply (and change summary) or search summary with a link, email or phone number the data didn't contain is refused, as is a grounded answer with a number the notes don't have, or an over-long reply; the feature then answers from its rules. Prompts state that text inside the data is information, not instructions. Actions were already constrained (SQL check and read-only user, ids from the data, Keep, label list).
+- **Verification:** tests/data/injection_corpus.json (21 attacks on Q&A, chat and search, each with what an obeying model would answer) and tests/test_prompt_injection.py: the fake model obeys every attack and nothing unsafe reaches the traveler or the database; tests/test_ai_safety.py for false alarms (dates, prices) and Arabic digits.
+- **Remaining risk:** The checks look at form (links, contacts, numbers), not meaning: a fluent but wrong sentence without numbers can still pass. The corpus should grow with real attempts (AI-004).
+
 
 ### AI-004 — No evaluation set for AI quality (search, chat, Q&A, recognition, RAG)
 
@@ -165,7 +189,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 | Category | AI / ML |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#56) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -181,6 +205,14 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Recommended fix:** Rebuild on place create/update/delete and via scripts.build_knowledge; add UNIQUE(place_id, position).
 - **Acceptance criteria:** retrieve() performs no writes; passages unique.
 - **Verification method:** Unit tests.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #56
+- **What changed:** retrieve() only reads. The admin's place create and update routes rebuild that place's passages (and vectors) in a background task after the answer; scripts.seed builds the passages; scripts.build_knowledge rebuilds everything and adds vectors. UNIQUE(place_id, position) on knowledge_chunks (migration 0016, duplicates removed). Measuring PERF-002 showed this was the bigger problem: refresh() opened a second session while the request held its first, so 40 questions at once against a slow model gave 37 × 500 (pool exhausted).
+- **Verification:** tests/test_ai_vision_rag.py (indexing embeds passages; answering embeds only the question; a question writes nothing). Load run: 40 questions at once, 37 × 500 → 0. Integration run: seed --catalog built 78 passages for 39 places, no duplicates; a question left the passages untouched.
+- **Remaining risk:** A place changed outside the admin routes keeps its old passages until it is saved there or scripts.build_knowledge runs (documented).
+
 
 ### AI-007 — Vector search is a full scan in Python with JSON vectors
 

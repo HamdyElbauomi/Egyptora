@@ -1,6 +1,6 @@
 # 11 — Observability Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: logging, metrics, tracing, error tracking, alerting, audit data.
 
@@ -95,6 +95,9 @@ Scope: logging, metrics, tracing, error tracking, alerting, audit data.
 - **Recommended fix:** Record usage in a table or metrics; dashboard.
 - **Acceptance criteria:** Daily usage report per feature.
 - **Verification method:** Unit test that usage is recorded.
+
+- **Phase 4 note (2026-12-13):** largely covered by AI-001 (#59): every model call is recorded per Cairo day, feature and model (answered, failed, skipped, tokens) and shown in the admin console with today's count against LLM_DAILY_LIMIT. Still open: cost in money and sending these numbers to the monitoring system (OBS-002).
+
 
 ### OBS-004 — Personal data in logs
 

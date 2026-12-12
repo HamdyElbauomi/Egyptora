@@ -1,6 +1,6 @@
 # 19 — Audit Coverage
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 ## Environment
 
@@ -114,6 +114,23 @@ Integration run (repeated after #36): two scratch databases owned by a scratch r
 | Fallback log lines | e.g. "trip planner answered by the rule-based planner (no model planner yet) cities=1 days=3 offers=3 places=6"; the review text and the guest name appear in no log |
 | Tests: TEST_DATABASE_URL pointing at the scratch live database | Refused before connecting; its data intact |
 
+## Phase 4 re-audit (2026-12-13, main 93856ce)
+
+| Area | Command or method | Result |
+|---|---|---|
+| Backend tests | `pytest --cov=app` | 479 passed; coverage 96% |
+| Lint and format | `ruff check .`, `ruff format --check .` | Clean |
+| Migrations | `alembic upgrade head && alembic check`; empty database → head in the integration run | No new upgrade operations; head is 0018 |
+| Python dependencies | `pip-audit -r requirements.txt`, `-r requirements-dev.txt` | No known vulnerabilities |
+| Frontend | `npm run lint`, `typecheck`, `test`, `build` | All pass; 21 tests; JS chunk 669.98 kB |
+| npm dependencies | `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities |
+| CI | GitHub Actions on PRs #55–#65 | `test` and `frontend` passed on every PR |
+| Slow-model load runs | A local fake OpenAI-compatible model that answers in 8 s; 40 place questions or 5 scans at once on 1 worker; GET /cities or /health timed meanwhile | Before/after numbers in 24_PHASE4_COMPLETION_REPORT.md |
+| Throughput | `python -m scripts.load_test`, 20 clients, 8 s per endpoint, 1 worker | /landing 117 → ~1,000 req/s; sign-in 8.4 req/s |
+| Query counts | SQLAlchemy cursor-execute counter in tests/test_query_counts.py | Fixed per endpoint |
+
+The integration run was repeated with the Phase 4 checks added (both servers on 2 workers). One check differed from Phase 3, "tampered scan link 200": the script replaced the signature's first character with "0", which changes nothing when it already is "0" (1 time in 16). The script now always changes it; the rerun gave 403, as in Phases 2–3.
+
 ## Phase 3 re-audit (2026-12-12, main 602bfde)
 
 | Area | Command or method | Result |
@@ -154,6 +171,7 @@ The Phase 1 integration run was repeated with the Phase 2 checks added (same met
 - Destructive checks (DB-001) were confirmed by reading the code only.
 - The SQL-guard check ran SELECT statements on the local development database only; no data was changed. Results are described, not reproduced, in this report; no hashes or personal data are included.
 - No secrets appear in these documents.
+- The Phase 4 re-audit changed no application code (fixes in PRs #55–#65). The load runs used local servers on separate ports and a local fake model; the dev database got a few usage rows for a screenshot, removed afterwards.
 - The Phase 3 re-audit changed no application code (the fixes are in PRs #46–#54). Its integration run used scratch databases and roles, dropped afterwards. Browser checks that needed a particular state changed one dev row briefly and put it back.
 - The Phase 2 re-audit changed no application code (the fixes are in PRs #37–#45). Its integration run used scratch databases and roles, dropped afterwards, with throwaway secrets that were never written down.
 - The Phase 1 re-audit changed no application code. Its integration run used scratch databases and a scratch role (dropped afterwards) and generated throwaway secrets that were never written down.

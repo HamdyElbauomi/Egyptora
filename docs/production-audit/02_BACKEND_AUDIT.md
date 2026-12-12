@@ -1,6 +1,6 @@
 # 02 — Backend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: `app/` (FastAPI 0.165, SQLAlchemy 2.1, Pydantic 2), 113 routes across accounts, catalog, places, trips, chat, sharing, companies, offers, hotels, bookings, payments, landing, admin stats, AI quality and RAG.
 
@@ -75,7 +75,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#58) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | PERF-002 |
@@ -91,6 +91,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Recommended fix:** Read the upload with `await`, then `await run_in_threadpool(recognize, ...)`; same for bcrypt and DB work, or make these handlers sync and read files with `file.file.read()`.
 - **Acceptance criteria:** Concurrent /health latency stays low during a slow scan.
 - **Verification method:** Load test with a mocked slow model.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #58
+- **What changed:** Scan, company sign-up and licence upload, place images, offer and hotel CSV imports and the AI recognize route are plain def (file saving is sync), so they run in worker threads. The Paymob webhook stays async only to read its body and hands the work to run_in_threadpool. A test fails if any other async route appears.
+- **Verification:** tests/test_no_blocking_async.py. Load run (1 worker, vision model that takes 8 s, 5 scans at once): GET /health max 32 s → 7 ms.
+- **Remaining risk:** None found.
+
 
 ### BE-003 — Booking status changes are not protected against concurrent updates
 

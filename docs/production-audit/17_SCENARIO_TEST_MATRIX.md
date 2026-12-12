@@ -1,8 +1,10 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
+
+Phase 4 re-audit (2026-12-13, main 93856ce): 4 scenarios re-tested (SC-025, SC-027, SC-056, SC-060); SC-025 and SC-027 now pass, SC-060 still fails locally (sign-in is slow by design; re-test on staging).
 
 Phase 3 re-audit (2026-12-12, main 602bfde): 8 scenarios re-tested (SC-022, SC-031, SC-032, SC-034, SC-036 to SC-039); 7 now pass, SC-031 stays blocked by the owner decision on payments.
 
@@ -10,7 +12,7 @@ Phase 2 re-audit (2026-12-12, main 262f7fa): 11 scenarios re-tested (SC-005 to S
 
 Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 71 scenarios — Pass 52, Fail 12, Not Tested 3, Blocked 4.
+Totals: 71 scenarios — Pass 54, Fail 10, Not Tested 3, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -38,9 +40,9 @@ Totals: 71 scenarios — Pass 52, Fail 12, Not Tested 3, Blocked 4.
 | SC-022 | Trips | Change travelers from 1 to 2 | Per-person cost changes | Per person falls when the room is shared; group cost and rooms shown (#53, integration run: 4800 → 2400 each) | Pass | BL-004 |
 | SC-023 | Trips | Another user's trip by id | 404 | 404 (tests) | Pass | — |
 | SC-024 | Chat | Ask the chat to change the trip | Proposal shown; Keep applies it | Works with rules engine (tests, browser) | Pass | — |
-| SC-025 | Chat | Chat while the model provider is down | Fast fallback | Code review: waits up to 25 s per call, then falls back | Fail | AI-002 |
+| SC-025 | Chat | Chat while the model provider is down | Fast fallback | Breaker opens after 3 failures: 20 answers from the rules in < 2 s with no network calls (#55) | Pass | AI-002 |
 | SC-026 | Scan | Scan a monument photo (mock) | Recognised with place info | Recognised (tests, browser) | Pass | — |
-| SC-027 | Scan | Slow vision model during a scan | Other requests unaffected | Code review: event loop blocked for the call | Fail | BE-002 |
+| SC-027 | Scan | Slow vision model during a scan | Other requests unaffected | GET /health max 7 ms during 5 scans against an 8 s vision model (was 32 s) (#58) | Pass | BE-002 |
 | SC-028 | Sharing | Open a shared trip link anonymously | Read-only trip | Works (tests, browser) | Pass | — |
 | SC-029 | Booking | Book an offer, company confirms, traveler pays (fake) | Paid booking | Paid, re-tested with production settings and DEMO_MODE=true on a scratch database | Pass | SEC-001 |
 | SC-030 | Payments | Call fake-complete in production configuration | 404 | 404 with PAYMENT_PROVIDER=paymob (#30, integration run) | Pass | SEC-001 |
@@ -69,11 +71,11 @@ Totals: 71 scenarios — Pass 52, Fail 12, Not Tested 3, Blocked 4.
 | SC-053 | Frontend | Phone width 390 px on traveler screens | No horizontal scroll | No overflow found on screens visited | Pass | — |
 | SC-054 | Frontend | Sign out in one tab, act in another | Other tab signed out | Other tab follows at once through the storage event (#42, browser check) | Pass | FE-004 |
 | SC-055 | Frontend | Arabic / RTL interface | Available | English only | Fail | FE-002 |
-| SC-056 | Load | 10 concurrent users (cheap reads) | p95 < 500 ms | Measured at 20 concurrency: /hotels p95 156 ms, /landing p95 367 ms (local) | Pass | PERF-001 |
+| SC-056 | Load | 10 concurrent users (cheap reads) | p95 < 500 ms | Re-measured at 20 concurrency (#64): /landing p95 62 ms (cached), /hotels p95 145 ms (local) | Pass | PERF-001 |
 | SC-057 | Load | 100 concurrent users | p95 < 500 ms | Not measured (estimate only in 07) | Not Tested | PERF-005, QA-004 |
 | SC-058 | Load | 1,000 concurrent users | p95 < 800 ms, < 1% errors | Not measured; needs AWS staging | Not Tested | PERF-005, AWS-001 |
 | SC-059 | Load | 10,000 concurrent users | Autoscaling holds SLO | Not measured; architecture changes needed first | Not Tested | PERF-005 |
-| SC-060 | Load | Burst of 10 concurrent logins | p95 < 1 s | p95 1.7 s on one worker (local) | Fail | PERF-001 |
+| SC-060 | Load | Burst of 10 concurrent logins | p95 < 1 s | p95 1.3 s at 10 concurrent on a 2 vCPU machine (local, #64); bcrypt cost 12 by design, ~4 sign-ins/s per core: re-test on staging hardware | Fail | PERF-001 |
 | SC-061 | AI | Real model quality (search, chat, Q&A, scan) | Meets target accuracy | No model key during the audit | Blocked | AI-004 |
 | SC-062 | Email | Booking emails through real SMTP/SES | Delivered | No SMTP configured; emails only logged | Blocked | AWS-006, REL-004 |
 | SC-063 | Backup | Restore the database from backup | Restored within RTO | No backup setup | Blocked | DB-005 |

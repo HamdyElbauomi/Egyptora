@@ -1,6 +1,6 @@
 # 07 — Performance & Scalability Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-12 after Phase 3 at main 602bfde · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
 
 Scope: request cost (SQL queries per endpoint), single-worker throughput, blocking work, frontend bundle, scale scenarios.
 
@@ -88,6 +88,14 @@ Assumption used only for these estimates: an active user makes about one API req
 - **Acceptance criteria:** Load test in staging meets the agreed SLO.
 - **Verification method:** k6/Locust test (QA-004).
 
+#### Phase 4 progress (2026-12-13, main 93856ce) — still open
+
+- **Pull request(s):** #64 (and #63, PERF-003)
+- **What changed:** GET /landing, /cities and /interests are cached per worker for PUBLIC_CACHE_SECONDS (60) and sent with Cache-Control for a CDN; admin and company changes clear the worker's copy at once. New `python -m scripts.load_test` for staging. The README explains sizing (one worker per vCPU; sign-in ≈ 4 per second per core with bcrypt cost 12, kept on purpose) and proposes targets.
+- **Measured (local, 1 worker, 20 clients):** /landing 117 → ~1,000 req/s, p95 279 → 62 ms (the load generator is now the limit); /cities 354 → ~1,030; /interests 557 → ~1,036; /hotels 222 (not cached); sign-in 8.4 req/s, p95 1.3 s (unchanged by design).
+- **Why still open:** the acceptance criterion is a load test **in staging** against agreed targets; staging is Phase 8. Run scripts.load_test there and close this issue with the numbers.
+
+
 ### PERF-002 — Model calls hold threadpool threads for up to 25 s
 
 | Field | Value |
@@ -96,7 +104,7 @@ Assumption used only for these estimates: an active user makes about one API req
 | Category | Performance & Scalability |
 | Severity | High |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#57) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | BE-002, AI-002 |
@@ -113,6 +121,14 @@ Assumption used only for these estimates: an active user makes about one API req
 - **Acceptance criteria:** Ordinary endpoints keep p95 under SLO while AI calls are slow.
 - **Verification method:** Load test with mocked latency.
 
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #57
+- **What changed:** At most LLM_MAX_CONCURRENT (8) model calls wait on the network at once per worker; a call that can't get a slot within LLM_QUEUE_SECONDS (1 s) answers from the rules. Chat, place Q&A, hotel search and scans end their read-only transaction before calling the model (release_connection), so no database connection is held while it thinks.
+- **Verification:** tests/test_llm_concurrency.py (10 calls, cap 3: 3 reach the model, 7 turned away in < 0.5 s; release_connection hands the connection back and refuses unsaved work). Load run (1 worker, a model that takes 8 s, 40 questions at once): GET /cities max 29.2 s → 185 ms, 0 errors, slowest question 38 s → 8.2 s.
+- **Remaining risk:** Past 8 waiting calls per worker, travelers get the rules' answer instead of waiting; raise the cap with a faster or paid model.
+
+
 ### PERF-003 — N+1 query patterns on list endpoints
 
 | Field | Value |
@@ -121,7 +137,7 @@ Assumption used only for these estimates: an active user makes about one API req
 | Category | Performance & Scalability |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#63) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -137,6 +153,14 @@ Assumption used only for these estimates: an active user makes about one API req
 - **Recommended fix:** Batch with joins/IN queries; cache stats for a minute.
 - **Acceptance criteria:** Query counts independent of row count.
 - **Verification method:** Query-count regression tests.
+
+#### Resolution (Phase 4, verified 2026-12-13 on main 93856ce)
+
+- **Pull request(s):** #63
+- **What changed:** Booking lists build all rows with three queries (to_booking_outs), landing templates with two, and the admin stats' price check reads live offers once instead of once per offer.
+- **Verification:** tests/test_query_counts.py: query counts with one row and with five are equal for the three booking lists, /landing and /admin/stats; on main the booking lists went 7 → 19. Now: /landing 8 queries, /admin/stats 41 (the audit measured 107).
+- **Remaining risk:** None found.
+
 
 ### PERF-004 — Frontend ships one 653 kB JavaScript bundle
 
