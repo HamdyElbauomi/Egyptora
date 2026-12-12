@@ -18,6 +18,7 @@ from app.modules.bookings.service import (
     notify,
     same_open_booking,
     to_booking_out,
+    to_booking_outs,
 )
 
 router = APIRouter(prefix="/bookings", tags=["T13 · Bookings"], dependencies=[Depends(expire_first)])
@@ -64,7 +65,7 @@ def my_bookings(
         stmt = stmt.where(Booking.status == status)
     if trip_id is not None:
         stmt = stmt.where(Booking.trip_id == trip_id)
-    return [to_booking_out(db, b) for b in db.scalars(stmt)]
+    return to_booking_outs(db, list(db.scalars(stmt)))
 
 
 @router.get("/{booking_id}", response_model=BookingOut)

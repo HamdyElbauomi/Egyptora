@@ -18,6 +18,7 @@ from app.modules.bookings.service import (
     notify,
     reject,
     to_booking_out,
+    to_booking_outs,
 )
 from app.modules.companies.service import company_of
 from app.modules.offers.service import approved_company_of
@@ -39,7 +40,7 @@ def company_bookings(
     if status:
         stmt = stmt.where(Booking.status == status)
     rows, total = paginate(db, stmt, params)
-    return Page(data=[to_booking_out(db, b) for b in rows], page=params.page, limit=params.limit, total=total)
+    return Page(data=to_booking_outs(db, list(rows)), page=params.page, limit=params.limit, total=total)
 
 
 @router.post("/{booking_id}/confirm", response_model=BookingOut)

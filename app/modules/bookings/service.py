@@ -200,11 +200,31 @@ def mark_paid(booking: Booking) -> None:
 
 
 def to_booking_out(db: Session, booking: Booking) -> BookingOut:
-    hotel_name, city_name = db.execute(
-        select(Hotel.name, City.name).join(City, City.id == Hotel.city_id).where(Hotel.id == booking.hotel_id)
-    ).one()
-    company_name = db.scalar(select(Company.name).where(Company.id == booking.company_id))
-    payments = db.scalars(select(Payment).where(Payment.booking_id == booking.id).order_by(Payment.id))
+    return to_booking_outs(db, [booking])[0]
+
+
+def to_booking_outs(db: Session, bookings: list[Booking]) -> list[BookingOut]:
+    """PERF-003: three queries for any number of bookings (hotels with cities, companies, payments), not three
+    per booking."""
+    if not bookings:
+        return []
+    hotel_ids, company_ids = {b.hotel_id for b in bookings}, {b.company_id for b in bookings}
+    hotels = {
+        h: (hotel, city)
+        for h, hotel, city in db.execute(
+            select(Hotel.id, Hotel.name, City.name).join(City, City.id == Hotel.city_id).where(Hotel.id.in_(hotel_ids))
+        )
+    }
+    companies = dict(db.execute(select(Company.id, Company.name).where(Company.id.in_(company_ids))).all())
+    payments: dict[int, list[Payment]] = {b.id: [] for b in bookings}
+    for p in db.scalars(select(Payment).where(Payment.booking_id.in_(payments)).order_by(Payment.id)):
+        payments[p.booking_id].append(p)
+    return [_booking_out(b, *hotels[b.hotel_id], companies.get(b.company_id), payments[b.id]) for b in bookings]
+
+
+def _booking_out(
+    booking: Booking, hotel_name: str, city_name: str, company_name: str | None, payments: list[Payment]
+) -> BookingOut:
     return BookingOut(
         id=booking.id,
         status=booking.status,
