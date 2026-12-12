@@ -1,5 +1,7 @@
 """SEC-005: rate limits on sign-in and sign-up, per-user limits and daily quotas on AI features and writes."""
 
+import time
+
 import pytest
 from sqlalchemy import text
 
@@ -16,6 +18,10 @@ from tests.test_trips import uid
 def limits_on(monkeypatch):
     """Turns limits on (conftest turns them off) with empty counters, so tests don't see each other's requests."""
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    # Windows are fixed (each hour starts a new one), so a test running across a boundary, as the suite did at
+    # 00:00 UTC, would see its count restart. Hold the clock in the middle of a day-long window instead.
+    middle = (time.time() // 86400) * 86400 + 43200
+    monkeypatch.setattr(rate_limit.time, "time", lambda: middle)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM rate_limit_hits"))
     yield
