@@ -89,6 +89,9 @@ def company_form(**changes):
     ("changes", "field"),
     [
         ({"phone": "1" * 41}, "phone"),
+        ({"website": "javascript:alert(1)"}, "website"),  # SEC-015
+        ({"website": "ftp://files.example.com"}, "website"),
+        ({"website": "sunrise travel"}, "website"),
         ({"password": LONG_PASSWORD}, "password"),
         ({"password": ARABIC_PASSWORD}, "password"),
     ],
@@ -97,6 +100,17 @@ def test_company_register_limits(client, changes, field):
     files = {"license_file": ("l.pdf", PDF, "application/pdf")}
     res = client.post(f"{API}/company/register", data=company_form(**changes), files=files)
     assert res.status_code == 422 and field in res.text
+
+
+@pytest.mark.parametrize(
+    ("website", "stored"),
+    [("https://sunrise-travel.example", "https://sunrise-travel.example/"), ("", None), ("  ", None)],
+)
+def test_company_register_accepts_http_links_or_nothing(client, website, stored):
+    files = {"license_file": ("l.pdf", PDF, "application/pdf")}
+    res = client.post(f"{API}/company/register", data=company_form(website=website), files=files)
+    assert res.status_code == 201, res.text
+    assert res.json()["company"]["website"] == stored  # stored the way PATCH /company/me stores it
 
 
 # ---------- text fields stored as TEXT ----------

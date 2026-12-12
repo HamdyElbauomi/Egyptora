@@ -1,7 +1,7 @@
 """Features C1, C2, C5 · Company sign up, profile, documents, reviews (company portal)."""
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import EmailStr, TypeAdapter, ValidationError
+from pydantic import EmailStr, HttpUrl, TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/company", tags=["C1-C2-C5 · Company account"])
 company_role = require_role("company")
 _email = TypeAdapter(EmailStr)
 _password = TypeAdapter(NewPassword)
+_website = TypeAdapter(HttpUrl)  # the same rule as PATCH /company/me (CompanyUpdateIn)
 
 
 @router.post(
@@ -59,6 +60,12 @@ async def register_company(
         _password.validate_python(password)
     except ValidationError as exc:
         raise HTTPException(422, f"password: must be at most {MAX_PASSWORD_BYTES} bytes") from exc
+    website = (website or "").strip() or None  # the form sends "" when the field is left empty
+    if website:
+        try:
+            website = str(_website.validate_python(website))
+        except ValidationError as exc:  # SEC-015: only http(s) links, never javascript: or other schemes
+            raise HTTPException(422, "website: must be a full http:// or https:// link") from exc
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     if db.scalar(select(Company.id).where(func.lower(Company.name) == company_name.strip().lower())):
