@@ -22,7 +22,10 @@ OLD = ("pending", "confirmed", "paid", "rejected", "cancelled")
 
 
 def upgrade() -> None:
-    op.execute("ALTER TYPE booking_status ADD VALUE IF NOT EXISTS 'expired'")
+    # committed on its own: PostgreSQL refuses to use a new enum value in the transaction that added it, and a
+    # fresh database runs every migration in one transaction (0012 already uses 'expired')
+    with op.get_context().autocommit_block():
+        op.execute("ALTER TYPE booking_status ADD VALUE IF NOT EXISTS 'expired'")
 
 
 def downgrade() -> None:
