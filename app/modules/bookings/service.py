@@ -67,6 +67,23 @@ def conflict(message: str) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, message)
 
 
+def same_open_booking(db: Session, user: User, body: BookingIn) -> Booking | None:
+    """BE-004: the traveler's open request for the same offer, dates and rooms, if there is one. A double click or
+    a retry after a lost answer gets that booking back instead of a second request to the company.
+    Locks the traveler's row first, so two copies sent at the same moment are handled one after the other."""
+    db.get(User, user.id, with_for_update=True, populate_existing=True)
+    return db.scalar(
+        select(Booking).where(
+            Booking.user_id == user.id,
+            Booking.offer_id == body.offer_id,
+            Booking.check_in == body.check_in,
+            Booking.nights == body.nights,
+            Booking.rooms == body.rooms,
+            Booking.status.in_(OPEN),
+        )
+    )
+
+
 def create_booking(db: Session, user: User, body: BookingIn) -> Booking:
     if not user.email_verified:  # SEC-013: booking updates go to this address, so it must be real
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Confirm your email address before booking")

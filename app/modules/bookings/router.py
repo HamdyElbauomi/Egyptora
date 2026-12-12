@@ -1,6 +1,6 @@
 """Feature T13 · Book a hotel offer (traveler)."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,18 +10,40 @@ from app.core.rate_limit import by_user
 from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
 from app.modules.bookings.schemas import BookingIn, BookingOut, BookingStatus, CancelIn
-from app.modules.bookings.service import cancel, create_booking, get_own_booking, notify, to_booking_out
+from app.modules.bookings.service import (
+    cancel,
+    create_booking,
+    get_own_booking,
+    notify,
+    same_open_booking,
+    to_booking_out,
+)
 
 router = APIRouter(prefix="/bookings", tags=["T13 · Bookings"])
 traveler = require_role("traveler")
 
 
-@router.post("", response_model=BookingOut, status_code=201, dependencies=[Depends(by_user("booking"))])
-def book(body: BookingIn, user: User = Depends(traveler), db: Session = Depends(get_db)) -> BookingOut:
+@router.post(
+    "",
+    response_model=BookingOut,
+    status_code=201,
+    responses={200: {"model": BookingOut, "description": "The same request is already open: that booking"}},
+    dependencies=[Depends(by_user("booking"))],
+)
+def book(
+    body: BookingIn, response: Response, user: User = Depends(traveler), db: Session = Depends(get_db)
+) -> BookingOut:
     """Why: the traveler asks the company for this offer's room on these dates.
     The price and cancellation policy are copied now, so later offer changes don't touch the booking.
     400 when the offer isn't live any more, the dates are in the past or outside the offer's valid dates.
-    Then: status "pending" until the company confirms (it gets an email); after that, POST /bookings/{id}/pay."""
+    Then: status "pending" until the company confirms (it gets an email); after that, POST /bookings/{id}/pay.
+    Sending the same request again (same offer, check-in, nights and rooms) while it is still open returns that
+    booking with 200 instead of a second one, so double clicks and retries are safe."""
+    existing = same_open_booking(db, user, body)
+    if existing is not None:
+        db.commit()  # ends the lock taken while looking
+        response.status_code = 200
+        return to_booking_out(db, existing)
     booking = create_booking(db, user, body)
     db.commit()
     notify(db, booking, "created")

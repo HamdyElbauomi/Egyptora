@@ -188,7 +188,8 @@ export interface paths {
          * Forgot Password
          * @description Why: a traveler or company who forgot the password gets a reset link by email (valid 30 minutes, once).
          *     The answer is the same whether or not the email has an account, so it can't be used to find accounts;
-         *     at most 3 emails per address per hour.
+         *     at most 3 emails per address per hour. The email goes out after the answer, so talking to the mail server
+         *     doesn't make answers for real accounts slower (SEC-012).
          */
         post: operations["forgot_password_api_v1_auth_password_forgot_post"];
         delete?: never;
@@ -2001,6 +2002,8 @@ export interface paths {
          *     The price and cancellation policy are copied now, so later offer changes don't touch the booking.
          *     400 when the offer isn't live any more, the dates are in the past or outside the offer's valid dates.
          *     Then: status "pending" until the company confirms (it gets an email); after that, POST /bookings/{id}/pay.
+         *     Sending the same request again (same offer, check-in, nights and rooms) while it is still open returns that
+         *     booking with 200 instead of a second one, so double clicks and retries are safe.
          */
         post: operations["book_api_v1_bookings_post"];
         delete?: never;
@@ -2149,6 +2152,7 @@ export interface paths {
          *     Returns checkout_url: send the traveler there. With the fake provider (the default) it is the app's test
          *     card page (/pay/{payment_id}); with Paymob it is Paymob's checkout, which comes back to the same page.
          *     Then: GET /payments/{id} shows the result; the booking turns "paid" when the payment succeeds.
+         *     Pressing Pay again within 30 minutes returns the same pending payment (200) instead of a second one.
          */
         post: operations["pay_api_v1_bookings__booking_id__pay_post"];
         delete?: never;
@@ -2212,6 +2216,7 @@ export interface paths {
          * Paymob Webhook
          * @description Why: Paymob tells us how a payment went (its "transaction processed callback").
          *     The HMAC in ?hmac= is checked against PAYMOB_HMAC_SECRET; a wrong or missing one gets 403.
+         *     A signed callback whose amount or currency differs from the payment is logged and changes nothing.
          *     Not for the app: only Paymob calls this.
          */
         post: operations["paymob_webhook_api_v1_payments_paymob_webhook_post"];
@@ -8726,6 +8731,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The same request is already open: that booking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -8960,6 +8974,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A payment started in the last 30 minutes: that one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {

@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -37,14 +37,24 @@ def after_settle(db: Session, payment: Payment, outcome: str) -> None:
             notify(db, booking, "paid")
 
 
-@router.post("/bookings/{booking_id}/pay", response_model=PaymentOut, status_code=201)
-def pay(booking_id: int, user: User = Depends(traveler), db: Session = Depends(get_db)) -> PaymentOut:
+@router.post(
+    "/bookings/{booking_id}/pay",
+    response_model=PaymentOut,
+    status_code=201,
+    responses={200: {"model": PaymentOut, "description": "A payment started in the last 30 minutes: that one"}},
+)
+def pay(
+    booking_id: int, response: Response, user: User = Depends(traveler), db: Session = Depends(get_db)
+) -> PaymentOut:
     """Why: the company confirmed; the traveler pays the booking's total_price. 409 unless the booking is confirmed.
     Returns checkout_url: send the traveler there. With the fake provider (the default) it is the app's test
     card page (/pay/{payment_id}); with Paymob it is Paymob's checkout, which comes back to the same page.
-    Then: GET /payments/{id} shows the result; the booking turns "paid" when the payment succeeds."""
-    payment = start_payment(db, user, get_own_booking(db, user, booking_id, lock=True))
+    Then: GET /payments/{id} shows the result; the booking turns "paid" when the payment succeeds.
+    Pressing Pay again within 30 minutes returns the same pending payment (200) instead of a second one."""
+    payment, new = start_payment(db, user, get_own_booking(db, user, booking_id, lock=True))
     db.commit()
+    if not new:
+        response.status_code = 200
     return to_payment_out(db, payment)
 
 

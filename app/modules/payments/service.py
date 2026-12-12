@@ -1,5 +1,7 @@
 """Starting a payment, settling it (success or failure) and refunds."""
 
+from datetime import timedelta
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,13 +33,33 @@ def to_payment_out(db: Session, payment: Payment) -> PaymentOut:
     )
 
 
-def start_payment(db: Session, user: User, booking: Booking) -> Payment:
+REUSE_PENDING_FOR = timedelta(minutes=30)  # a checkout link this recent is still good to send again
+
+
+def start_payment(db: Session, user: User, booking: Booking) -> tuple[Payment, bool]:
+    """Returns the payment and whether it is new. The booking must be locked (BE-003).
+    BE-004: pressing Pay again within 30 minutes returns the same pending payment and checkout link, so a double
+    click or a retry doesn't open two payments for one booking. After that a new attempt is made; the old one can
+    still settle, and money arriving for a booking that is already paid is refunded (settle)."""
     if booking.status != "confirmed":
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Wait for the company to confirm" if booking.status == "pending" else f"Booking is {booking.status}",
         )
     provider = current_provider()
+    recent = db.scalar(
+        select(Payment)
+        .where(
+            Payment.booking_id == booking.id,
+            Payment.status == "pending",
+            Payment.provider == provider.name,
+            Payment.checkout_url.is_not(None),
+            Payment.created_at > now() - REUSE_PENDING_FOR,
+        )
+        .order_by(Payment.id.desc())
+    )
+    if recent is not None:
+        return recent, False
     payment = Payment(booking_id=booking.id, user_id=user.id, amount=booking.total_price, provider=provider.name)
     db.add(payment)
     db.flush()
@@ -48,7 +70,7 @@ def start_payment(db: Session, user: User, booking: Booking) -> Payment:
         db.rollback()
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Payment could not start: {exc}") from exc
     payment.provider_ref, payment.checkout_url = checkout.provider_ref, checkout.checkout_url
-    return payment
+    return payment, True
 
 
 def settle(
