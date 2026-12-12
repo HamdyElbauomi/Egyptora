@@ -3747,6 +3747,8 @@ export interface components {
             room_type: string;
             /** Nights */
             nights: number;
+            /** Rooms */
+            rooms: number;
             /** First Night */
             first_night: string | null;
             /** Price Per Night */
@@ -5147,6 +5149,12 @@ export interface components {
             nights_with_hotel: number;
             /** Places Count */
             places_count: number;
+            /** Travelers */
+            travelers: number;
+            /** Rooms */
+            rooms: number;
+            /** Group Cost */
+            group_cost: number;
             costs: components["schemas"]["CostSplit"];
             /** Budget Total */
             budget_total: number | null;
@@ -5338,8 +5346,16 @@ export interface components {
             cities: string[];
             /** Travelers */
             travelers: number;
-            /** Total Cost */
+            /**
+             * Total Cost
+             * @description Per person, EGP
+             */
             total_cost: number;
+            /**
+             * Group Cost
+             * @description The whole group, EGP
+             */
+            group_cost: number;
             /** Budget Total */
             budget_total: number | null;
             /**
@@ -5423,8 +5439,21 @@ export interface components {
             budget_total: number | null;
             /** Travelers */
             travelers: number;
-            /** Total Cost */
+            /**
+             * Total Cost
+             * @description Estimated cost per person, EGP: the group cost shared equally (BL-004)
+             */
             total_cost: number;
+            /**
+             * Group Cost
+             * @description Estimated cost for the whole group: tickets and extras per traveler, hotels per room per night
+             */
+            group_cost: number;
+            /**
+             * Rooms
+             * @description Rooms the hotel prices assume: one per two travelers
+             */
+            rooms: number;
             /** Over Budget */
             over_budget: boolean;
             /** Interest Ids */

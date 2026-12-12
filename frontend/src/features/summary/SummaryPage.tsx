@@ -127,7 +127,7 @@ function DayList({ trip, summary }: { trip: Trip; summary: Summary }) {
 function CostCard({ summary }: { summary: Summary }) {
   const c = summary.costs
   const rows = [
-    { label: `Hotels · ${plural(summary.nights_with_hotel, 'night')}`, value: c.hotels },
+    { label: `Hotels · ${plural(summary.nights_with_hotel, 'night')}${summary.travelers > 1 ? ' · your share' : ''}`, value: c.hotels },
     { label: 'Tickets', value: c.tickets },
     { label: 'Food, transport & extras', value: c.other },
   ]
@@ -135,6 +135,11 @@ function CostCard({ summary }: { summary: Summary }) {
     <section className="rounded-[20px] bg-inverse p-6 text-on-dark">
       <p className="text-sm text-on-dark-muted">Estimated total per person</p>
       <p className="mt-4 font-display text-[56px] leading-none">{formatEgp(c.total)}</p>
+      {summary.travelers > 1 && (
+        <p className="mt-2 text-sm text-on-dark-muted">
+          {formatEgp(summary.group_cost)} for {plural(summary.travelers, 'traveler')} · {plural(summary.rooms, 'room')} of two
+        </p>
+      )}
       <dl className="mt-5 text-sm">
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between py-2">
@@ -171,7 +176,9 @@ function HotelsToBook({ trip, summary }: { trip: Trip; summary: Summary }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{h.hotel_name}</p>
                 <p className="truncate text-xs text-ink-3">
-                  {[h.first_night && formatDate(h.first_night), plural(h.nights, 'night'), h.company_name].filter(Boolean).join(' · ')}
+                  {[h.first_night && formatDate(h.first_night), plural(h.nights, 'night'), h.rooms > 1 && plural(h.rooms, 'room'), h.company_name]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
               {booked ? (

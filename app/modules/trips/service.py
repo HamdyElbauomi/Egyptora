@@ -35,7 +35,7 @@ from app.modules.trips.schemas import (
     TripItemOut,
     TripOut,
 )
-from app.modules.trips.totals import recalculate_total
+from app.modules.trips.totals import recalculate_total, rooms_for
 from app.modules.trips.travel import travel_minutes
 
 DEFAULT_VISIT_MIN = 90
@@ -461,6 +461,8 @@ def to_trip_out(db: Session, trip: Trip) -> TripOut:
         budget_total=trip.budget_total,
         travelers=trip.travelers,
         total_cost=trip.total_cost,
+        group_cost=trip.group_cost,
+        rooms=rooms_for(trip.travelers),
         over_budget=trip.budget_total is not None and trip.total_cost > trip.budget_total,
         interest_ids=trip_interest_ids(db, trip.id),
         cities=[TripCityOut(id=c, name=names[c]) for c in city_ids],
@@ -488,6 +490,7 @@ def to_card(db: Session, trip: Trip) -> TripCardOut:
         cities=cities,
         travelers=trip.travelers,
         total_cost=trip.total_cost,
+        group_cost=trip.group_cost,
         budget_total=trip.budget_total,
         created_at=trip.created_at,
     )

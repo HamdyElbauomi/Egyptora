@@ -31,6 +31,10 @@ describe('trip math', () => {
   it('splits the cost and lists the route', () => {
     const days = [day(1, 'Cairo', [item('09:00:00', '10:00:00', 600)], 1200), day(2, 'Cairo', [], 1200), day(3, 'Luxor', [])]
     expect(costBreakdown(days, 3500)).toEqual({ hotels: 2400, nights: 2, tickets: 600, other: 500, total: 3500 })
+    // BL-004: two travelers share one room, so each pays half of it
+    expect(costBreakdown(days, 1800, 2, 1)).toEqual({ hotels: 1200, nights: 2, tickets: 600, other: 0, total: 1800 })
+    // three travelers need two rooms: 2400 × 2 / 3 each
+    expect(costBreakdown(days, 2200, 3, 2)).toEqual({ hotels: 1600, nights: 2, tickets: 600, other: 0, total: 2200 })
     expect(route(days)).toBe('Cairo → Luxor')
   })
 })

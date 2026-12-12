@@ -11,6 +11,10 @@ export interface TripViewData {
   end_date?: string | null
   days: number
   total_cost: number
+  /** BL-004: the whole group's cost and the rooms the hotel prices assume */
+  group_cost?: number
+  travelers?: number
+  rooms?: number
   budget_total?: number | null
   over_budget?: boolean
   itinerary: TripDay[]
@@ -220,9 +224,11 @@ function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
 }
 
 function CostCard({ trip }: { trip: TripViewData }) {
-  const cost = costBreakdown(trip.itinerary, trip.total_cost)
+  const travelers = trip.travelers ?? 1
+  const rooms = trip.rooms ?? 1
+  const cost = costBreakdown(trip.itinerary, trip.total_cost, travelers, rooms)
   const rows = [
-    { label: `Hotels · ${plural(cost.nights, 'night')}`, value: cost.hotels },
+    { label: `Hotels · ${plural(cost.nights, 'night')}${travelers > 1 ? ' · your share' : ''}`, value: cost.hotels },
     { label: 'Tickets', value: cost.tickets },
     { label: 'Food, transport & extras', value: cost.other },
   ].filter((r) => r.value > 0)
@@ -236,6 +242,11 @@ function CostCard({ trip }: { trip: TripViewData }) {
         <span className="font-display text-[40px] leading-none">{formatEgp(trip.total_cost)}</span>
         {budget && <span className="text-sm text-ink-3">of {formatNumber(budget)}</span>}
       </p>
+      {travelers > 1 && trip.group_cost !== undefined && (
+        <p className="mt-2 text-sm text-ink-2">
+          {formatEgp(trip.group_cost)} for {plural(travelers, 'traveler')} · {plural(rooms, 'room')} of two
+        </p>
+      )}
       {used !== null && (
         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-track">
           <span className={`block h-full rounded-full ${trip.over_budget ? 'bg-terracotta' : 'bg-nile'}`} style={{ width: `${used * 100}%` }} />

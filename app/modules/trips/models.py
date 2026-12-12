@@ -40,7 +40,8 @@ class Trip(IdMixin, CreatedAtMixin, Base):
         Enum(*TRIP_STATUSES, name="trip_status"), default="draft", server_default="draft"
     )
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
-    total_cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    total_cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # per person, EGP
+    group_cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # everyone together (BL-004)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

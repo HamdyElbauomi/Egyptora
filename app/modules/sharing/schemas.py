@@ -30,9 +30,10 @@ class HotelBooking(BaseModel):
     company_name: str
     room_type: str
     nights: int
+    rooms: int  # one per two travelers
     first_night: date | None
     price_per_night: int
-    subtotal: int
+    subtotal: int  # price x nights x rooms: what booking this stay costs the group
     free_cancellation: bool
     breakfast_included: bool
 
@@ -55,7 +56,10 @@ class SummaryOut(BaseModel):
     days: int
     nights_with_hotel: int
     places_count: int
-    costs: CostSplit
+    travelers: int
+    rooms: int
+    group_cost: int  # the whole group, EGP (BL-004)
+    costs: CostSplit  # per person
     budget_total: int | None
     remaining: int | None  # budget_total - total; negative when over budget
     over_budget: bool

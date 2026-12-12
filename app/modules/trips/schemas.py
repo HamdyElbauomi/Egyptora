@@ -129,7 +129,11 @@ class TripOut(BaseModel):
     budget_level: str
     budget_total: int | None
     travelers: int
-    total_cost: int
+    total_cost: int = Field(description="Estimated cost per person, EGP: the group cost shared equally (BL-004)")
+    group_cost: int = Field(
+        description="Estimated cost for the whole group: tickets and extras per traveler, hotels per room per night"
+    )
+    rooms: int = Field(description="Rooms the hotel prices assume: one per two travelers")
     over_budget: bool
     interest_ids: list[int]
     cities: list[TripCityOut]
@@ -146,6 +150,7 @@ class TripCardOut(BaseModel):
     days: int
     cities: list[str]
     travelers: int
-    total_cost: int
+    total_cost: int = Field(description="Per person, EGP")
+    group_cost: int = Field(description="The whole group, EGP")
     budget_total: int | None
     created_at: datetime
