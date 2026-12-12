@@ -3,7 +3,9 @@
 Owner: Person 1.
 """
 
+import secrets
 from datetime import UTC, datetime, timedelta
+from functools import cache
 
 import bcrypt
 import jwt
@@ -16,11 +18,21 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
-def verify_password(password: str, password_hash: str) -> bool:
+@cache
+def _stand_in_hash() -> str:
+    """A hash of a random password nobody knows, made with the same cost as real ones."""
+    return hash_password(secrets.token_urlsafe(32))
+
+
+def verify_password(password: str, password_hash: str | None) -> bool:
+    """password_hash=None means there is no such account. A stand-in hash is still checked, so a sign-in with an
+    unknown email takes as long as one with a wrong password and the timing doesn't tell which emails have
+    accounts (SEC-012). It never matches."""
     # bcrypt refuses passwords over 72 bytes with an error; no stored password can be that long, so it's a miss
     if len(password.encode()) > MAX_PASSWORD_BYTES:
         return False
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    matches = bcrypt.checkpw(password.encode(), (password_hash or _stand_in_hash()).encode())
+    return matches and password_hash is not None
 
 
 def _token(user_id: int, role: str, kind: str, lifetime: timedelta, **claims: str) -> str:
