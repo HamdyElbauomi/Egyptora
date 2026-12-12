@@ -13,7 +13,7 @@ from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
 from app.modules.bookings.service import get_own_booking, notify
 from app.modules.payments.models import Payment
-from app.modules.payments.providers import paymob_signature_ok
+from app.modules.payments.providers import is_true, paymob_signature_ok
 from app.modules.payments.schemas import FakeCompleteIn, PaymentOut
 from app.modules.payments.service import settle, start_payment, to_payment_out
 
@@ -71,10 +71,19 @@ def fake_complete(
     return to_payment_out(db, payment)
 
 
+def amount_matches(obj: dict, payment: Payment) -> bool:
+    try:
+        cents = int(obj.get("amount_cents"))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    return cents == payment.amount * 100 and str(obj.get("currency") or "").upper() == payment.currency
+
+
 @router.post("/payments/paymob/webhook", status_code=200, include_in_schema=True)
 async def paymob_webhook(request: Request, db: Session = Depends(get_db)) -> dict:
     """Why: Paymob tells us how a payment went (its "transaction processed callback").
     The HMAC in ?hmac= is checked against PAYMOB_HMAC_SECRET; a wrong or missing one gets 403.
+    A signed callback whose amount or currency differs from the payment is logged and changes nothing.
     Not for the app: only Paymob calls this."""
     try:
         payload = await request.json()
@@ -91,9 +100,15 @@ async def paymob_webhook(request: Request, db: Session = Depends(get_db)) -> dic
     if payment is None:
         log.warning("Paymob callback for an unknown payment: %s", ref)
         return {"received": True}
-    if obj.get("pending") is True:
+    if is_true(obj.get("pending")):
         return {"received": True}
-    success = obj.get("success") is True and not obj.get("is_voided") and not obj.get("is_refunded")
+    if not amount_matches(obj, payment):  # BE-008: the money must be what the booking costs, in its currency
+        log.warning(
+            "Paymob callback for payment %s ignored: amount or currency differ (got %s %s, expected %s %s)",
+            payment.id, obj.get("amount_cents"), obj.get("currency"), payment.amount * 100, payment.currency,
+        )  # fmt: skip
+        return {"received": True}
+    success = is_true(obj.get("success")) and not is_true(obj.get("is_voided")) and not is_true(obj.get("is_refunded"))
     data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
     outcome = settle(
         db,

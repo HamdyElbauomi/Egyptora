@@ -148,6 +148,8 @@ In every environment, `PAYMENT_PROVIDER=paymob` with a missing `PAYMOB_` key, or
 
 Going from the demo to real bookings: set `DEMO_MODE=false`, `PAYMENT_PROVIDER=paymob` and the four `PAYMOB_` keys, and start on a new database, so the demo's hotels, companies and test bookings stay in the demo.
 
+The Paymob adapter is checked against Paymob's published documentation (`tests/test_paymob_contract.py`), not yet against a live Paymob account. Before taking real money, run one payment, one declined card and one refund with Paymob test keys. In Paymob's dashboard, the transaction processed callback is `https://<api>/api/v1/payments/paymob/webhook`; the app also sends it with every payment. A signed callback whose amount or currency differs from the payment is logged and changes nothing.
+
 ### Catalog, sample data and the first admin on a server
 
 The seed has two parts:

@@ -229,9 +229,10 @@ def test_paymob_checkout_and_signed_callback(client, stay, paymob, db):
 
     res = client.post(f"{API}/bookings/{booking['id']}/cancel", json={}, headers=stay["me"])
     assert res.status_code == 200 and res.json()["payments"][0]["status"] == "refunded"
-    url, _, body = paymob[-1]
+    url, headers, body = paymob[-1]
+    assert headers["Authorization"] == "Token sk_test"  # the refund uses the secret key too (Paymob docs)
     assert url.endswith("/api/acceptance/void_refund/refund") and body == {
-        "transaction_id": "777",
+        "transaction_id": 777,
         "amount_cents": 600000,
     }
 
