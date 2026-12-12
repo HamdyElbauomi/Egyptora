@@ -194,7 +194,7 @@ Setting up a server, after the settings above are in place:
 | 2 | `READONLY_ROLE_PASSWORD=... python -m scripts.create_readonly_role` | same |
 | 3 | `python -m scripts.seed --catalog` | `SEED_PASSWORD=... python -m scripts.seed` |
 | 4 | `ADMIN_EMAIL=... python -m scripts.create_admin` | `ADMIN_EMAIL=... python -m scripts.create_admin` |
-| 5 | Optional: `python -m scripts.build_knowledge` (otherwise the AI's passages are built on first use) | same |
+| 5 | `python -m scripts.build_knowledge` adds embeddings to the passages the seed built, for search by meaning (without it, place Q&A and the chat match words). Run it again after editing places outside the admin console | same |
 
 ### Email confirmation and password reset
 

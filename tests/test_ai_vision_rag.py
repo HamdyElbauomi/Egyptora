@@ -9,6 +9,7 @@ import pytest
 
 from app.ai import llm, recognizer
 from app.ai.llm import LLMError
+from app.ai.rag.index import reindex
 from app.ai.rag.retrieve import retrieve
 from app.ai.recognizer import Candidate, recognize
 from app.core.config import settings
@@ -118,11 +119,13 @@ def test_semantic_search_and_fallback(llm_on, monkeypatch, db, temple):
         return [fake_vector(t) for t in texts]
 
     monkeypatch.setattr(llm, "embed", fake_embed)
+    reindex([temple["place"]])  # what saving the place does with embeddings on (AI-006)
+    assert calls and sum(calls) >= 2  # its passages were embedded when indexed
+    calls.clear()
     result = retrieve(db, "sand buried centuries", city_ids=[temple["city"]], k=2)
     assert result.method == "semantic" and "sand" in result.hits[0].text
-    stored = calls[:-1]
     retrieve(db, "sand", city_ids=[temple["city"]])
-    assert calls[len(stored) + 1 :] == [1]  # passages are embedded once; later only the question
+    assert calls == [1, 1]  # answering embeds only the question, never passages
 
     def broken(texts):
         raise LLMError("down")
@@ -157,3 +160,19 @@ def test_chat_answers_questions_only_from_verified_notes(client, me, admin, worl
     assert reply["change"] is None and "Nefertari" in reply["content"]
     unknown = say(client, me, trip["id"], "Is there parking near the hotel?")
     assert unknown["change"] is None and "won't guess" in unknown["content"]
+
+
+def test_answering_a_question_writes_nothing(db, temple):
+    """AI-006: retrieval only reads. A place changed behind the admin routes' back keeps its old passages until
+    it is saved through them (or scripts.build_knowledge runs)."""
+    from sqlalchemy import func, select, text
+
+    from app.ai.rag.models import KnowledgeChunk
+
+    db.execute(text("UPDATE places SET verified_info = 'Changed directly.' WHERE id = :p"), {"p": temple["place"]})
+    db.commit()
+    before = db.execute(select(func.count(KnowledgeChunk.id), func.max(KnowledgeChunk.updated_at))).one()
+    retrieve(db, "who built it", place_ids=[temple["place"]])
+    retrieve(db, "anything", city_ids=[temple["city"]])
+    assert db.execute(select(func.count(KnowledgeChunk.id), func.max(KnowledgeChunk.updated_at))).one() == before
+    assert not db.new and not db.dirty
