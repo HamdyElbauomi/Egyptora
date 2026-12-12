@@ -4,7 +4,7 @@ Everyone who changes a trip calls recalculate_total(db, trip_id) after the chang
 adding/removing items (Person 2), chat Keep/Undo (Person 3), choosing a hotel offer (Person 6).
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.offers.models import Offer
@@ -36,10 +36,18 @@ def recalculate_total(db: Session, trip_id: int) -> int:
         .join(TripDay, TripItem.trip_day_id == TripDay.id)
         .where(TripDay.trip_id == trip_id)
     )
+    # BL-006: a night chosen just now takes the offer's price; after that the trip keeps it, even if the company
+    # changes its price (the trip shows the new price as a notice, and choosing the offer again takes it)
+    db.execute(
+        update(TripDay)
+        .where(TripDay.trip_id == trip_id, TripDay.offer_id == Offer.id, TripDay.offer_price.is_(None))
+        .values(offer_price=Offer.price_per_night)
+        .execution_options(synchronize_session="fetch")
+    )
     room_nights = db.scalar(
-        select(func.coalesce(func.sum(Offer.price_per_night), 0))
-        .join(TripDay, TripDay.offer_id == Offer.id)
-        .where(TripDay.trip_id == trip_id)
+        select(func.coalesce(func.sum(TripDay.offer_price), 0)).where(
+            TripDay.trip_id == trip_id, TripDay.offer_id.is_not(None)
+        )
     )
     trip = db.get(Trip, trip_id)
     if trip is None:

@@ -45,6 +45,7 @@ from app.modules.offers.service import (
     to_my_out,
 )
 from app.modules.trips.models import TripDay
+from app.modules.trips.totals import recalculate_total
 
 router = APIRouter(prefix="/company", tags=["C3-C4 · Company offers"])
 company_role = require_role("company")
@@ -178,9 +179,20 @@ def resume_offer(offer_id: int, user: User = Depends(company_role), db: Session 
 
 @router.delete("/offers/{offer_id}", status_code=204)
 def delete_offer(offer_id: int, user: User = Depends(company_role), db: Session = Depends(get_db)) -> None:
-    """Why: remove an offer for good. Trip nights that had chosen it keep the night with no hotel."""
-    offer = get_own_offer(db, company_of(db, user), offer_id)
+    """Why: remove an offer for good. Trip nights that had chosen it keep the night with no hotel, and the trip
+    tells the traveler which offer was removed so they can pick another (BL-006)."""
+    company = company_of(db, user)
+    offer = get_own_offer(db, company, offer_id)
+    hotel_name = db.scalar(select(Hotel.name).where(Hotel.id == offer.hotel_id)) or "The hotel"
+    note = f"{hotel_name}, {offer.room_type}, from {company.name}"
+    days = list(db.scalars(select(TripDay).where(TripDay.offer_id == offer.id)))
+    for day in days:
+        day.removed_offer = note
+    db.flush()
     db.delete(offer)
+    db.flush()
+    for trip_id in {d.trip_id for d in days}:
+        recalculate_total(db, trip_id)
     db.commit()
 
 

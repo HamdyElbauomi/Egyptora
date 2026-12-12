@@ -13,9 +13,11 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm.base import NEVER_SET, NO_VALUE
 
 from app.core.database import Base, CreatedAtMixin, IdMixin
 
@@ -71,6 +73,11 @@ class TripDay(IdMixin, Base):
     city_id: Mapped[int] = mapped_column(ForeignKey("cities.id"))
     # The hotel offer chosen for that night (Person 6 sets it when the traveler picks an offer).
     offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id", ondelete="SET NULL"))
+    # BL-006: the price per night when the offer was chosen; the trip's totals use it. Filled by
+    # recalculate_total() and cleared when another offer is chosen (see the listener below).
+    offer_price: Mapped[int | None] = mapped_column(Integer)
+    # the offer the company deleted, described for the traveler ("Alpha Inn, Double, from Sunrise Travel")
+    removed_offer: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(String(160))
 
 
@@ -85,3 +92,13 @@ class TripItem(IdMixin, Base):
     note: Mapped[str | None] = mapped_column(Text)
     cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+@event.listens_for(TripDay.offer_id, "set")
+def _new_offer_new_price(day: TripDay, value, oldvalue, _initiator) -> None:
+    """Choosing another offer (the traveler, the chat or regenerate) drops the old snapshot: the next
+    recalculate_total() takes the new offer's price. A day created with an offer keeps the price it was given."""
+    if oldvalue is NO_VALUE or oldvalue is NEVER_SET or value == oldvalue:
+        return
+    day.offer_price = None
+    day.removed_offer = None
