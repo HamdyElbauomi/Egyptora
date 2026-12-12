@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.accounts.models import User
 from app.modules.bookings.models import Booking
-from app.modules.bookings.service import mark_paid, now
+from app.modules.bookings.service import load_booking, mark_paid, now
 from app.modules.hotels.models import Hotel
 from app.modules.payments.models import Payment
 from app.modules.payments.providers import PaymentError, current_provider, provider_named
@@ -55,7 +55,11 @@ def settle(
     db: Session, payment: Payment, success: bool, *, txn_id: str | None = None, reason: str | None = None
 ) -> str:
     """Records the provider's answer. Safe to call twice with the same answer (webhooks repeat).
-    Returns what happened: "paid", "failed", "refunded" (paid after the booking was cancelled), or "ignored"."""
+    Returns what happened: "paid", "failed", "refunded" (paid after the booking was cancelled), or "ignored".
+    Locks the booking, then the payment, and reads both again (BE-003): a callback arriving while the traveler
+    cancels or the company rejects waits for that to finish, and a repeated callback sees the first one's result."""
+    booking = load_booking(db, payment.booking_id, lock=True)
+    db.refresh(payment, with_for_update=True)
     if payment.status != "pending":
         return "ignored"
     if txn_id:
@@ -64,7 +68,6 @@ def settle(
         payment.status, payment.failure_reason = "failed", reason or "The payment was declined"
         return "failed"
     payment.status, payment.paid_at = "succeeded", now()
-    booking = db.get(Booking, payment.booking_id)
     if booking is not None and booking.status == "confirmed":
         mark_paid(booking)
         return "paid"

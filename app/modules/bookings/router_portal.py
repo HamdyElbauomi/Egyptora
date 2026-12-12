@@ -38,7 +38,7 @@ def company_bookings(
 def confirm_booking(booking_id: int, user: User = Depends(company_role), db: Session = Depends(get_db)) -> BookingOut:
     """Why: the company has the room for these dates. Only approved companies can confirm.
     Then: the traveler gets an email and can pay (POST /bookings/{id}/pay)."""
-    booking = get_company_booking(db, approved_company_of(db, user), booking_id)
+    booking = get_company_booking(db, approved_company_of(db, user), booking_id, lock=True)
     confirm(booking)
     db.commit()
     notify(db, booking, "confirmed")
@@ -51,7 +51,7 @@ def reject_booking(
 ) -> BookingOut:
     """Why: no room on these dates (or another reason the traveler should read). Works until the booking is paid.
     Then: the traveler gets an email with the reason and can book another company's offer."""
-    booking = get_company_booking(db, company_of(db, user), booking_id)
+    booking = get_company_booking(db, company_of(db, user), booking_id, lock=True)
     reject(booking, body.reason)
     db.commit()
     notify(db, booking, "rejected")

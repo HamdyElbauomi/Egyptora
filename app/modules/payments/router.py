@@ -43,7 +43,7 @@ def pay(booking_id: int, user: User = Depends(traveler), db: Session = Depends(g
     Returns checkout_url: send the traveler there. With the fake provider (the default) it is the app's test
     card page (/pay/{payment_id}); with Paymob it is Paymob's checkout, which comes back to the same page.
     Then: GET /payments/{id} shows the result; the booking turns "paid" when the payment succeeds."""
-    payment = start_payment(db, user, get_own_booking(db, user, booking_id))
+    payment = start_payment(db, user, get_own_booking(db, user, booking_id, lock=True))
     db.commit()
     return to_payment_out(db, payment)
 
