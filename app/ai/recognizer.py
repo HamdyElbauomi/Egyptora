@@ -97,6 +97,7 @@ def llm_recognize(image_bytes: bytes, candidates: list[Candidate]) -> RecognizeO
             {"type": "text", "text": f"Monuments you can choose from:\n{listing}"},
             {"type": "image_url", "image_url": {"url": data_url}},
         ],
+        feature="scan",
         max_tokens=120,
         model=settings.llm_vision_model or settings.llm_model,
     )

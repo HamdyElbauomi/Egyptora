@@ -134,6 +134,7 @@ Settings are read from environment variables or `.env`:
 | `LLM_RETRIES` | Extra tries after a 429, 502–504 or refused connection (a timeout is not retried) | `1` |
 | `LLM_BREAKER_FAILURES` / `LLM_BREAKER_SECONDS` | After this many provider failures in a row, skip the model for this long and answer with the rules at once | `3` / `30` |
 | `LLM_MAX_CONCURRENT` / `LLM_QUEUE_SECONDS` | Model calls running at once per worker; a request that can't get a slot within this time answers with the rules, so slow models can't take every worker thread (PERF-002) | `8` / `1` |
+| `LLM_DAILY_LIMIT` | Model calls per day for the whole site (Cairo day); past it the rules answer until midnight. 0 = no cap. Size it to the provider's plan (AI-001) | `1000` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
@@ -208,6 +209,20 @@ confirmed; seeded sample accounts and admins made with `create_admin` are confir
 has an account, at most 3 emails per address per hour. Links are single-use, stored only as hashes, and expire
 (confirmation 48 hours, reset 30 minutes). Without `SMTP_HOST` (development), emails and their links are printed
 in the API console; production requires `SMTP_HOST` and never logs an email's text.
+
+### AI models and their cost
+
+Chat, hotel search, place questions, scans and embeddings call one OpenAI-compatible provider (`LLM_BASE_URL`,
+`LLM_MODEL`, `LLM_VISION_MODEL`, `EMBEDDING_MODEL`); switching provider is a settings change. The defaults are
+free-tier models on OpenRouter, which allow only a small number of requests a day: fine for development and a
+demo, not for real traffic. Before launch, pick models with a paid plan (or your own deployment) and set
+`LLM_DAILY_LIMIT` to what that plan allows. Limits that apply:
+
+- per traveler: daily quotas on chat, hotel search, place questions and scans (see Rate limits);
+- whole site: `LLM_DAILY_LIMIT` calls a day; past it, and whenever the provider is down or busy, every feature
+  answers with its rule-based version, so the app keeps working;
+- every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
+  overview warns from 80% of the daily limit.
 
 ### Booking deadlines
 

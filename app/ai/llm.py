@@ -20,6 +20,7 @@ import time
 
 import httpx
 
+from app.ai import usage
 from app.core.config import settings
 
 log = logging.getLogger("egyptora.llm")
@@ -96,18 +97,44 @@ def _model_slots() -> threading.BoundedSemaphore:
         return _slots
 
 
-def _post(path: str, body: dict, what: str) -> httpx.Response:
-    """POST to the provider with the retry and the breaker. Returns a 200 response or raises LLMError."""
-    breaker.before_call()
+def _post(feature: str, path: str, body: dict, what: str) -> httpx.Response:
+    """POST to the provider with the daily limit, the breaker, the concurrency cap and the retry, and count it
+    in ai_usage (AI-001). Returns a 200 response or raises LLMError."""
+    model = str(body.get("model") or "")
+    if usage.over_daily_limit():
+        usage.record(feature, model, "skipped")
+        log.warning("model daily limit (%s calls) reached: answering with the rules", settings.llm_daily_limit)
+        raise LLMError("today's model limit is used up")
+    try:
+        breaker.before_call()
+    except LLMError:
+        usage.record(feature, model, "skipped")
+        raise
     slots = _model_slots()
     if not slots.acquire(timeout=settings.llm_queue_seconds):
         breaker.give_back_trial()
+        usage.record(feature, model, "skipped")
         log.warning("model busy: %s calls already waiting, answering with the rules", settings.llm_max_concurrent)
         raise LLMError("the model is busy")
     try:
-        return _post_now(path, body, what)
+        response = _post_now(path, body, what)
+    except LLMError:
+        usage.record(feature, model, "failed")
+        raise
     finally:
         slots.release()
+    tokens = _usage_of(response)
+    usage.record(feature, model, "ok", *tokens)
+    return response
+
+
+def _usage_of(response: httpx.Response) -> tuple[int, int]:
+    """(prompt, completion) tokens from an OpenAI-style "usage" block; zeros when the provider sends none."""
+    try:
+        data = response.json().get("usage") or {}
+        return int(data.get("prompt_tokens") or 0), int(data.get("completion_tokens") or 0)
+    except (ValueError, AttributeError, TypeError):
+        return 0, 0
 
 
 def _post_now(path: str, body: dict, what: str) -> httpx.Response:
@@ -173,7 +200,14 @@ def parse_json_object(text: str) -> dict:
     return value
 
 
-def complete_json(system: str, user: str | list[dict], *, max_tokens: int = 900, model: str | None = None) -> dict:
+def complete_json(
+    system: str,
+    user: str | list[dict],
+    *,
+    feature: str = "other",
+    max_tokens: int = 900,
+    model: str | None = None,
+) -> dict:
     """Sends one system + user message and returns the JSON object the model answered with.
     `user` is text, or a list of OpenAI-style content parts (text and image_url) for a vision model."""
     model = model or settings.llm_model
@@ -181,6 +215,7 @@ def complete_json(system: str, user: str | list[dict], *, max_tokens: int = 900,
         raise LLMError("no LLM_API_KEY configured")
     started = time.perf_counter()
     response = _post(
+        feature,
         "/chat/completions",
         {
             "model": model,
@@ -205,13 +240,13 @@ def complete_json(system: str, user: str | list[dict], *, max_tokens: int = 900,
     return parse_json_object(content)
 
 
-def embed(texts: list[str]) -> list[list[float]]:
+def embed(texts: list[str], *, feature: str = "embeddings") -> list[list[float]]:
     """One embedding vector per text, in order, from settings.embedding_model (OpenAI-compatible /embeddings)."""
     if not settings.llm_api_key:
         raise LLMError("no LLM_API_KEY configured")
     if not texts:
         return []
-    response = _post("/embeddings", {"model": settings.embedding_model, "input": texts}, "embedding model")
+    response = _post(feature, "/embeddings", {"model": settings.embedding_model, "input": texts}, "embedding model")
     try:
         rows = sorted(response.json()["data"], key=lambda r: r["index"])
         vectors = [[float(x) for x in r["embedding"]] for r in rows]

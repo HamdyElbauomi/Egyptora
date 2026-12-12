@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # llm_queue_seconds answers with the rules, so slow model calls can't take every worker thread.
     llm_max_concurrent: int = 8
     llm_queue_seconds: float = 1.0
+    # AI-001: calls that may reach the model per day, whole site (0 = no cap). Past it the rules answer until
+    # midnight Cairo time. Size it to the provider's plan (a free tier allows far fewer).
+    llm_daily_limit: int = 1000
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False

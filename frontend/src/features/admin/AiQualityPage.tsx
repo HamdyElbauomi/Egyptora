@@ -7,6 +7,7 @@ import {
   useFixQuery,
   useLabelScan,
   useMetrics,
+  useModelUsage,
   useQueries,
   useScanQueue,
   useTrainingExamples,
@@ -15,15 +16,16 @@ import {
   type NLQuery,
 } from '@/api/admin'
 import { Button } from '@/components/ui/Button'
+import { ErrorState } from '@/components/ui/ErrorState'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/Toast'
-import { formatDate, plural } from '@/lib/format'
+import { formatDate, formatNumber, plural } from '@/lib/format'
 import { pct } from './overview'
 import { card, rowClass } from './styles'
 import { AdminHeader, Tabs } from './ui'
 
-type Tab = 'search' | 'chat' | 'scans' | 'training'
+type Tab = 'search' | 'chat' | 'scans' | 'training' | 'usage'
 
 const QUERY_CHIP: Record<string, string> = {
   failed: 'bg-terracotta-soft text-terracotta-strong',
@@ -44,6 +46,7 @@ export function AiQualityPage() {
     { tab: 'chat', icon: 'chat', text: m ? `Chat edits · ${pct(m.chat.keep_rate)} kept` : 'Chat edits' },
     { tab: 'scans', icon: 'camera', text: m ? `Monument scans · ${m.scans.waiting_review} to review` : 'Monument scans' },
     { tab: 'training', icon: 'code', text: m ? `Training · ${m.training.nl2sql_examples} examples` : 'Training' },
+    { tab: 'usage', icon: 'chart', text: 'Model usage' },
   ]
 
   return (
@@ -71,6 +74,7 @@ export function AiQualityPage() {
         {tab === 'chat' && m && <ChatMetrics metrics={m} />}
         {tab === 'scans' && <ScanQueue threshold={m?.scans.threshold} />}
         {tab === 'training' && <Training />}
+        {tab === 'usage' && <ModelUsage />}
       </div>
     </>
   )
@@ -360,6 +364,71 @@ function Training() {
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+const FEATURE: Record<string, string> = { chat: 'Chat', search: 'Hotel search', qa: 'Place questions', scan: 'Scans', embeddings: 'Embeddings' }
+
+/** AI-001: what the model was asked, and today's calls against the daily limit. */
+function ModelUsage() {
+  const usage = useModelUsage()
+  if (usage.isPending) return <PageLoader />
+  if (usage.isError) return <ErrorState title="We couldn’t load model usage" action={<Button onClick={() => usage.refetch()}>Try again</Button>} />
+  const u = usage.data
+  const share = u.daily_limit > 0 ? Math.min(1, u.calls_today / u.daily_limit) : null
+  return (
+    <div className="space-y-5">
+      <section className={`${card} p-5 sm:p-6`}>
+        <p className="text-sm text-ink-2">Model calls today (Egypt time)</p>
+        <p className="mt-2 font-display text-[34px] leading-none">
+          {formatNumber(u.calls_today)}
+          <span className="ml-2 text-base text-ink-3">{u.daily_limit > 0 ? `of ${formatNumber(u.daily_limit)} a day` : 'no daily limit'}</span>
+        </p>
+        {share !== null && (
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-track">
+            <span className={`block h-full rounded-full ${share >= 0.8 ? 'bg-terracotta' : 'bg-nile'}`} style={{ width: `${share * 100}%` }} />
+          </div>
+        )}
+        <p className="mt-4 text-sm text-ink-3">
+          Past the limit every feature answers with its rules until midnight. Models: {u.chat_model} (chat, search, questions), {u.vision_model} (scans),{' '}
+          {u.embedding_model} (embeddings), through {u.provider}. Change them and LLM_DAILY_LIMIT in the server’s settings.
+        </p>
+      </section>
+      <section className={`${card} overflow-x-auto`}>
+        {u.days.length === 0 ? (
+          <p className="p-10 text-center text-ink-2">No model calls in the last 14 days.</p>
+        ) : (
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="text-xs text-ink-3 uppercase">
+              <tr className="border-b border-line">
+                {['Day', 'Feature', 'Answered', 'Failed', 'Rules instead', 'Tokens in / out'].map((h) => (
+                  <th key={h} className="px-5 py-3 font-semibold tracking-wider">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {u.days.map((r) => (
+                <tr key={`${r.day}-${r.feature}-${r.model}`} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3">{formatDate(r.day)}</td>
+                  <td className="px-5 py-3">
+                    {FEATURE[r.feature] ?? r.feature}
+                    <span className="block text-xs text-ink-3">{r.model}</span>
+                  </td>
+                  <td className="px-5 py-3 tabular-nums">{formatNumber(r.calls)}</td>
+                  <td className="px-5 py-3 tabular-nums">{formatNumber(r.failures)}</td>
+                  <td className="px-5 py-3 tabular-nums">{formatNumber(r.skipped)}</td>
+                  <td className="px-5 py-3 tabular-nums">
+                    {formatNumber(r.prompt_tokens)} / {formatNumber(r.completion_tokens)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   )
 }

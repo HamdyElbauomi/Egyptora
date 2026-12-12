@@ -1508,6 +1508,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Usage
+         * @description Why: the model costs money (or a free tier's daily cap). AI-001: calls, failures, calls answered by the
+         *     rules without asking, and tokens, per Cairo day and feature, newest first; plus today against LLM_DAILY_LIMIT.
+         *     Then: raise or lower LLM_DAILY_LIMIT, or change the model, in the server's settings.
+         */
+        get: operations["model_usage_api_v1_admin_ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hotels/search": {
         parameters: {
             query?: never;
@@ -4267,6 +4289,16 @@ export interface components {
              * @description Payments owed back to travelers after a failed automatic refund (BE-010)
              */
             refunds_due: number;
+            /**
+             * Ai Calls Today
+             * @description Model calls today, whole site (AI-001)
+             */
+            ai_calls_today: number;
+            /**
+             * Ai Daily Limit
+             * @description LLM_DAILY_LIMIT; 0 = no cap. The overview warns from 80%
+             */
+            ai_daily_limit: number;
         };
         /** OfferImportOut */
         OfferImportOut: {
@@ -5555,6 +5587,63 @@ export interface components {
             budget_total?: number | null;
             /** Travelers */
             travelers?: number | null;
+        };
+        /**
+         * UsageOut
+         * @description AI-001: what the model was asked, per day and feature, and today's count against the daily limit.
+         */
+        UsageOut: {
+            /**
+             * Daily Limit
+             * @description Calls that may reach the model per day, whole site; 0 = no cap
+             */
+            daily_limit: number;
+            /** Calls Today */
+            calls_today: number;
+            /** Chat Model */
+            chat_model: string;
+            /** Vision Model */
+            vision_model: string;
+            /** Embedding Model */
+            embedding_model: string;
+            /**
+             * Provider
+             * @description The API host the models are called through
+             */
+            provider: string;
+            /** Days */
+            days: components["schemas"]["UsageRow"][];
+        };
+        /** UsageRow */
+        UsageRow: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Feature */
+            feature: string;
+            /** Model */
+            model: string;
+            /**
+             * Calls
+             * @description Answered by the provider
+             */
+            calls: number;
+            /**
+             * Failures
+             * @description Reached the provider, then failed (timeout, 5xx)
+             */
+            failures: number;
+            /**
+             * Skipped
+             * @description Answered by the rules without asking: breaker open, busy, or over the limit
+             */
+            skipped: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Completion Tokens */
+            completion_tokens: number;
         };
         /** UserOut */
         UserOut: {
@@ -8078,6 +8167,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_usage_api_v1_admin_ai_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
+                };
             };
             /** @description Validation Error */
             422: {

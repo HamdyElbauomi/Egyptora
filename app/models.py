@@ -4,6 +4,7 @@ If you add a new models file, import it here.
 """
 
 from app.ai.rag.models import KnowledgeChunk
+from app.ai.usage import AIUsage
 from app.core.database import Base
 from app.core.rate_limit import RateLimitHit
 from app.modules.accounts.models import AccountToken, User, UserSession
@@ -20,6 +21,7 @@ from app.modules.places.models import Place, PlaceImage, PlaceInterest, Scan
 from app.modules.trips.models import Trip, TripCity, TripDay, TripInterest, TripItem
 
 __all__ = [
+    "AIUsage",
     "Base",
     "Booking",
     "ChatMessage",
