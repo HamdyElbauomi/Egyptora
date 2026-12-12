@@ -144,5 +144,5 @@ def known_monuments(db: Session) -> list[Candidate]:
 
 
 @router.post("/recognize", response_model=RecognizeOut, summary="Monument recognition (AI)")
-async def recognize_route(photo: UploadFile, db: Session = Depends(get_db)) -> RecognizeOut:
-    return recognize(await photo.read(), known_monuments(db))
+def recognize_route(photo: UploadFile, db: Session = Depends(get_db)) -> RecognizeOut:
+    return recognize(photo.file.read(), known_monuments(db))

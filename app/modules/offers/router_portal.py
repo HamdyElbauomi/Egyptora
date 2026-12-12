@@ -197,7 +197,7 @@ def delete_offer(offer_id: int, user: User = Depends(company_role), db: Session 
 
 
 @router.post("/offers/import", response_model=OfferImportOut, status_code=201)
-async def import_offers(
+def import_offers(
     file: UploadFile = File(
         ...,
         description="CSV columns: hotel_id, room_type, price_per_night, breakfast_included, board, airport_pickup, "
@@ -210,7 +210,7 @@ async def import_offers(
     A row for a hotel and room type you already sell updates that offer; any other row creates one.
     All or nothing: one bad row and nothing is saved (400 lists every error)."""
     company = approved_company_of(db, user)
-    raw = await file.read()
+    raw = file.file.read()
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "CSV is larger than 2 MB")
     try:

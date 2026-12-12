@@ -3,6 +3,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -99,10 +100,16 @@ async def paymob_webhook(request: Request, db: Session = Depends(get_db)) -> dic
         payload = await request.json()
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Expected JSON") from exc
+    # BE-002: the only async route, because reading the body is async; the database work runs in a worker
+    # thread so it never blocks the event loop (and with it every other request on this worker)
+    return await run_in_threadpool(handle_paymob_callback, db, payload, request.query_params.get("hmac"))
+
+
+def handle_paymob_callback(db: Session, payload: object, signature: str | None) -> dict:
     obj = payload.get("obj") if isinstance(payload, dict) else None
     if not isinstance(obj, dict):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Missing obj")
-    if not paymob_signature_ok(obj, request.query_params.get("hmac")):
+    if not paymob_signature_ok(obj, signature):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bad signature")
     order = obj.get("order") or {}
     ref = order.get("merchant_order_id") if isinstance(order, dict) else None

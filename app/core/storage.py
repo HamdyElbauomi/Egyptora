@@ -40,11 +40,11 @@ def upload_root() -> Path:
     return root
 
 
-async def _save(file: UploadFile, folder: str, allowed: dict[str, str], max_bytes: int, kinds: str) -> str:
+def _save(file: UploadFile, folder: str, allowed: dict[str, str], max_bytes: int, kinds: str) -> str:
     ext = allowed.get(file.content_type or "")
     if ext is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{file.filename}: only {kinds} files are allowed")
-    content = await file.read()
+    content = file.file.read()  # sync on purpose: routes that save files are plain def (BE-002)
     if len(content) > max_bytes:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, f"{file.filename}: file is larger than {max_bytes // (1024 * 1024)} MB"
@@ -59,14 +59,14 @@ async def _save(file: UploadFile, folder: str, allowed: dict[str, str], max_byte
     return f"{URL_PREFIX}/{folder}/{name}"
 
 
-async def save_image(file: UploadFile, folder: str) -> str:
+def save_image(file: UploadFile, folder: str) -> str:
     """Validates and saves one image (JPEG, PNG, WebP, max 5 MB). Returns its public URL. Raises 400 otherwise."""
-    return await _save(file, folder, IMAGE_TYPES, MAX_IMAGE_BYTES, "JPEG, PNG or WebP")
+    return _save(file, folder, IMAGE_TYPES, MAX_IMAGE_BYTES, "JPEG, PNG or WebP")
 
 
-async def save_document(file: UploadFile, folder: str) -> str:
+def save_document(file: UploadFile, folder: str) -> str:
     """Validates and saves a document such as a license (PDF or image, max 10 MB). Returns its public URL."""
-    return await _save(file, folder, DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, "PDF, JPEG, PNG or WebP")
+    return _save(file, folder, DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, "PDF, JPEG, PNG or WebP")
 
 
 def _path_of(url: str) -> Path | None:

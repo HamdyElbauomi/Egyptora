@@ -94,7 +94,7 @@ def delete_hotel(hotel_id: int, user: User = Depends(admin), db: Session = Depen
 
 
 @router.post("/import", response_model=ImportOut, status_code=201)
-async def import_hotels(
+def import_hotels(
     file: UploadFile = File(
         ...,
         description="CSV with columns: city, name, stars, address, lat, lng, "
@@ -106,7 +106,7 @@ async def import_hotels(
     """Why: typing 30-50 hotels by hand is slow. Only `city` (a city name) and `name` are required.
     All or nothing: if any row has an error, nothing is imported and every error is listed (400).
     Hotels that already exist (same name in the same city) are skipped, so re-uploading the file is safe."""
-    raw = await file.read()
+    raw = file.file.read()
     if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "CSV is larger than 2 MB")
     rows, errors = parse_csv(db, raw)

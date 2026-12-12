@@ -24,7 +24,7 @@ traveler = require_role("traveler")
 
 
 @router.post("/scans", status_code=201, response_model=ScanOut, dependencies=[Depends(by_user("scan", "scan-daily"))])
-async def scan(
+def scan(
     photo: UploadFile = File(..., description="JPEG, PNG or WebP, up to 5 MB"),
     user: User = Depends(traveler),
     db: Session = Depends(get_db),
@@ -37,10 +37,12 @@ async def scan(
     (verified_info, photos). Below it, or for an unknown label: status="not_sure", place=null,
     and the scan waits in the admin review queue (GET /admin/ai/scans).
     Then: "Ask more" (POST /places/{id}/ask) or "Add to trip" (POST /trips/{id}/days/{dayId}/items)."""
-    content = await photo.read()
-    await photo.seek(0)
-    image_url = await save_image(photo, f"scans/{user.id}")
-    result = recognize(content, known_monuments(db))
+    content = photo.file.read()
+    photo.file.seek(0)
+    image_url = save_image(photo, f"scans/{user.id}")
+    monuments = known_monuments(db)
+    release_connection(db)  # PERF-002: no database connection held while the vision model looks
+    result = recognize(content, monuments)
 
     place = None
     if result.label and result.confidence >= settings.scan_confidence_threshold:
