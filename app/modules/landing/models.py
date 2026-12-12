@@ -28,7 +28,7 @@ class TripTemplateCity(Base):
     __tablename__ = "trip_template_cities"
 
     template_id: Mapped[int] = mapped_column(ForeignKey("trip_templates.id", ondelete="CASCADE"), primary_key=True)
-    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="CASCADE"), primary_key=True)
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="CASCADE"), primary_key=True, index=True)
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
@@ -36,4 +36,6 @@ class TripTemplateInterest(Base):
     __tablename__ = "trip_template_interests"
 
     template_id: Mapped[int] = mapped_column(ForeignKey("trip_templates.id", ondelete="CASCADE"), primary_key=True)
-    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id", ondelete="CASCADE"), primary_key=True)
+    interest_id: Mapped[int] = mapped_column(
+        ForeignKey("interests.id", ondelete="CASCADE"), primary_key=True, index=True
+    )

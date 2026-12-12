@@ -57,7 +57,7 @@ class PriceAlert(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "price_alerts"
 
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
-    offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id", ondelete="CASCADE"))
+    offer_id: Mapped[int] = mapped_column(ForeignKey("offers.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(Enum(*ALERT_TYPES, name="alert_type"))
     message: Mapped[str] = mapped_column(Text)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

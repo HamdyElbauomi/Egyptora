@@ -53,14 +53,14 @@ class TripInterest(Base):
     __tablename__ = "trip_interests"
 
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
-    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id"), primary_key=True)
+    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id"), primary_key=True, index=True)
 
 
 class TripCity(Base):
     __tablename__ = "trip_cities"
 
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
-    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id"), primary_key=True)
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id"), primary_key=True, index=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
@@ -70,9 +70,9 @@ class TripDay(IdMixin, Base):
 
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
     day_number: Mapped[int] = mapped_column(Integer)
-    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id"))
+    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id"), index=True)
     # The hotel offer chosen for that night (Person 6 sets it when the traveler picks an offer).
-    offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id", ondelete="SET NULL"))
+    offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id", ondelete="SET NULL"), index=True)
     # BL-006: the price per night when the offer was chosen; the trip's totals use it. Filled by
     # recalculate_total() and cleared when another offer is chosen (see the listener below).
     offer_price: Mapped[int | None] = mapped_column(Integer)
@@ -85,7 +85,7 @@ class TripItem(IdMixin, Base):
     __tablename__ = "trip_items"
 
     trip_day_id: Mapped[int] = mapped_column(ForeignKey("trip_days.id", ondelete="CASCADE"), index=True)
-    place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id", ondelete="SET NULL"))
+    place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id", ondelete="SET NULL"), index=True)
     type: Mapped[str] = mapped_column(Enum(*ITEM_TYPES, name="trip_item_type"), default="visit")
     start_time: Mapped[time | None] = mapped_column(Time)
     end_time: Mapped[time | None] = mapped_column(Time)
