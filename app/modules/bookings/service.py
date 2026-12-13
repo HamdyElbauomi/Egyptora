@@ -286,48 +286,52 @@ def notify(db: Session, booking: Booking, event: str) -> None:
     traveler, owner, company_name, hotel = _people(db, booking)
     stay = f"{hotel}, {booking.room_type}, {booking.check_in} for {booking.nights} night(s), {booking.total_price} EGP"
     ref = f"Booking #{booking.id}"
+
+    def tell(to: str | None, subject: str, body: str) -> None:
+        send_email(to, subject, body, template=f"booking.{event}")  # the log names the event, not the content
+
     if event == "created":
-        send_email(
+        tell(
             owner,
             f"New booking request: {ref}",
             f"{booking.guest_name} asks for {stay}.\nConfirm or reject it in the Egyptora company portal.",
         )
-        send_email(
+        tell(
             traveler,
             f"We sent your request to {company_name}: {ref}",
             f"{stay}.\nYou can pay as soon as {company_name} confirms the room.",
         )
     elif event == "confirmed":
-        send_email(traveler, f"{company_name} confirmed your room: {ref}", f"{stay}.\nPay in Egyptora to finish.")
+        tell(traveler, f"{company_name} confirmed your room: {ref}", f"{stay}.\nPay in Egyptora to finish.")
     elif event == "rejected":
-        send_email(
+        tell(
             traveler,
             f"{company_name} couldn't take your booking: {ref}",
             f"{stay}.\nReason: {booking.reject_reason}\nOther companies may sell the same hotel.",
         )
     elif event == "paid":
-        send_email(traveler, f"Paid, you're booked: {ref}", f"{stay}.\nShow this email at check-in.")
-        send_email(owner, f"Booking paid: {ref}", f"{booking.guest_name} paid for {stay}.")
+        tell(traveler, f"Paid, you're booked: {ref}", f"{stay}.\nShow this email at check-in.")
+        tell(owner, f"Booking paid: {ref}", f"{booking.guest_name} paid for {stay}.")
     elif event == "expired":
-        send_email(traveler, f"Booking expired: {ref}", f"{stay}.\n{booking.cancel_reason}. Nothing was charged.")
+        tell(traveler, f"Booking expired: {ref}", f"{stay}.\n{booking.cancel_reason}. Nothing was charged.")
         if booking.confirmed_at is None:
-            send_email(owner, f"Booking request expired: {ref}", f"{stay}.\nIt wasn't answered within 24 hours.")
+            tell(owner, f"Booking request expired: {ref}", f"{stay}.\nIt wasn't answered within 24 hours.")
         else:
-            send_email(owner, f"Unpaid booking expired: {ref}", f"{stay}.\nThe room is free again.")
+            tell(owner, f"Unpaid booking expired: {ref}", f"{stay}.\nThe room is free again.")
     elif event in ("cancelled_by_company", "cancelled_by_admin"):
         by = company_name if event == "cancelled_by_company" else "The Egyptora team"
         refund = "Your payment is refunded in full." if booking.paid_at else "Nothing was charged."
-        send_email(
+        tell(
             traveler,
             f"{by} cancelled your booking: {ref}",
             f"{stay}.\nReason: {booking.cancel_reason}\n{refund} We're sorry for the trouble.",
         )
         if event == "cancelled_by_admin":
-            send_email(owner, f"Egyptora cancelled a booking: {ref}", f"{stay}.\nReason: {booking.cancel_reason}")
+            tell(owner, f"Egyptora cancelled a booking: {ref}", f"{stay}.\nReason: {booking.cancel_reason}")
     elif event == "cancelled":
-        send_email(
+        tell(
             owner,
             f"Booking cancelled by the traveler: {ref}",
             f"{stay}.\nReason: {booking.cancel_reason or 'not given'}",
         )
-        send_email(traveler, f"Booking cancelled: {ref}", f"{stay}.")
+        tell(traveler, f"Booking cancelled: {ref}", f"{stay}.")

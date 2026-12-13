@@ -222,5 +222,5 @@ def test_production_never_logs_or_keeps_email_text(monkeypatch, caplog):
             "someone@example.com", "Reset your Egyptora password", "secret link /reset-password?token=abc"
         )
     assert len(mailer.outbox) == before
-    logged = " ".join(r.getMessage() for r in caplog.records)
+    logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     assert "token=abc" not in logged and "someone@" not in logged and "example.com" in logged

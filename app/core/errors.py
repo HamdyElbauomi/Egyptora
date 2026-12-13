@@ -9,7 +9,7 @@ line. Nothing about the error itself (message, SQL, file names) goes to the call
 import json
 import logging
 
-from app.core.logs import request_id
+from app.core.logs import request_id, route_path
 
 log = logging.getLogger("egyptora.errors")
 
@@ -42,7 +42,7 @@ class CatchErrors:
         try:
             await self.app(scope, receive, watch)
         except Exception:
-            log.exception("unhandled error", extra={"method": scope.get("method"), "path": scope.get("path")})
+            log.exception("unhandled error", extra={"method": scope.get("method"), "path": route_path(scope)})
             if started:  # half an answer is already out: nothing better to send, let the server close it
                 raise
             body = json.dumps(error_body(request_id.get())).encode()

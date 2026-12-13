@@ -7,8 +7,12 @@ fields) and as readable text in development.
 RequestContext (middleware) gives each request an id: the caller's X-Request-ID when it looks like one (a load
 balancer or the frontend can pass theirs), else a new one. The id is in every log line written while the request
 runs, in the X-Request-ID response header, and in the one "request" line logged when it finishes:
-method, path (no query string: searches and tokens can be there), status and duration.
+method, path, status and duration. The path shows path parameters by name (/api/v1/shared/{token}, not the token itself;
+no query string either: searches and tokens can be there).
 Run uvicorn with --no-access-log so requests aren't logged twice.
+
+OBS-004: JSON lines (production) also hide the user part of any email address that reaches a log line, e.g. in a
+database error ("***@gmail.com"), as a last line of defence.
 """
 
 import json
@@ -24,6 +28,7 @@ from app.core.config import settings
 
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
 VALID_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
 log = logging.getLogger("egyptora.http")
 _STANDARD = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {"message", "asctime", "request_id"}
 
@@ -40,7 +45,7 @@ class JsonFormatter(logging.Formatter):
         line |= {k: v for k, v in record.__dict__.items() if k not in _STANDARD and not k.startswith("_")}
         if record.exc_info:
             line["error"] = self.formatException(record.exc_info)
-        return json.dumps(line, default=str, ensure_ascii=False)
+        return EMAIL.sub(r"***@\1", json.dumps(line, default=str, ensure_ascii=False))
 
 
 class TextFormatter(logging.Formatter):
@@ -71,6 +76,21 @@ def setup_logging() -> None:
     handler.addFilter(RequestIdFilter())
     handler.setFormatter(JsonFormatter() if log_format() == "json" else TextFormatter())
     logger.addHandler(handler)
+
+
+def route_path(scope) -> str:
+    """The path with each path parameter shown as its name (/api/v1/shared/{token}, /api/v1/trips/{trip_id}): ids
+    and tokens stay out of the logs and requests group by route. Unmatched paths are logged as sent, cut short."""
+    path = str(scope.get("path", ""))[:200]
+    for name, value in (scope.get("path_params") or {}).items():
+        value = str(value)
+        if not value:
+            continue
+        if "/" in value:
+            path = path.replace(value, f"{{{name}}}", 1)
+        else:
+            path = "/".join(f"{{{name}}}" if part == value else part for part in path.split("/"))
+    return path
 
 
 def log_format() -> str:
@@ -110,6 +130,6 @@ class RequestContext:
             if scope.get("path") not in ("/health", "/health/ready"):  # load balancer probes every few seconds
                 log.info(
                     "request",
-                    extra={"method": scope.get("method"), "path": scope.get("path"), "status": status, "ms": took},
+                    extra={"method": scope.get("method"), "path": route_path(scope), "status": status, "ms": took},
                 )
             request_id.reset(token)
