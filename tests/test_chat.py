@@ -106,3 +106,14 @@ def test_unsafe_agent_change_is_dropped(client, me, world, monkeypatch):
     monkeypatch.setattr("app.modules.chat.router.chat", bad_agent)
     reply = say(client, me, trip["id"], "anything")
     assert reply["change"] is None and "couldn't prepare that change safely" in reply["content"]
+
+
+def test_keywords_start_a_word_so_names_and_ids_do_not_trigger_changes():
+    """A place called "Temple 3add9f" or "Haddad House" is not a request to add something (a flaky CI run had a
+    random test name containing "add"); Arabic keywords still match inside words with their prefixes."""
+    from app.ai.chat_agent import has
+
+    assert has("please add the museum", "add") and has("adding a day", "add")
+    assert not has("who carved temple one 3add9f?", "add") and not has("tell me about haddad house", "add")
+    assert not has("unless it rains", "lighter")
+    assert has("وضيف المتحف", "add") and has("وشيل المعبد", "remove")

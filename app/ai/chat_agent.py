@@ -101,11 +101,14 @@ WORDS = {
     "add": ("add", "include", "visit", "ضيف", "أضف", "اضف", "زود", "عايز اروح", "عايز أروح"),
     "remove": ("remove", "delete", "skip", "drop", "شيل", "احذف", "الغي", "ألغي", "مش عايز"),
 }
+_KEYWORD = {w: re.compile(r"\b" + re.escape(w)) for words in WORDS.values() for w in words if w.isascii()}
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 
 def has(text: str, key: str) -> bool:
-    return any(w in text for w in WORDS[key])
+    """English keywords must start a word ("add", "adding"; not the "add" inside a name such as "Haddad" or an id),
+    Arabic ones may sit inside a word, which carries prefixes (و، ف، ب، ال)."""
+    return any(_KEYWORD[w].search(text) if w.isascii() else w in text for w in WORDS[key])
 
 
 def to_min(value: str | None) -> int | None:
