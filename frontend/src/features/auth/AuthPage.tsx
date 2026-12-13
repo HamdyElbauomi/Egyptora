@@ -30,6 +30,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [accepted, setAccepted] = useState(false) // PRIV-001: terms and privacy policy, needed to sign up
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -131,6 +132,22 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                 <Link to="/forgot-password" className="-mt-2 self-end text-sm font-semibold text-terracotta-strong hover:underline">
                   Forgot your password?
                 </Link>
+              )}
+              {isUp && (
+                <label className="flex items-start gap-3 text-sm text-ink-2">
+                  <input type="checkbox" required className="mt-0.5 size-4 accent-[#b5552e]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                  <span>
+                    I accept the{' '}
+                    <Link to="/terms" target="_blank" className="font-semibold text-terracotta-strong hover:underline">
+                      terms of service
+                    </Link>{' '}
+                    and the{' '}
+                    <Link to="/privacy" target="_blank" className="font-semibold text-terracotta-strong hover:underline">
+                      privacy policy
+                    </Link>
+                    .
+                  </span>
+                </label>
               )}
               {error && (
                 <p role="alert" className="flex gap-2 rounded-xl bg-terracotta-soft px-4 py-3 text-[15px] text-terracotta-strong">

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.audit import audit
 from app.core.jobs import Job
+from app.core.legal import Consent
 from app.core.storage import delete_file, link_for
 from app.modules.accounts.models import User, UserSession
 from app.modules.ai_quality.models import NLQuery
@@ -79,6 +80,7 @@ def export_data(db: Session, user: User) -> dict:
             for q in db.scalars(select(NLQuery).where(NLQuery.user_id == user.id).order_by(NLQuery.id))
         ],
         "signed_in_devices": _rows(db, select(UserSession).where(UserSession.user_id == user.id)),
+        "consents": _rows(db, select(Consent).where(Consent.user_id == user.id).order_by(Consent.id)),
     }
 
 

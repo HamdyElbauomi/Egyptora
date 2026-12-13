@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCreateBooking } from '@/api/bookings'
 import type { HotelOffer, Trip } from '@/api/queries'
 import { useAuth } from '@/auth/AuthProvider'
@@ -70,6 +70,7 @@ function BookForm({
     name: user?.name ?? '',
     phone: '',
     note: '',
+    accepted: false,
   })
   const total = offer.price_per_night * form.nights * form.rooms
 
@@ -98,6 +99,7 @@ function BookForm({
         guest_phone: form.phone.trim(),
         note: form.note.trim() || null,
         trip_id: trip?.id ?? null,
+        accept_terms: true,
       },
       {
         onSuccess: (b) => {
@@ -178,11 +180,27 @@ function BookForm({
         </p>
       </div>
 
+      <label className="flex items-start gap-3 text-sm text-ink-2">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-[#b5552e]"
+          checked={form.accepted}
+          onChange={(e) => setForm((f) => ({ ...f, accepted: e.target.checked }))}
+        />
+        <span>
+          I accept the{' '}
+          <Link to="/refunds" target="_blank" className="font-semibold text-terracotta-strong hover:underline">
+            booking and refund policy
+          </Link>
+          .
+        </span>
+      </label>
+
       <div className="flex justify-end gap-3 pt-1">
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" icon="arrowR" loading={create.isPending} disabled={!form.checkIn}>
+        <Button type="submit" icon="arrowR" loading={create.isPending} disabled={!form.checkIn || !form.accepted}>
           Send request
         </Button>
       </div>

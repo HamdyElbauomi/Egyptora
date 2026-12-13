@@ -5,7 +5,8 @@ from tests.conftest import API, auth_header
 
 def test_register_login_me(client):
     res = client.post(
-        f"{API}/auth/register", json={"name": "Mona", "email": "mona@test.dev", "password": "password123"}
+        f"{API}/auth/register",
+        json={"name": "Mona", "email": "mona@test.dev", "password": "password123", "accept_terms": True},
     )
     assert res.status_code == 201
     token = res.json()["access_token"]
@@ -18,14 +19,15 @@ def test_register_login_me(client):
 
 
 def test_duplicate_email_rejected(client):
-    body = {"name": "Ali", "email": "ali@test.dev", "password": "password123"}
+    body = {"name": "Ali", "email": "ali@test.dev", "password": "password123", "accept_terms": True}
     client.post(f"{API}/auth/register", json=body)
     assert client.post(f"{API}/auth/register", json=body).status_code == 409
 
 
 def test_refresh_token(client):
     res = client.post(
-        f"{API}/auth/register", json={"name": "Omar", "email": "omar@test.dev", "password": "password123"}
+        f"{API}/auth/register",
+        json={"name": "Omar", "email": "omar@test.dev", "password": "password123", "accept_terms": True},
     )
     refreshed = client.post(f"{API}/auth/refresh", json={"refresh_token": res.json()["refresh_token"]})
     assert refreshed.status_code == 200

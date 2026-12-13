@@ -106,7 +106,9 @@ def auth_header(client: TestClient, email: str, role: str = "traveler") -> dict:
     """Register (or log in) a user and return an Authorization header. Changes role directly in the DB."""
     from app.modules.accounts.models import User
 
-    res = client.post(f"{API}/auth/register", json={"name": "Test", "email": email, "password": "password123"})
+    res = client.post(
+        f"{API}/auth/register", json={"name": "Test", "email": email, "password": "password123", "accept_terms": True}
+    )
     if res.status_code == 409:
         res = client.post(f"{API}/auth/login", json={"email": email, "password": "password123"})
     else:

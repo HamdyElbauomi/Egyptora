@@ -36,6 +36,7 @@ def company(client, admin):
             "password": "password123",
             "company_name": name,
             "license_no": "ETA-1",
+            "accept_terms": "true",
         }
         res = client.post(
             f"{API}/company/register", data=form, files={"license_file": ("l.pdf", PDF, "application/pdf")}

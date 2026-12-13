@@ -91,6 +91,17 @@ export function PublicFooter() {
         </div>
         <div className="mt-12 flex flex-wrap justify-between gap-4 border-t border-line-inverse pt-6 text-xs text-on-dark-muted">
           <span>© 2026 Egyptora. All rights reserved.</span>
+          <nav aria-label="Legal" className="flex flex-wrap gap-5">
+            <Link to="/privacy" className="hover:text-sand">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-sand">
+              Terms
+            </Link>
+            <Link to="/refunds" className="hover:text-sand">
+              Refunds
+            </Link>
+          </nav>
           <span>English · العربية</span>
         </div>
       </div>

@@ -138,8 +138,18 @@ export function CompanySignUpPage() {
               </div>
 
               <label className="flex items-start gap-3 text-sm text-ink-2 sm:col-span-2">
-                <input type="checkbox" className="mt-0.5 size-4 accent-[#b5552e]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I confirm
-                this information is accurate and that I may list offers for this company.
+                <input type="checkbox" className="mt-0.5 size-4 accent-[#b5552e]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                <span>
+                  I confirm this information is accurate and that I may list offers for this company, and I accept the{' '}
+                  <Link to="/terms" target="_blank" className="font-semibold text-terracotta-strong hover:underline">
+                    terms of service
+                  </Link>{' '}
+                  and the{' '}
+                  <Link to="/privacy" target="_blank" className="font-semibold text-terracotta-strong hover:underline">
+                    privacy policy
+                  </Link>
+                  .
+                </span>
               </label>
 
               {error && (

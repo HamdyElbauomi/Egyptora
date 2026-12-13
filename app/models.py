@@ -8,6 +8,7 @@ from app.ai.usage import AIUsage
 from app.core.audit import AuditEvent
 from app.core.database import Base
 from app.core.jobs import Job, JobSchedule
+from app.core.legal import Consent
 from app.core.rate_limit import RateLimitHit
 from app.modules.accounts.models import AccountToken, User, UserSession
 from app.modules.ai_quality.models import NLQuery, TrainingExample
@@ -29,6 +30,7 @@ __all__ = [
     "Booking",
     "ChatMessage",
     "City",
+    "Consent",
     "Company",
     "Hotel",
     "Interest",

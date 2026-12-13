@@ -118,6 +118,8 @@ export interface paths {
         /**
          * Me
          * @description Why: the app needs to know who is logged in and their role.
+         *     needs_terms (PRIV-001): the terms or privacy policy changed since this account accepted them; the app asks
+         *     again (POST /me/consents).
          *     Then: the front end shows the traveler, company or admin interface based on role.
          */
         get: operations["me_api_v1_me_get"];
@@ -138,6 +140,27 @@ export interface paths {
          * @description Why: users change name, language or password. A new password signs out every other device.
          */
         patch: operations["update_me_api_v1_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Terms
+         * @description Why: the terms of service or privacy policy changed (PRIV-001). Records that this account accepts the current
+         *     version, with the time.
+         */
+        post: operations["accept_terms_api_v1_me_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me/export": {
@@ -2948,6 +2971,11 @@ export interface components {
             city?: string | null;
             /** Website */
             website?: string | null;
+            /**
+             * Accept Terms
+             * @description PRIV-001: the company accepts the terms of service and privacy policy
+             */
+            accept_terms: boolean;
         };
         /** Body_scan_api_v1_scans_post */
         Body_scan_api_v1_scans_post: {
@@ -3020,6 +3048,12 @@ export interface components {
              * @description Your trip this stay belongs to, if any
              */
             trip_id?: number | null;
+            /**
+             * Accept Terms
+             * @description PRIV-001: the traveler accepts the booking and refund policy
+             * @constant
+             */
+            accept_terms: true;
         };
         /** BookingOut */
         BookingOut: {
@@ -3675,6 +3709,18 @@ export interface components {
             trust_score: number | null;
             /** Is Mine */
             is_mine: boolean;
+        };
+        /**
+         * ConsentIn
+         * @description PRIV-001: accept the current version of the terms of service and privacy policy.
+         */
+        ConsentIn: {
+            /**
+             * Kind
+             * @default terms
+             * @constant
+             */
+            kind: "terms";
         };
         /** CostSplit */
         CostSplit: {
@@ -5137,6 +5183,12 @@ export interface components {
              * @enum {string}
              */
             language: "en" | "ar";
+            /**
+             * Accept Terms
+             * @description PRIV-001: the person accepts the terms of service and privacy policy
+             * @constant
+             */
+            accept_terms: true;
         };
         /** ReorderIn */
         ReorderIn: {
@@ -5903,6 +5955,12 @@ export interface components {
             language: string;
             /** Email Verified */
             email_verified: boolean;
+            /**
+             * Needs Terms
+             * @description PRIV-001: the terms or privacy policy changed since they accepted
+             * @default false
+             */
+            needs_terms: boolean;
         };
         /** UserStats */
         UserStats: {
@@ -6168,6 +6226,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_terms_api_v1_me_consents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

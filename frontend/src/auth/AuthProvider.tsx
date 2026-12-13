@@ -48,7 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
     forgetAccountData(queryClient)
-    return save(unwrap(await api.POST('/api/v1/auth/register', { body: { name, email, password, language: 'en' } })))
+    // the sign-up form only submits once the terms and privacy box is ticked (PRIV-001)
+    return save(unwrap(await api.POST('/api/v1/auth/register', { body: { name, email, password, language: 'en', accept_terms: true } })))
   }, [queryClient])
 
   const adoptTokens = useCallback(
