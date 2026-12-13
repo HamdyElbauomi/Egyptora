@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useDeleteAccount, useDownloadMyData } from '@/api/account'
+import { useDeleteAccount, useDownloadMyData, useSetAi } from '@/api/account'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -38,6 +38,7 @@ export function AccountPage() {
             Download my data
           </Button>
         </section>
+        <AiSection />
         <section className={section}>
           <h2 className="text-lg font-bold">Delete my account</h2>
           <p className="mt-1.5 text-[15px] text-ink-2">
@@ -110,5 +111,42 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
     >
       <TextField label="Your password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
     </Dialog>
+  )
+}
+
+/** PRIV-003: the AI switch. Off: nothing the traveler writes or photographs goes to the AI provider. */
+function AiSection() {
+  const { user } = useAuth()
+  const setAi = useSetAi()
+  const toast = useToast()
+  const on = user?.ai_enabled ?? true
+  return (
+    <section className={section}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-xl">
+          <h2 className="text-lg font-bold">AI features</h2>
+          <p className="mt-1.5 text-[15px] text-ink-2">
+            The trip assistant, hotel search, place questions and monument scans send what you type or photograph to our AI provider (never your name or email).
+            With the AI off, Egyptora answers with its own rules: answers are simpler and monuments can’t be recognised from photos.
+          </p>
+        </div>
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            role="switch"
+            className="size-5 accent-[#b5552e]"
+            checked={on}
+            disabled={setAi.isPending}
+            onChange={(e) =>
+              setAi.mutate(e.target.checked, {
+                onSuccess: (me) => toast(me.ai_enabled ? 'AI is on' : 'AI is off'),
+                onError: (err) => toast(err.message, 'error'),
+              })
+            }
+          />
+          {on ? 'On' : 'Off'}
+        </label>
+      </div>
+    </section>
   )
 }

@@ -56,3 +56,12 @@ export function useAcceptTerms() {
     onSuccess: (me) => queryClient.setQueryData(['me', 'in'], me),
   })
 }
+
+/** PRIV-003: turn the AI on or off for this account. */
+export function useSetAi() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (on: boolean) => unwrap(await api.PATCH('/api/v1/me', { body: { ai_enabled: on } })),
+    onSuccess: (me) => queryClient.setQueryData(['me', 'in'], me),
+  })
+}

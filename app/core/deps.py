@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import note_actor
 from app.core.database import get_db
+from app.core.logs import request_state
 from app.core.security import decode_token
 from app.modules.accounts.models import User, UserSession
 from app.modules.accounts.sessions import ENDED, is_active
@@ -48,6 +49,9 @@ def get_auth(
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
+    state = request_state.get()
+    if state is not None:
+        state["ai_off"] = not user.ai_enabled  # PRIV-003: read by the model client
     return Auth(user=user, session=session)
 
 

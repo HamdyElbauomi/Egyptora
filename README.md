@@ -265,6 +265,10 @@ terms and privacy policy, and each booking request the booking policy; the versi
 `consents` (PRIV-001). When a text changes, bump its version in `frontend/src/features/legal/content.tsx` and
 `app/core/legal.py` together: signed-in users are then asked to accept the new version.
 
+Travelers can turn the AI off in Account & privacy (`users.ai_enabled`, PRIV-003): the model client then refuses
+every call made in their requests, so nothing they write or photograph reaches the provider and each feature
+answers with its rules. Each AI feature shows a short note saying what is sent.
+
 ### Activity log (audit trail)
 
 Admin and company actions are recorded in `audit_events` (SEC-014): who, what, on which record, and the values

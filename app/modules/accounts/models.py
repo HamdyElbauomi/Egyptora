@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAtMixin, IdMixin
@@ -21,6 +21,9 @@ class User(IdMixin, CreatedAtMixin, Base):
     language: Mapped[str] = mapped_column(String(8), default="en", server_default="en")
     # set when the user opens the link in the confirmation email (or resets the password from an email link)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # PRIV-003: the traveler may turn the AI off; every feature then answers with its rules, and nothing they
+    # write or photograph is sent to the model provider
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
     @property
     def email_verified(self) -> bool:

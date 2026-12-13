@@ -27,6 +27,9 @@ from datetime import UTC, datetime
 from app.core.config import settings
 
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
+# Facts about the request that deeper code needs (e.g. "the user turned the AI off", PRIV-003). A dict set per
+# request, so values written in the threadpool (dependencies, sync routes) are seen by the rest of the request.
+request_state: ContextVar[dict | None] = ContextVar("request_state", default=None)
 VALID_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
 log = logging.getLogger("egyptora.http")
@@ -115,6 +118,7 @@ class RequestContext:
         incoming = dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")
         rid = incoming if VALID_ID.match(incoming) else uuid.uuid4().hex
         token = request_id.set(rid)
+        state_token = request_state.set({})
         scope.setdefault("state", {})["request_id"] = rid
         started = time.perf_counter()
         status = 500
@@ -136,3 +140,4 @@ class RequestContext:
                     extra={"method": scope.get("method"), "path": route_path(scope), "status": status, "ms": took},
                 )
             request_id.reset(token)
+            request_state.reset(state_token)

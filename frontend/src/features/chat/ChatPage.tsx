@@ -11,6 +11,7 @@ import { formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
 import { placePhoto } from '@/lib/photos'
 import { itemDuration, itemTitle } from '../trips/tripMath'
 import { useCurrentTrip } from '../trips/TripLayout'
+import { AiNote } from '@/components/ui/AiNote'
 
 /** Change the trip by asking. Each proposed change waits for Keep or Undo. */
 export function ChatPage() {
@@ -147,6 +148,7 @@ export function ChatPage() {
                 <Icon name="send" size={18} />
               </button>
             </form>
+            <AiNote what="Your message and this trip’s plan" className="mt-2 px-3" />
           </div>
         </div>
       </section>

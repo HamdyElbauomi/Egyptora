@@ -137,7 +137,8 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Why: users change name, language or password. A new password signs out every other device.
+         * @description Why: users change name, language, password or the AI switch (PRIV-003: ai_enabled=false sends nothing of
+         *     theirs to the model provider; every feature answers with its rules). A new password signs out every other device.
          */
         patch: operations["update_me_api_v1_me_patch"];
         trace?: never;
@@ -5847,6 +5848,11 @@ export interface components {
             current_password?: string | null;
             /** New Password */
             new_password?: string | null;
+            /**
+             * Ai Enabled
+             * @description PRIV-003: false turns the AI off for this account
+             */
+            ai_enabled?: boolean | null;
         };
         /** UpdateTripIn */
         UpdateTripIn: {
@@ -5955,6 +5961,11 @@ export interface components {
             language: string;
             /** Email Verified */
             email_verified: boolean;
+            /**
+             * Ai Enabled
+             * @default true
+             */
+            ai_enabled: boolean;
             /**
              * Needs Terms
              * @description PRIV-001: the terms or privacy policy changed since they accepted

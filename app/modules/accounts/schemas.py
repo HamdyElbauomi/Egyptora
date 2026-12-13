@@ -42,6 +42,7 @@ class UserOut(BaseModel):
     role: str
     language: str
     email_verified: bool
+    ai_enabled: bool = True
     needs_terms: bool = Field(False, description="PRIV-001: the terms or privacy policy changed since they accepted")
 
 
@@ -50,6 +51,7 @@ class UpdateMeIn(BaseModel):
     language: Language | None = None
     current_password: Password | None = None
     new_password: NewPassword | None = None
+    ai_enabled: bool | None = Field(default=None, description="PRIV-003: false turns the AI off for this account")
 
 
 class TokenIn(BaseModel):
