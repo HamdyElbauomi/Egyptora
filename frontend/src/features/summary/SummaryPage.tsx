@@ -202,6 +202,8 @@ function ShareCard({ trip, summary }: { trip: Trip; summary: Summary }) {
   const share = useShareTrip(trip.id)
   const toast = useToast()
   const link = summary.share_token ? `${window.location.origin}/shared/${summary.share_token}` : null
+  const [includeNotes, setIncludeNotes] = useState(false) // SEC-016: the stops' notes stay private by default
+  const [days, setDays] = useState('')
 
   const copy = async () => {
     if (!link) return
@@ -233,7 +235,13 @@ function ShareCard({ trip, summary }: { trip: Trip; summary: Summary }) {
             </Button>
           </div>
           <div className="mt-3 flex items-center justify-between text-xs text-ink-2">
-            <span>Anyone with the link sees the latest plan. They can’t change it.</span>
+            <span>
+              Anyone with the link sees the latest plan. They can’t change it.{' '}
+              {summary.share_include_notes ? 'Your notes on stops are included.' : 'Your notes on stops are not included.'}{' '}
+              {summary.share_expires_at
+                ? `The link works until ${formatDate(summary.share_expires_at.slice(0, 10), true)}.`
+                : 'The link works until you stop sharing.'}
+            </span>
             <button
               type="button"
               onClick={() => share.mutate(false, { onSuccess: () => toast('The link no longer works') })}
@@ -247,11 +255,26 @@ function ShareCard({ trip, summary }: { trip: Trip; summary: Summary }) {
       ) : (
         <>
           <p className="mt-2 text-sm text-ink-2">Make a view-only link. Friends can copy the trip to their own account.</p>
+          <label className="mt-4 flex items-center gap-2.5 text-sm text-ink-2">
+            <input type="checkbox" className="size-4 accent-[#2e6a58]" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} />
+            Include my notes on stops
+          </label>
+          <label className="mt-2.5 flex items-center gap-2.5 text-sm text-ink-2">
+            Link works
+            <select value={days} onChange={(e) => setDays(e.target.value)} className="h-9 rounded-lg border border-line-strong bg-card px-2 text-sm text-ink">
+              <option value="">until I stop sharing</option>
+              <option value="7">for 7 days</option>
+              <option value="30">for 30 days</option>
+              <option value="90">for 90 days</option>
+            </select>
+          </label>
           <Button
             className="mt-4 w-full"
             icon="share"
             loading={share.isPending}
-            onClick={() => share.mutate(true, { onError: (err) => toast(err.message, 'error') })}
+            onClick={() =>
+              share.mutate({ include_notes: includeNotes, expires_in_days: days ? Number(days) : null }, { onError: (err) => toast(err.message, 'error') })
+            }
           >
             Create a share link
           </Button>

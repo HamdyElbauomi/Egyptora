@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.modules.trips.schemas import TripCityOut, TripDayOut
 
@@ -68,11 +68,23 @@ class SummaryOut(BaseModel):
     per_day: list[DaySummary]
     is_shared: bool
     share_token: str | None
+    share_include_notes: bool = False
+    share_expires_at: datetime | None = None
+
+
+class ShareIn(BaseModel):
+    """SEC-016: the owner's private notes stay out of the link unless they choose to include them; the link can
+    stop working by itself."""
+
+    include_notes: bool = False
+    expires_in_days: int | None = Field(default=None, ge=1, le=365, description="Empty = until you stop sharing")
 
 
 class ShareOut(BaseModel):
     share_token: str
     share_path: str  # front-end route to open, e.g. /shared/AbC...
+    include_notes: bool = False
+    expires_at: datetime | None = None
 
 
 class SharedTripOut(BaseModel):

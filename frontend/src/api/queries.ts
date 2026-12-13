@@ -251,9 +251,10 @@ export function useSummary(tripId: number) {
 export function useShareTrip(tripId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (on: boolean) => {
+    // SEC-016: settings = whether the stops' notes are in the link, and how many days it works (null = until stopped)
+    mutationFn: async (settings: { include_notes: boolean; expires_in_days: number | null } | false) => {
       const params = { params: { path: { trip_id: tripId } } }
-      if (on) return unwrap(await api.POST('/api/v1/trips/{trip_id}/share', params))
+      if (settings) return unwrap(await api.POST('/api/v1/trips/{trip_id}/share', { ...params, body: settings }))
       unwrap(await api.DELETE('/api/v1/trips/{trip_id}/share', params))
       return null
     },

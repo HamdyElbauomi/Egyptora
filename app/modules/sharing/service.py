@@ -103,4 +103,6 @@ def build_summary(trip: Trip, full: TripOut) -> SummaryOut:
         ],
         is_shared=trip.share_token is not None,
         share_token=trip.share_token,
+        share_include_notes=trip.share_include_notes,
+        share_expires_at=trip.share_expires_at,
     )

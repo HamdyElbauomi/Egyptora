@@ -11,8 +11,9 @@ TRIP_FIELDS = ("title", "start_date", "days", "budget_level", "budget_total", "s
 ITEM_FIELDS = ("place_id", "type", "start_time", "end_time", "note", "cost", "position")
 
 
-def copy_trip(db: Session, source: Trip, user: User) -> Trip:
-    """A new draft for `user` with the same days, stops and hotels. The share link is not copied."""
+def copy_trip(db: Session, source: Trip, user: User, *, include_notes: bool = True) -> Trip:
+    """A new draft for `user` with the same days, stops and hotels. The share link is not copied, nor the stops'
+    notes unless the owner shared them (SEC-016)."""
     trip = Trip(user_id=user.id, **{f: getattr(source, f) for f in TRIP_FIELDS})
     db.add(trip)
     db.flush()
@@ -28,7 +29,10 @@ def copy_trip(db: Session, source: Trip, user: User) -> Trip:
         db.add(new_day)
         db.flush()
         for item in db.scalars(select(TripItem).where(TripItem.trip_day_id == day.id).order_by(TripItem.position)):
-            db.add(TripItem(trip_day_id=new_day.id, **{f: getattr(item, f) for f in ITEM_FIELDS}))
+            fields = {f: getattr(item, f) for f in ITEM_FIELDS}
+            if not include_notes:
+                fields["note"] = None
+            db.add(TripItem(trip_day_id=new_day.id, **fields))
     db.flush()
     recalculate_total(db, trip.id)
     return trip
