@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import text
 
-from app.core import clock, mailer
+from app.core import clock, jobs, mailer
 from app.core.config import settings
 from app.core.database import engine
 from app.modules.accounts.links import _hash
@@ -221,6 +221,8 @@ def test_production_never_logs_or_keeps_email_text(monkeypatch, caplog):
         mailer.send_email(
             "someone@example.com", "Reset your Egyptora password", "secret link /reset-password?token=abc"
         )
+        while jobs.run_one():  # the worker's part (BE-005)
+            pass
     assert len(mailer.outbox) == before
     logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     assert "token=abc" not in logged and "someone@" not in logged and "example.com" in logged

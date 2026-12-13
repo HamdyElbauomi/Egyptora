@@ -7,7 +7,7 @@ import smtplib
 
 import pytest
 
-from app.core import logs, mailer
+from app.core import jobs, logs, mailer
 from app.core.config import settings
 from tests.test_bookings import book, stay  # noqa: F401  (fixture and helper)
 from tests.test_logging import captured  # noqa: F401  (fixture)
@@ -43,8 +43,14 @@ def smtp(monkeypatch):
     monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
 
 
+def run_queued_emails() -> None:
+    while jobs.run_one():
+        pass
+
+
 def test_booking_emails_are_logged_as_template_and_domain_only(client, stay, smtp, captured):  # noqa: F811
     assert book(client, stay).status_code == 201
+    run_queued_emails()
     sent = [r for r in captured if r["message"] == "email sent"]
     assert {r["template"] for r in sent} == {"booking.created"} and len(sent) == 2
     text = json.dumps(captured)
@@ -62,6 +68,7 @@ def test_a_mail_server_error_is_logged_without_the_address(monkeypatch, captured
     mailer.send_email(
         "sara.ali@example.com", "Paid, you're booked: Booking #7", "Cairo Inn...", template="booking.paid"
     )
+    run_queued_emails()  # the worker's part (BE-005)
     (line,) = [r for r in captured if r["message"] == "could not send email"]
     assert line == line | {"template": "booking.paid", "to_domain": "example.com", "error": "SMTPRecipientsRefused"}
     assert "sara.ali" not in json.dumps(captured) and "Booking #7" not in json.dumps(captured)
