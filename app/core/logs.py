@@ -9,7 +9,7 @@ balancer or the frontend can pass theirs), else a new one. The id is in every lo
 runs, in the X-Request-ID response header, and in the one "request" line logged when it finishes:
 method, path, status and duration. The path shows path parameters by name (/api/v1/shared/{token}, not the token itself;
 no query string either: searches and tokens can be there).
-Run uvicorn with --no-access-log so requests aren't logged twice.
+uvicorn's own access log is switched off (it would print raw paths and query strings).
 
 OBS-004: JSON lines (production) also hide the user part of any email address that reaches a log line, e.g. in a
 database error ("***@gmail.com"), as a last line of defence.
@@ -76,6 +76,9 @@ def setup_logging() -> None:
     handler.addFilter(RequestIdFilter())
     handler.setFormatter(JsonFormatter() if log_format() == "json" else TextFormatter())
     logger.addHandler(handler)
+    # Our "request" line replaces uvicorn's access log, which prints the raw path and query string (share tokens,
+    # searches) as text. Off here too, so a server started without --no-access-log leaks nothing (OBS-004).
+    logging.getLogger("uvicorn.access").disabled = True
 
 
 def route_path(scope) -> str:

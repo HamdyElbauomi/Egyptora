@@ -277,7 +277,8 @@ admin reads them in Admin → Activity log.
 Every request gets an id: the caller's `X-Request-ID` if it sends a sensible one, otherwise a new one. It comes
 back in the `X-Request-ID` header and is in every log line written while the request runs, plus one `request`
 line when it ends (method, path without the query string, status, milliseconds). In production the lines are
-JSON, ready for CloudWatch. Run the server with `uvicorn app.main:app --no-access-log` so requests aren't logged twice.
+JSON, ready for CloudWatch. uvicorn's own access log is switched off: it would print raw paths and query strings
+(share tokens, searches) as text.
 
 An error no route expected is logged once with its traceback and answered with a JSON 500
 (`{"detail": "...quote code <id>", "request_id": "<id>"}`); the error's own message never reaches the caller.

@@ -102,3 +102,8 @@ def test_json_lines_hide_the_user_part_of_any_email():
     record.owner = "owner+tag@company.co.uk"
     line = json.loads(logs.JsonFormatter().format(record))
     assert line["message"] == "duplicate key (email)=(***@gmail.com)" and line["owner"] == "***@company.co.uk"
+
+
+def test_uvicorn_access_log_is_off():
+    """It prints raw paths and query strings; our request line replaces it, even without --no-access-log."""
+    assert logging.getLogger("uvicorn.access").disabled is True
