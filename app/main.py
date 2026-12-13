@@ -11,6 +11,7 @@ from app.ai.rag import router as knowledge_admin
 from app.core import cache as public_cache
 from app.core.config import settings
 from app.core.deps import require_role
+from app.core.logs import RequestContext, setup_logging
 from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
@@ -45,6 +46,8 @@ API_PREFIX = "/api/v1"
 # are generated from a development server, so nothing else needs them there.
 HIDE_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "prod" else {}
 
+setup_logging()
+
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
@@ -58,7 +61,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+# added last, so it runs first: the request id covers CORS answers and errors too (OBS-001)
+app.add_middleware(RequestContext)
 
 ROUTERS = [
     # Person 1

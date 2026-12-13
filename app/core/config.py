@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # prod turns on the production checks in check_settings (run by get_settings at startup): the app refuses
     # to start with development values.
     environment: Literal["dev", "test", "prod"] = "dev"
+    # OBS-001: app logs go to stdout; "auto" means JSON lines in prod, readable text elsewhere
+    log_level: str = "INFO"
+    log_format: Literal["auto", "json", "text"] = "auto"
 
     database_url: str = "postgresql+psycopg://egyptora:egyptora@localhost:5433/egyptora"
     # The user AI-written SQL runs as: can only read hotel_best_price and offers (scripts/create_readonly_role.py).

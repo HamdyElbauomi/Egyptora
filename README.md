@@ -139,6 +139,7 @@ Settings are read from environment variables or `.env`:
 | `DB_POOL_TIMEOUT_SECONDS` | Longest wait for a free connection before the request fails | `10` |
 | `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
 | `PUBLIC_CACHE_SECONDS` | How long each worker keeps `/landing`, `/cities` and `/interests` (also sent as `Cache-Control` for a CDN); admin and company changes clear it at once on that worker. 0 = off | `60` |
+| `LOG_LEVEL` / `LOG_FORMAT` | App logs on stdout; `auto` = JSON lines in production, readable text elsewhere (OBS-001) | `INFO` / `auto` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
@@ -227,6 +228,13 @@ demo, not for real traffic. Before launch, pick models with a paid plan (or your
   answers with its rule-based version, so the app keeps working;
 - every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
   overview warns from 80% of the daily limit.
+
+### Logs and request ids
+
+Every request gets an id: the caller's `X-Request-ID` if it sends a sensible one, otherwise a new one. It comes
+back in the `X-Request-ID` header and is in every log line written while the request runs, plus one `request`
+line when it ends (method, path without the query string, status, milliseconds). In production the lines are
+JSON, ready for CloudWatch. Run the server with `uvicorn app.main:app --no-access-log` so requests aren't logged twice.
 
 ### Performance and load testing
 
