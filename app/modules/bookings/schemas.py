@@ -20,6 +20,7 @@ class BookingIn(BaseModel):
     guest_phone: str = Field(min_length=6, max_length=40, examples=["+20 100 123 4567"])
     note: str | None = Field(default=None, max_length=1000, examples=["Late arrival, around 11 pm"])
     trip_id: int | None = Field(default=None, description="Your trip this stay belongs to, if any")
+    accept_terms: Literal[True] = Field(description="PRIV-001: the traveler accepts the booking and refund policy")
 
 
 class StaffCancelIn(BaseModel):

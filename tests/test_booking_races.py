@@ -129,6 +129,7 @@ def test_many_requests_at_once_over_http_end_valid(client, stay):  # noqa: F811
             "rooms": 1,
             "guest_name": "Race Test",
             "guest_phone": "+20 100 000 0000",
+            "accept_terms": True,
         },  # fmt: skip
         headers=stay["me"],
     ).json()

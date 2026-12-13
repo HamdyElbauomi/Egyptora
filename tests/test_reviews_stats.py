@@ -31,6 +31,7 @@ def finished_stay(client, db, traveler, seller, offer_id, ended_days_ago=1, unti
         "nights": 2,
         "guest_name": "Rana",
         "guest_phone": "01001234567",
+        "accept_terms": True,
     }
     b = client.post(f"{API}/bookings", json=body, headers=traveler)
     assert b.status_code == 201, b.text
@@ -120,6 +121,7 @@ def test_unapproved_company_has_no_public_reviews(client, admin):
         "password": "password123",
         "company_name": f"Pending Reviews {uid()}",
         "license_no": "ETA-9",
+        "accept_terms": "true",
     }
     res = client.post(
         f"{API}/company/register", data=form, files={"license_file": ("l.pdf", b"%PDF", "application/pdf")}
@@ -140,6 +142,7 @@ def test_admin_overview(client, admin, me, world):
         "password": "password123",
         "company_name": f"Waiting {uid()}",
         "license_no": "ETA-2",
+        "accept_terms": "true",
     }
     client.post(f"{API}/company/register", data=form, files={"license_file": ("l.pdf", b"%PDF", "application/pdf")})
 

@@ -25,7 +25,7 @@ export interface CompanySignUp {
 export async function registerCompany(body: CompanySignUp) {
   return unwrap(
     await api.POST('/api/v1/company/register', {
-      body: formData({ ...body }) as never,
+      body: formData({ ...body, accept_terms: 'true' }) as never, // the form only submits once the box is ticked
       ...asForm,
     }),
   )
@@ -52,8 +52,7 @@ export function useUpdateCompany() {
 export function useUploadLicense() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (file: File) =>
-      unwrap(await api.POST('/api/v1/company/me/documents', { body: formData({ file }) as never, ...asForm })),
+    mutationFn: async (file: File) => unwrap(await api.POST('/api/v1/company/me/documents', { body: formData({ file }) as never, ...asForm })),
     onSuccess: (company) => queryClient.setQueryData(['company-me'], company),
   })
 }
@@ -92,30 +91,23 @@ export function usePauseOffer() {
   return useOfferChange(async ({ id, pause }: { id: number; pause: boolean }) => {
     const params = { params: { path: { offer_id: id } } }
     return unwrap(
-      pause
-        ? await api.POST('/api/v1/company/offers/{offer_id}/pause', params)
-        : await api.POST('/api/v1/company/offers/{offer_id}/resume', params),
+      pause ? await api.POST('/api/v1/company/offers/{offer_id}/pause', params) : await api.POST('/api/v1/company/offers/{offer_id}/resume', params),
     )
   })
 }
 
 export function useDeleteOffer() {
-  return useOfferChange(async (id: number) =>
-    unwrap(await api.DELETE('/api/v1/company/offers/{offer_id}', { params: { path: { offer_id: id } } })),
-  )
+  return useOfferChange(async (id: number) => unwrap(await api.DELETE('/api/v1/company/offers/{offer_id}', { params: { path: { offer_id: id } } })))
 }
 
 export function useImportOffers() {
-  return useOfferChange(async (file: File) =>
-    unwrap(await api.POST('/api/v1/company/offers/import', { body: formData({ file }) as never, ...asForm })),
-  )
+  return useOfferChange(async (file: File) => unwrap(await api.POST('/api/v1/company/offers/import', { body: formData({ file }) as never, ...asForm })))
 }
 
 export function useOfferMarket(offerId: number | undefined) {
   return useQuery({
     queryKey: ['offer-market', offerId],
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/company/offers/{offer_id}/market', { params: { path: { offer_id: offerId! } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/company/offers/{offer_id}/market', { params: { path: { offer_id: offerId! } } })),
     enabled: offerId !== undefined,
   })
 }
@@ -123,8 +115,7 @@ export function useOfferMarket(offerId: number | undefined) {
 export function useCatalogHotels(search: string) {
   return useQuery({
     queryKey: ['catalog-hotels', search],
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/company/hotels', { params: { query: { search: search || undefined, limit: 20 } } })),
+    queryFn: async () => unwrap(await api.GET('/api/v1/company/hotels', { params: { query: { search: search || undefined, limit: 20 } } })),
   })
 }
 
@@ -135,8 +126,7 @@ export function useAlerts() {
 export function useReadAlert() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (id: number) =>
-      unwrap(await api.POST('/api/v1/company/alerts/{alert_id}/read', { params: { path: { alert_id: id } } })),
+    mutationFn: async (id: number) => unwrap(await api.POST('/api/v1/company/alerts/{alert_id}/read', { params: { path: { alert_id: id } } })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['company-alerts'] })
       void queryClient.invalidateQueries({ queryKey: ['company-dashboard'] })

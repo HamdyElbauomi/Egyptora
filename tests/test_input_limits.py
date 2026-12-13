@@ -13,7 +13,8 @@ ARABIC_PASSWORD = "كلمة" * 10  # 40 characters but 80 bytes
 
 
 def register(client, **changes):
-    body = {"name": "Limits", "email": f"limits-{uid()}@test.dev", "password": "password123", **changes}
+    body = {"name": "Limits", "email": f"limits-{uid()}@test.dev", "password": "password123", "accept_terms": True}
+    body |= changes
     return client.post(f"{API}/auth/register", json=body)
 
 
@@ -80,6 +81,7 @@ def company_form(**changes):
         "password": "password123",
         "company_name": f"Limits Co {uid()}",
         "license_no": "ETA-1",
+        "accept_terms": "true",
         **changes,
     }
     return form

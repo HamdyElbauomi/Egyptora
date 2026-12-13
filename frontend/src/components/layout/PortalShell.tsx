@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Logo } from '@/components/ui/Logo'
+import { TermsBanner } from './TermsBanner'
 import { VerifyEmailBanner } from './VerifyEmailBanner'
 
 export interface PortalNavItem {
@@ -89,6 +90,7 @@ export function PortalShell({ home, label, nav, user, onSignOut, children }: Pro
           </nav>
         </header>
         <VerifyEmailBanner />
+        <TermsBanner />
         <main className="mx-auto max-w-[1280px] px-4 py-7 sm:px-10 lg:py-8">{children}</main>
       </div>
     </div>

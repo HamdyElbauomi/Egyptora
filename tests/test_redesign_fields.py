@@ -105,6 +105,7 @@ def test_company_city_at_sign_up_and_in_profile(client):
         "password": "password123",
         "company_name": f"Aswan Sails {uid()}",
         "license_no": "ETA-9",
+        "accept_terms": "true",
         "city": " Aswan ",
     }
     res = client.post(f"{API}/company/register", data=form, files={"license_file": ("l.pdf", PDF, "application/pdf")})

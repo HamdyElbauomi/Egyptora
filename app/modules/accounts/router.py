@@ -10,6 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import legal
 from app.core.database import get_db
 from app.core.deps import Auth, get_auth, get_current_user
 from app.core.rate_limit import (
@@ -30,6 +31,7 @@ from app.modules.accounts import links, privacy, sessions
 from app.modules.accounts.models import User
 from app.modules.accounts.schemas import (
     AccountMessageOut,
+    ConsentIn,
     DeleteAccountIn,
     ForgotPasswordIn,
     LoginIn,
@@ -60,6 +62,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)) -> TokensOut:
     )
     db.add(user)
     db.flush()
+    legal.record(db, user.id, "terms")  # PRIV-001: which version they accepted, and when
     token = links.issue(db, user, "verify_email")
     tokens = sessions.start(db, user)
     db.commit()
@@ -105,10 +108,22 @@ def logout_everywhere(auth: Auth = Depends(get_auth), db: Session = Depends(get_
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)) -> User:
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UserOut:
     """Why: the app needs to know who is logged in and their role.
+    needs_terms (PRIV-001): the terms or privacy policy changed since this account accepted them; the app asks
+    again (POST /me/consents).
     Then: the front end shows the traveler, company or admin interface based on role."""
-    return user
+    return UserOut.model_validate(user).model_copy(update={"needs_terms": legal.needs_terms(db, user.id)})
+
+
+@router.post("/me/consents", response_model=UserOut, status_code=201)
+def accept_terms(body: ConsentIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UserOut:
+    """Why: the terms of service or privacy policy changed (PRIV-001). Records that this account accepts the current
+    version, with the time."""
+    if legal.needs_terms(db, user.id):
+        legal.record(db, user.id, body.kind)
+        db.commit()
+    return UserOut.model_validate(user)
 
 
 @router.patch("/me", response_model=UserOut)

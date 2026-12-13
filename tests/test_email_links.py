@@ -28,7 +28,9 @@ def link_in_last_email(to: str, kind: str) -> str:
 
 
 def sign_up(client, email: str) -> dict:
-    res = client.post(f"{API}/auth/register", json={"name": "Nour", "email": email, "password": "password123"})
+    res = client.post(
+        f"{API}/auth/register", json={"name": "Nour", "email": email, "password": "password123", "accept_terms": True}
+    )
     assert res.status_code == 201, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
@@ -105,7 +107,7 @@ def test_booking_needs_a_confirmed_email(client, hotel, company):  # noqa: F811
     email = f"booker-{uid()}@test.dev"
     headers = sign_up(client, email)
     body = {"offer_id": o["id"], "check_in": (clock.today() + timedelta(days=10)).isoformat(), "nights": 1,
-            "guest_name": "Nour", "guest_phone": "01001234567"}  # fmt: skip
+            "guest_name": "Nour", "guest_phone": "01001234567", "accept_terms": True}  # fmt: skip
     refused = client.post(f"{API}/bookings", json=body, headers=headers)
     assert refused.status_code == 403 and "Confirm your email" in refused.json()["detail"]
     client.post(f"{API}/auth/verify-email", json={"token": link_in_last_email(email, "verify-email")})
@@ -115,7 +117,7 @@ def test_booking_needs_a_confirmed_email(client, hotel, company):  # noqa: F811
 def test_company_approval_needs_a_confirmed_email(client, admin):  # noqa: F811
     email = f"partner-{uid()}@test.dev"
     form = {"owner_name": "Owner", "email": email, "password": "password123",
-            "company_name": f"Unconfirmed Co {uid()}", "license_no": "ETA-1"}  # fmt: skip
+            "company_name": f"Unconfirmed Co {uid()}", "license_no": "ETA-1", "accept_terms": "true"}  # fmt: skip
     res = client.post(f"{API}/company/register", data=form, files={"license_file": ("l.pdf", PDF, "application/pdf")})
     assert res.status_code == 201
     company_id = res.json()["company"]["id"]

@@ -27,6 +27,8 @@ import { ChatPage } from '@/features/chat/ChatPage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AdminShell } from '@/features/admin/AdminShell'
 import { AccountPage } from '@/features/account/AccountPage'
+import { PRIVACY, REFUNDS, TERMS } from '@/features/legal/content'
+import { LegalPage } from '@/features/legal/LegalPage'
 import { ActivityPage } from '@/features/admin/ActivityPage'
 import { AiQualityPage } from '@/features/admin/AiQualityPage'
 import { CatalogPage } from '@/features/admin/CatalogPage'
@@ -73,6 +75,9 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/shared/:token" element={<SharedTripPage />} />
+              <Route path="/privacy" element={<LegalPage doc={PRIVACY} />} />
+              <Route path="/terms" element={<LegalPage doc={TERMS} />} />
+              <Route path="/refunds" element={<LegalPage doc={REFUNDS} />} />
               <Route path="/companies/:companyId" element={<CompanyPage />} />
 
               {/* Planning works without an account; building the trip asks to sign in. */}

@@ -27,7 +27,7 @@ def stay(client, hotel, company):
 
 def book(client, stay, **extra):
     body = {"offer_id": stay["offer"]["id"], "check_in": SOON.isoformat(), "nights": 3, "rooms": 2,
-            "guest_name": "Sara Ali", "guest_phone": "+20 100 123 4567", **extra}  # fmt: skip
+            "guest_name": "Sara Ali", "guest_phone": "+20 100 123 4567", "accept_terms": True, **extra}  # fmt: skip
     return client.post(f"{API}/bookings", json=body, headers=stay["me"])
 
 

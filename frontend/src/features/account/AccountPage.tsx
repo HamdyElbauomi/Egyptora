@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useDeleteAccount, useDownloadMyData } from '@/api/account'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/Button'
@@ -49,6 +50,20 @@ export function AccountPage() {
           </Button>
         </section>
       </div>
+      <p className="mt-6 max-w-3xl text-sm text-ink-3">
+        How we use your data:{' '}
+        <Link to="/privacy" className="font-semibold text-terracotta-strong hover:underline">
+          privacy policy
+        </Link>
+        {' · '}
+        <Link to="/terms" className="font-semibold text-terracotta-strong hover:underline">
+          terms of service
+        </Link>
+        {' · '}
+        <Link to="/refunds" className="font-semibold text-terracotta-strong hover:underline">
+          booking and refund policy
+        </Link>
+      </p>
       <DeleteDialog open={deleting} onClose={() => setDeleting(false)} />
     </>
   )

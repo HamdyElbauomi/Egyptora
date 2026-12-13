@@ -64,7 +64,7 @@ def test_wrong_passwords_lock_the_account_not_the_others(client, limits_on, monk
 
 def test_sign_ups_per_ip(client, limits_on, monkeypatch):
     small(monkeypatch, "register", 2)
-    body = {"name": "Many", "password": "password123"}
+    body = {"name": "Many", "password": "password123", "accept_terms": True}
     codes = [
         client.post(f"{API}/auth/register", json={**body, "email": f"many-{uid()}@test.dev"}).status_code
         for _ in range(3)

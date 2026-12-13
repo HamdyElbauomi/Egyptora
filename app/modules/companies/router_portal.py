@@ -5,6 +5,7 @@ from pydantic import EmailStr, HttpUrl, TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import legal
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.limits import MAX_PASSWORD_BYTES, NewPassword
@@ -47,6 +48,7 @@ def register_company(
     phone: str | None = Form(None, max_length=40),
     city: str | None = Form(None, max_length=80),
     website: str | None = Form(None, max_length=2048),
+    accept_terms: bool = Form(..., description="PRIV-001: the company accepts the terms of service and privacy policy"),
     db: Session = Depends(get_db),
 ) -> CompanyRegisteredOut:
     """Why: tourism companies must apply before selling, with their license.
@@ -60,6 +62,8 @@ def register_company(
         _password.validate_python(password)
     except ValidationError as exc:
         raise HTTPException(422, f"password: must be at most {MAX_PASSWORD_BYTES} bytes") from exc
+    if not accept_terms:
+        raise HTTPException(422, "accept_terms: the terms of service and privacy policy must be accepted")
     website = (website or "").strip() or None  # the form sends "" when the field is left empty
     if website:
         try:
@@ -74,6 +78,7 @@ def register_company(
     user = User(name=owner_name, email=email, password_hash=hash_password(password), role="company")
     db.add(user)
     db.flush()
+    legal.record(db, user.id, "terms")
     license_url = save_document(license_file, f"companies/{user.id}")
     company = Company(
         owner_user_id=user.id,

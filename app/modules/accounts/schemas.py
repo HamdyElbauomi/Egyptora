@@ -1,5 +1,7 @@
 """Request/response shapes for accounts. Owner: Person 1."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.core.limits import Language, NewPassword, Password
@@ -10,6 +12,9 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: NewPassword
     language: Language = "en"
+    accept_terms: Literal[True] = Field(
+        description="PRIV-001: the person accepts the terms of service and privacy policy"
+    )
 
 
 class LoginIn(BaseModel):
@@ -37,6 +42,7 @@ class UserOut(BaseModel):
     role: str
     language: str
     email_verified: bool
+    needs_terms: bool = Field(False, description="PRIV-001: the terms or privacy policy changed since they accepted")
 
 
 class UpdateMeIn(BaseModel):
@@ -67,3 +73,9 @@ class DeleteAccountIn(BaseModel):
     """PRIV-002: the password confirms it really is the owner deleting the account."""
 
     password: Password
+
+
+class ConsentIn(BaseModel):
+    """PRIV-001: accept the current version of the terms of service and privacy policy."""
+
+    kind: Literal["terms"] = "terms"

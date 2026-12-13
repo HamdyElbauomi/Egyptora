@@ -257,6 +257,14 @@ Errors go to Sentry when `SENTRY_DSN` is set (API and worker), and business even
 `payment.failed`, `ai.fallback`...) are log lines CloudWatch can count. What is sent, the event list and the
 suggested alarms: [docs/operations/MONITORING.md](docs/operations/MONITORING.md).
 
+### Policies and consent
+
+The privacy policy, terms of service and booking/refund policy are pages in the frontend (/privacy, /terms,
+/refunds; drafts until a lawyer reviews them; contact egyptora1@gmail.com). Signing up requires accepting the
+terms and privacy policy, and each booking request the booking policy; the version and time are stored in
+`consents` (PRIV-001). When a text changes, bump its version in `frontend/src/features/legal/content.tsx` and
+`app/core/legal.py` together: signed-in users are then asked to accept the new version.
+
 ### Activity log (audit trail)
 
 Admin and company actions are recorded in `audit_events` (SEC-014): who, what, on which record, and the values

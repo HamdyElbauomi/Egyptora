@@ -47,3 +47,12 @@ export function useDeleteAccount() {
     mutationFn: async (password: string) => unwrap(await api.DELETE('/api/v1/me', { body: { password } })),
   })
 }
+
+/** PRIV-001: accept the current terms of service and privacy policy. */
+export function useAcceptTerms() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST('/api/v1/me/consents', { body: { kind: 'terms' } })),
+    onSuccess: (me) => queryClient.setQueryData(['me', 'in'], me),
+  })
+}

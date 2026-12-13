@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import legal
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.rate_limit import by_user
@@ -47,6 +48,7 @@ def book(
         response.status_code = 200
         return to_booking_out(db, existing)
     booking = create_booking(db, user, body)
+    legal.record(db, user.id, "booking", booking.id)  # PRIV-001: the policy version this booking was made under
     db.commit()
     notify(db, booking, "created")
     return to_booking_out(db, booking)
