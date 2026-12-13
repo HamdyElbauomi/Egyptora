@@ -7,7 +7,7 @@ import pytest
 
 from app.core import storage
 from app.core.storage import LINK_STEP_SECONDS, link_for
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, image_bytes
 from tests.test_scans import admin as scans_admin  # noqa: F401  (pytest fixtures)
 from tests.test_scans import photo, traveler  # noqa: F401
 from tests.test_trips import PDF, admin, make_company, uid  # noqa: F401
@@ -119,7 +119,7 @@ def test_place_photos_are_public(client, scans_admin):  # noqa: F811
     city = client.post(f"{API}/admin/cities", json={"name": f"Photo City {uid()}"}, headers=scans_admin).json()
     body = {"city_id": city["id"], "name": f"Photo Place {uid()}", "type": "monument"}
     place = client.post(f"{API}/admin/places", json=body, headers=scans_admin).json()
-    image = ("p.jpg", b"\xff\xd8 place photo", "image/jpeg")
+    image = ("p.jpg", image_bytes(), "image/jpeg")
     res = client.post(f"{API}/admin/places/{place['id']}/images", files={"files": image}, headers=scans_admin)
     assert res.status_code == 201, res.text
     url = res.json()[0]["image_url"]

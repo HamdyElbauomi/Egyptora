@@ -1,6 +1,6 @@
 """Feature T6 · Scan a monument (traveler side). Owner: Person 4."""
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.core.database import get_db, release_connection
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate_rows
 from app.core.rate_limit import by_user
-from app.core.storage import save_image
+from app.core.storage import read_file, save_image
 from app.modules.accounts.models import User
 from app.modules.places.models import Place, Scan
 from app.modules.places.schemas import AnswerOut, AskIn, PlaceDetailOut, ScanListItem, ScanOut
@@ -26,6 +26,9 @@ traveler = require_role("traveler")
 @router.post("/scans", status_code=201, response_model=ScanOut, dependencies=[Depends(by_user("scan", "scan-daily"))])
 def scan(
     photo: UploadFile = File(..., description="JPEG, PNG or WebP, up to 5 MB"),
+    allow_training: bool = Form(
+        False, description="PRIV-005: the traveler lets Egyptora use this photo to improve recognition"
+    ),
     user: User = Depends(traveler),
     db: Session = Depends(get_db),
 ) -> ScanOut:
@@ -37,19 +40,20 @@ def scan(
     (verified_info, photos). Below it, or for an unknown label: status="not_sure", place=null,
     and the scan waits in the admin review queue (GET /admin/ai/scans).
     Then: "Ask more" (POST /places/{id}/ask) or "Add to trip" (POST /trips/{id}/days/{dayId}/items)."""
-    content = photo.file.read()
+    uploaded = photo.file.read()
     photo.file.seek(0)
-    image_url = save_image(photo, f"scans/{user.id}")
+    image_url = save_image(photo, f"scans/{user.id}")  # checked and cleaned: no GPS or camera details (PRIV-005)
     monuments = known_monuments(db)
     release_connection(db)  # PERF-002: no database connection held while the vision model looks
-    result = recognize(content, monuments)
+    result = recognize(read_file(image_url), monuments, mock_source=uploaded)
 
     place = None
     if result.label and result.confidence >= settings.scan_confidence_threshold:
         place = db.scalar(select(Place).where(Place.recognition_label == result.label))
     record = Scan(
-        user_id=user.id, image_url=image_url, place_id=place.id if place else None, confidence=result.confidence
-    )
+        user_id=user.id, image_url=image_url, place_id=place.id if place else None, confidence=result.confidence,
+        training_ok=allow_training,
+    )  # fmt: skip
     db.add(record)
     db.commit()
     db.refresh(record)

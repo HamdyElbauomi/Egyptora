@@ -12,3 +12,4 @@ httpx>=0.27
 sqlglot>=30.33,<31
 tzdata>=2024.1  # Egypt time zone data on images without /usr/share/zoneinfo (BL-005)
 sentry-sdk>=3.1,<4  # error tracking, only used when SENTRY_DSN is set (OBS-002)
+pillow>=11,<13  # uploads are decoded and saved again: content check, no EXIF/GPS (SEC-011, PRIV-005)

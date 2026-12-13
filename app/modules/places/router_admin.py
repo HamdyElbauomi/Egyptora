@@ -168,6 +168,7 @@ def to_admin_scan(s: Scan, place_name: str | None, city_name: str | None) -> Adm
         place_name=place_name,
         city_name=city_name,
         labeled=s.place_id is not None,
+        training_ok=s.training_ok,
         created_at=s.created_at,
     )
 
@@ -201,15 +202,18 @@ def label_scan(
 ) -> LabelScanOut:
     """Why: correct the model by choosing the right place for the photo (also fixes a wrong confident guess).
     Effect: the scan gets the place (the traveler sees it in GET /scans). With add_to_training=true
-    the photo is copied into the place's images (source="user_scan"), so the next training run improves.
+    the photo is copied into the place's images (source="user_scan"), so the next training run improves; only
+    for scans whose traveler allowed it (training_ok, PRIV-005), 409 otherwise.
     Scan photos are never shown on the public place page."""
     record = db.get(Scan, scan_id)
     if record is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Scan {scan_id} not found")
     place = get_place_or_404(db, body.place_id)
+    if body.add_to_training and not record.training_ok:  # PRIV-005
+        raise HTTPException(status.HTTP_409_CONFLICT, "The traveler didn't allow this photo to be used for training")
     record.place_id = place.id
     image = None
-    if body.add_to_training:
+    if body.add_to_training is not False and record.training_ok:
         image = PlaceImage(
             place_id=place.id,
             image_url=copy_file(record.image_url, f"places/{place.id}"),

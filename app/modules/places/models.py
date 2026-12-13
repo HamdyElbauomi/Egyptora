@@ -53,5 +53,7 @@ class Scan(IdMixin, CreatedAtMixin, Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     image_url: Mapped[str] = mapped_column(Text)
+    # PRIV-005: the traveler allowed this photo to be used to improve recognition (off by default)
+    training_ok: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id", ondelete="SET NULL"), index=True)
     confidence: Mapped[float | None] = mapped_column(Numeric(4, 3))

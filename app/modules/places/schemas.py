@@ -101,7 +101,8 @@ class AskIn(BaseModel):
 
 class LabelScanIn(BaseModel):
     place_id: int
-    add_to_training: bool = True
+    # PRIV-005: null = copy the photo into the training images if the traveler allowed it; true = must (409 if not)
+    add_to_training: bool | None = None
 
 
 # ---------- scans ----------
@@ -129,6 +130,7 @@ class ScanListItem(BaseModel):
 class AdminScanOut(ScanListItem):
     user_id: int
     labeled: bool  # an admin (or a confident model) set the place
+    training_ok: bool = False  # PRIV-005: the traveler allowed this photo for training
 
 
 class LabelScanOut(BaseModel):

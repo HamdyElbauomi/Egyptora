@@ -4,12 +4,12 @@ import uuid
 
 import pytest
 
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, image_bytes
 
 
 def photo(label: str = "", confidence: float = 0.9) -> tuple:
     """A fake JPEG that the mock recognizer reads as <label> with <confidence>."""
-    return ("photo.jpg", f"\xff\xd8 egyptora-mock:{label}:{confidence}".encode(), "image/jpeg")
+    return ("photo.jpg", image_bytes(after=f" egyptora-mock:{label}:{confidence}".encode()), "image/jpeg")
 
 
 @pytest.fixture
@@ -43,8 +43,9 @@ def monument(client, admin):
     return place.json()
 
 
-def scan(client, headers, label="", confidence=0.9):
-    res = client.post(f"{API}/scans", files={"photo": photo(label, confidence)}, headers=headers)
+def scan(client, headers, label="", confidence=0.9, allow_training=False):
+    data = {"allow_training": "true"} if allow_training else {}
+    res = client.post(f"{API}/scans", files={"photo": photo(label, confidence)}, data=data, headers=headers)
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -77,7 +78,7 @@ def test_my_scans_are_private_and_newest_first(client, traveler, monument):
 
 
 def test_admin_labels_unsure_scan(client, admin, traveler, monument):
-    unsure = scan(client, traveler, monument["recognition_label"], 0.35)
+    unsure = scan(client, traveler, monument["recognition_label"], 0.35, allow_training=True)
     queue = client.get(f"{API}/admin/ai/scans", headers=admin, params={"limit": 100}).json()
     assert unsure["scan_id"] in [s["id"] for s in queue["data"]]
 

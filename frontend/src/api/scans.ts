@@ -9,8 +9,9 @@ export type Answer = Schemas['AnswerOut']
 export function useScan() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (photo: Blob) =>
-      unwrap(await api.POST('/api/v1/scans', { body: formData({ photo }) as never, ...asForm })),
+    // PRIV-005: allowTraining = the traveler lets Egyptora use this photo to improve recognition (off by default)
+    mutationFn: async ({ photo, allowTraining }: { photo: Blob; allowTraining: boolean }) =>
+      unwrap(await api.POST('/api/v1/scans', { body: formData({ photo, allow_training: allowTraining ? 'true' : 'false' }) as never, ...asForm })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['scans'] }),
   })
 }

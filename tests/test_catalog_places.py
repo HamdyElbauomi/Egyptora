@@ -4,9 +4,9 @@ import uuid
 
 import pytest
 
-from tests.conftest import API, auth_header
+from tests.conftest import API, auth_header, image_bytes
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+PNG = image_bytes("PNG")
 
 
 @pytest.fixture

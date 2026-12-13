@@ -3,6 +3,9 @@
 Files are stored in settings.upload_dir (default: ./uploads, ignored by Git) and the database keeps a stored URL,
 e.g. "/uploads/places/12/3f9c...e1.jpg". Swap this module for S3 later (AWS-001) without touching the routers.
 
+Uploads are checked by their content, not the type the browser claims (SEC-011), and images are decoded and saved
+again, which drops location (GPS), camera details and anything hidden in the file (PRIV-005).
+
 Public and private files (SEC-006):
 - Only the top-level folders in PUBLIC_FOLDERS (place photos) are served to anyone at /uploads/<folder>/...
   Every other folder is private by default: company licences (companies/) and travelers' scan photos (scans/).
@@ -14,6 +17,7 @@ Public and private files (SEC-006):
 
 import hashlib
 import hmac
+import io
 import time
 import uuid
 from pathlib import Path
@@ -40,6 +44,48 @@ def upload_root() -> Path:
     return root
 
 
+MAX_IMAGE_PIXELS = 40_000_000  # 40 megapixels: bigger than any phone photo, small enough to decode safely
+
+
+def detect_type(content: bytes) -> str | None:
+    """The file's real type from its first bytes (SEC-011), whatever the browser said it was."""
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    if content.startswith(b"%PDF"):
+        return "application/pdf"
+    return None
+
+
+def clean_image(content: bytes, kind: str, name: str | None = "") -> bytes:
+    """Decodes the image and saves it again (SEC-011, PRIV-005): only the pixels survive, so location (GPS),
+    camera details and anything hidden after the image data are gone. The photo keeps its orientation.
+    400 when it isn't a real image or is absurdly large."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    try:
+        with Image.open(io.BytesIO(content)) as probe:
+            if probe.width * probe.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{name}: image is too large")
+            probe.verify()
+        with Image.open(io.BytesIO(content)) as image:
+            image = ImageOps.exif_transpose(image)
+            fmt = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}[kind]
+            if fmt == "JPEG" and image.mode not in ("RGB", "L"):
+                image = image.convert("RGB")
+            out = io.BytesIO()
+            options = {"quality": 90} if fmt in ("JPEG", "WEBP") else {}
+            image.save(out, format=fmt, **options)  # no exif, no icc or comments carried over
+            return out.getvalue()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{name}: the file is not a readable image") from exc
+
+
 def _save(file: UploadFile, folder: str, allowed: dict[str, str], max_bytes: int, kinds: str) -> str:
     ext = allowed.get(file.content_type or "")
     if ext is None:
@@ -51,6 +97,10 @@ def _save(file: UploadFile, folder: str, allowed: dict[str, str], max_bytes: int
         )
     if not content:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{file.filename}: file is empty")
+    if detect_type(content) != file.content_type:  # SEC-011: the content decides, not the header
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{file.filename}: the file's content is not {kinds}")
+    if file.content_type in IMAGE_TYPES:
+        content = clean_image(content, file.content_type, file.filename)
 
     target_dir = upload_root() / folder
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -74,6 +124,14 @@ def _path_of(url: str) -> Path | None:
         return None
     path = (upload_root() / url.removeprefix(URL_PREFIX + "/")).resolve()
     return path if upload_root().resolve() in path.parents else None
+
+
+def read_file(url: str) -> bytes:
+    """The stored bytes of a file saved by this module (e.g. a cleaned scan photo for the recognizer)."""
+    path = _path_of(url)
+    if path is None or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The file is missing")
+    return path.read_bytes()
 
 
 def copy_file(url: str, folder: str) -> str:
