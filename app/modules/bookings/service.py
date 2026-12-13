@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core import clock
+from app.core import clock, events
 from app.core.mailer import send_email
 from app.modules.accounts.models import User
 from app.modules.bookings.expiry import deadline, expire_if_due
@@ -286,6 +286,7 @@ def notify(db: Session, booking: Booking, event: str) -> None:
     traveler, owner, company_name, hotel = _people(db, booking)
     stay = f"{hotel}, {booking.room_type}, {booking.check_in} for {booking.nights} night(s), {booking.total_price} EGP"
     ref = f"Booking #{booking.id}"
+    events.event(f"booking.{event}", booking_id=booking.id, company_id=booking.company_id)  # OBS-002 metrics
 
     def tell(to: str | None, subject: str, body: str) -> None:
         send_email(to, subject, body, template=f"booking.{event}")  # the log names the event, not the content

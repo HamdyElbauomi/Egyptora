@@ -118,7 +118,9 @@ def run_one() -> bool:
             job.last_error = f"{type(exc).__name__}: {exc}"[:1000]
             if job.attempts >= job.max_attempts:
                 job.status, job.finished_at = "failed", clock.now()
-                log.error("job failed for good", extra=_about(job) | {"error": type(exc).__name__})
+                log.error(
+                    "job failed for good", extra=_about(job) | {"error": type(exc).__name__, "event": "job.failed"}
+                )
             else:
                 job.status, job.run_at = "queued", clock.now() + pause_after(job.attempts)
                 log.warning("job failed, will retry", extra=_about(job) | {"error": type(exc).__name__})

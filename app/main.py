@@ -14,6 +14,7 @@ from app.core.deps import require_role
 from app.core.errors import CatchErrors
 from app.core.health import router as health
 from app.core.logs import RequestContext, setup_logging
+from app.core.monitoring import setup_sentry
 from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
@@ -50,6 +51,7 @@ API_PREFIX = "/api/v1"
 HIDE_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "prod" else {}
 
 setup_logging()
+setup_sentry()  # OBS-002: only with SENTRY_DSN
 
 app = FastAPI(
     title=settings.app_name,
