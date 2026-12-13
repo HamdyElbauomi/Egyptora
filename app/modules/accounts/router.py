@@ -3,9 +3,10 @@
 Already working, because every other person needs login and the role check from day one.
 """
 
+import json
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,10 +26,11 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.modules.accounts import links, sessions
+from app.modules.accounts import links, privacy, sessions
 from app.modules.accounts.models import User
 from app.modules.accounts.schemas import (
     AccountMessageOut,
+    DeleteAccountIn,
     ForgotPasswordIn,
     LoginIn,
     RefreshIn,
@@ -127,6 +129,51 @@ def update_me(body: UpdateMeIn, auth: Auth = Depends(get_auth), db: Session = De
     db.commit()
     db.refresh(user)
     return user
+
+
+# ---------- your data: download it, delete the account (PRIV-002) ----------
+
+
+@router.get("/me/export", responses={200: {"content": {"application/json": {}}}}, response_class=Response)
+def export_my_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """Why: travelers may see and keep everything Egyptora stores about them. One JSON file: profile, trips with
+    days and chats, scans (signed photo links), bookings, payments, reviews, searches, signed-in devices."""
+    check(LIMITS["data-export"], f"user:{user.id}")
+    body = json.dumps(privacy.export_data(db, user), default=str, ensure_ascii=False, indent=2)
+    return Response(
+        body,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="egyptora-my-data.json"', "Cache-Control": "no-store"},
+    )
+
+
+@router.delete("/me", status_code=204)
+def delete_my_account(
+    body: DeleteAccountIn, background: BackgroundTasks, user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:  # fmt: skip
+    """Why: a traveler may leave and take their data with them (owner decision 2026-12-13: immediate).
+    Needs the password. 409 while a paid stay is still ahead; 403 for company and admin accounts (Egyptora closes
+    those on request). Bookings waiting on the company or on payment are cancelled and the company is told; paid
+    bookings and payments stay for accounting without the guest's details; everything else is deleted."""
+    check(LIMITS["password-change"], f"user:{user.id}")
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is wrong")
+    cancelled, files = privacy.delete_account(db, user)
+    db.commit()
+    background.add_task(privacy.delete_files, files)
+    background.add_task(_tell_companies, cancelled)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _tell_companies(booking_ids: list[int]) -> None:
+    from app.core.database import SessionLocal
+    from app.modules.bookings.models import Booking
+    from app.modules.bookings.service import notify
+
+    with SessionLocal() as db:
+        for booking in db.scalars(select(Booking).where(Booking.id.in_(booking_ids))):
+            notify(db, booking, "cancelled")
 
 
 # ---------- email confirmation and password reset (SEC-013) ----------

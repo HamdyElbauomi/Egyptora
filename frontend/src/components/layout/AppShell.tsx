@@ -112,6 +112,9 @@ function AccountMenu() {
               <MenuLink to="/scans" icon="camera" onClick={() => setOpen(false)}>
                 My scans
               </MenuLink>
+              <MenuLink to="/account" icon="shield" onClick={() => setOpen(false)}>
+                Account &amp; privacy
+              </MenuLink>
             </>
           )}
           <button

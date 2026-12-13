@@ -61,3 +61,9 @@ class ResetPasswordIn(BaseModel):
 
 class AccountMessageOut(BaseModel):
     detail: str
+
+
+class DeleteAccountIn(BaseModel):
+    """PRIV-002: the password confirms it really is the owner deleting the account."""
+
+    password: Password

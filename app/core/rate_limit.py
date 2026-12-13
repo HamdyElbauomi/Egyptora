@@ -81,6 +81,7 @@ LIMITS: dict[str, Limit] = {
         Limit("booking", 10, HOUR, "user", "Too many booking requests"),
         Limit("review", 10, HOUR, "user", "Too many reviews"),
         Limit("password-change", 5, HOUR, "user", "Too many password changes"),
+        Limit("data-export", 10, HOUR, "user", "Too many data downloads"),
         Limit("verify-email-resend", 5, HOUR, "user", "Too many confirmation emails"),
         Limit("company-documents", 10, HOUR, "user", "Too many document uploads"),
     ]
