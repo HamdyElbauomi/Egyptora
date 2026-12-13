@@ -42,6 +42,9 @@ class Trip(IdMixin, CreatedAtMixin, Base):
         Enum(*TRIP_STATUSES, name="trip_status"), default="draft", server_default="draft"
     )
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # SEC-016: what the shared link shows, and until when
+    share_include_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    share_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     total_cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # per person, EGP
     group_cost: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # everyone together (BL-004)
     updated_at: Mapped[datetime] = mapped_column(

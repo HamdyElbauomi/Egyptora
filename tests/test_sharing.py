@@ -77,3 +77,45 @@ def test_owner_only(client, me, world):
     assert client.post(f"{API}/trips/{trip['id']}/share", headers=other).status_code == 404
     assert client.delete(f"{API}/trips/{trip['id']}/share", headers=other).status_code == 404
     assert client.get(f"{API}/shared/not-a-real-token").status_code == 404
+
+
+def test_notes_stay_private_unless_the_owner_shares_them(client, me, world):
+    """SEC-016: a stop's note ("door code 4417") is not in the shared link or in a copy unless the owner chose."""
+    trip = generate(client, me, world)
+    day1 = trip["itinerary"][0]
+    client.post(
+        f"{API}/trips/{trip['id']}/days/{day1['id']}/items",
+        json={"type": "meal", "cost": 0, "note": "Aunt's flat, door code 4417"},
+        headers=me,
+    )
+    link = client.post(f"{API}/trips/{trip['id']}/share", headers=me).json()
+    assert link["include_notes"] is False and link["expires_at"] is None
+    shared = client.get(f"{API}/shared/{link['share_token']}").text
+    assert "4417" not in shared
+    friend = auth_header(client, f"friend-{uid()}@test.dev")
+    copy = client.post(f"{API}/shared/{link['share_token']}/copy", headers=friend).json()
+    assert "4417" not in str(copy)
+
+    again = client.post(f"{API}/trips/{trip['id']}/share", json={"include_notes": True}, headers=me).json()
+    assert again["share_token"] == link["share_token"] and again["include_notes"] is True  # same link, new setting
+    assert "4417" in client.get(f"{API}/shared/{link['share_token']}").text
+    summary = client.get(f"{API}/trips/{trip['id']}/summary", headers=me).json()
+    assert summary["share_include_notes"] is True
+
+
+def test_a_link_can_expire(client, me, world, monkeypatch):
+    from datetime import timedelta
+
+    from app.core import clock
+
+    trip = generate(client, me, world)
+    link = client.post(f"{API}/trips/{trip['id']}/share", json={"expires_in_days": 7}, headers=me).json()
+    assert link["expires_at"] is not None
+    assert client.get(f"{API}/shared/{link['share_token']}").status_code == 200
+    later = clock.now() + timedelta(days=8)
+    monkeypatch.setattr(clock, "now", lambda: later)
+    res = client.get(f"{API}/shared/{link['share_token']}")
+    assert res.status_code == 404 and "expired" in res.json()["detail"]
+    friend = auth_header(client, f"friend-{uid()}@test.dev")
+    assert client.post(f"{API}/shared/{link['share_token']}/copy", headers=friend).status_code == 404
+    assert client.post(f"{API}/trips/{trip['id']}/share", json={"expires_in_days": 400}, headers=me).status_code == 422

@@ -974,8 +974,10 @@ export interface paths {
         /**
          * Share Trip
          * @description Why: travelers plan with family and friends.
-         *     Creates a secret link token, or returns the existing one (sharing twice gives the same link).
-         *     Anyone with the link sees the trip read-only, with its latest changes.
+         *     Creates a secret link token, or returns the existing one (sharing twice gives the same link) with the new
+         *     settings. Anyone with the link sees the trip read-only, with its latest changes.
+         *     SEC-016: the stops' private notes are left out unless include_notes; expires_in_days makes the link stop
+         *     working by itself (empty = until you stop sharing).
          *     Then: the front end shows {its own address}{share_path}, which calls GET /shared/{token}.
          */
         post: operations["share_trip_api_v1_trips__trip_id__share_post"];
@@ -5398,12 +5400,36 @@ export interface components {
             /** Top Complaints */
             top_complaints: string[];
         };
+        /**
+         * ShareIn
+         * @description SEC-016: the owner's private notes stay out of the link unless they choose to include them; the link can
+         *     stop working by itself.
+         */
+        ShareIn: {
+            /**
+             * Include Notes
+             * @default false
+             */
+            include_notes: boolean;
+            /**
+             * Expires In Days
+             * @description Empty = until you stop sharing
+             */
+            expires_in_days?: number | null;
+        };
         /** ShareOut */
         ShareOut: {
             /** Share Token */
             share_token: string;
             /** Share Path */
             share_path: string;
+            /**
+             * Include Notes
+             * @default false
+             */
+            include_notes: boolean;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /**
          * SharedTripOut
@@ -5508,6 +5534,13 @@ export interface components {
             is_shared: boolean;
             /** Share Token */
             share_token: string | null;
+            /**
+             * Share Include Notes
+             * @default false
+             */
+            share_include_notes: boolean;
+            /** Share Expires At */
+            share_expires_at?: string | null;
         };
         /** SuspendOut */
         SuspendOut: {
@@ -7570,7 +7603,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ShareIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
