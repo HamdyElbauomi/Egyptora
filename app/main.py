@@ -12,6 +12,7 @@ from app.core import cache as public_cache
 from app.core.config import settings
 from app.core.deps import require_role
 from app.core.errors import CatchErrors
+from app.core.health import router as health
 from app.core.logs import RequestContext, setup_logging
 from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
@@ -110,6 +111,7 @@ ROUTERS = [
 ]
 for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)
+app.include_router(health)  # /health and /health/ready, outside /api/v1 for the load balancer (REL-001)
 
 # Public uploads only (place photos): each public folder is served on its own, so a folder that isn't listed
 # (company licences, scan photos) is never reachable here. Private files go through /api/v1/files (SEC-006).
@@ -139,11 +141,6 @@ async def clear_public_cache_after_changes(request: Request, call_next):
 
 # added last, so it runs first: the request id covers CORS answers and errors too (OBS-001)
 app.add_middleware(RequestContext)
-
-
-@app.get("/health", tags=["Health"])
-def health() -> dict:
-    return {"status": "ok", "ai_mock": settings.ai_mock}
 
 
 def _mark_files_as_binary(node) -> None:

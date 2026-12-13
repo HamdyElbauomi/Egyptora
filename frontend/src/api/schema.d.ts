@@ -523,7 +523,7 @@ export interface paths {
         /**
          * List Interests
          * @description Why: preference step 1 needs the list of interest chips.
-         *     Then: the chosen interest ids go into POST /trips/generate.
+         *     Then: the chosen interest ids go into POST /trips/generate. Cached for a minute (PERF-001).
          */
         get: operations["list_interests_api_v1_interests_get"];
         put?: never;
@@ -544,7 +544,7 @@ export interface paths {
         /**
          * List Cities
          * @description Why: preference step 4 needs the destination cards, each with how many places it has.
-         *     Then: the chosen city ids go into POST /trips/generate.
+         *     Then: the chosen city ids go into POST /trips/generate. Cached for a minute (PERF-001).
          */
         get: operations["list_cities_api_v1_cities_get"];
         put?: never;
@@ -1949,6 +1949,7 @@ export interface paths {
          *       (see landing/service.py). Null until a company has a live offer.
          *     - stats: numbers for the trust strip.
          *     Then: GET /hotels/{hotel_id}/offers for the featured room's other offers.
+         *     Cached for a minute (PERF-001): the first screen of every visit.
          */
         get: operations["landing_api_v1_landing_get"];
         put?: never;
@@ -2401,6 +2402,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description Liveness: the process is up.
+         */
+        get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description Readiness: the database answers and the schema matches this code. 503 tells the load balancer to wait.
+         */
+        get: operations["ready_health_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/sentiment": {
         parameters: {
             query?: never;
@@ -2497,23 +2538,6 @@ export interface paths {
         put?: never;
         /** NL to SQL (AI) */
         post: operations["nl2sql_route_api_v1_ai_nl2sql_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Health */
-        get: operations["health_health_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9622,6 +9646,55 @@ export interface operations {
             };
         };
     };
+    health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    ready_health_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Not ready: database down or migrations not at head */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sentiment_route_api_v1_ai_sentiment_post: {
         parameters: {
             query?: never;
@@ -9816,28 +9889,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    health_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
