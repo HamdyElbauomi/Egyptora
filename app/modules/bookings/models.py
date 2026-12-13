@@ -22,10 +22,12 @@ BOOKING_STATUSES = ("pending", "confirmed", "paid", "rejected", "cancelled", "ex
 class Booking(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "bookings"
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    # DB-004: a booking is a financial record. Deleting the traveler's account keeps it, anonymised (user_id NULL,
+    # guest details removed); a hotel or company with bookings can't be deleted.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="RESTRICT"), index=True)
     offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id", ondelete="SET NULL"), index=True)
-    hotel_id: Mapped[int] = mapped_column(ForeignKey("hotels.id", ondelete="CASCADE"), index=True)
+    hotel_id: Mapped[int] = mapped_column(ForeignKey("hotels.id", ondelete="RESTRICT"), index=True)
     trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id", ondelete="SET NULL"), index=True)
 
     check_in: Mapped[date] = mapped_column(Date)

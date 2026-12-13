@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams
 from app.modules.accounts.models import User
+from app.modules.bookings.models import Booking
 from app.modules.hotels.models import Hotel
 from app.modules.hotels.schemas import HotelCardOut, HotelIn, HotelUpdateIn, ImportOut
 from app.modules.hotels.service import (
@@ -84,11 +85,16 @@ def update_hotel(
 @router.delete("/{hotel_id}", status_code=204)
 def delete_hotel(hotel_id: int, user: User = Depends(admin), db: Session = Depends(get_db)) -> None:
     """Why: remove a closed or duplicate hotel.
-    Blocked (409) while companies still have active offers on it: pause or delete those first."""
+    Blocked (409) while companies still have active offers on it: pause or delete those first; and for good once
+    it has bookings (DB-004: they are financial records)."""
     hotel = get_hotel_or_404(db, hotel_id)
     active = active_offers_count(db, hotel_id)
     if active:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Hotel has {active} active offers; they must be paused first")
+    if db.scalar(select(Booking.id).where(Booking.hotel_id == hotel_id).limit(1)):  # DB-004: financial records
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Hotel has bookings, which are kept for accounting: it can't be deleted"
+        )
     db.delete(hotel)
     db.commit()
 
