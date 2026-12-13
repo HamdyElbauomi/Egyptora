@@ -22,6 +22,7 @@ import httpx
 
 from app.ai import usage
 from app.core.config import settings
+from app.core.logs import request_state
 
 log = logging.getLogger("egyptora.llm")
 
@@ -97,10 +98,18 @@ def _model_slots() -> threading.BoundedSemaphore:
         return _slots
 
 
+def ai_turned_off() -> bool:
+    """True inside a request from a signed-in user who turned the AI off in Account & privacy (PRIV-003)."""
+    state = request_state.get()
+    return bool(state and state.get("ai_off"))
+
+
 def _post(feature: str, path: str, body: dict, what: str) -> httpx.Response:
     """POST to the provider with the daily limit, the breaker, the concurrency cap and the retry, and count it
     in ai_usage (AI-001). Returns a 200 response or raises LLMError."""
     model = str(body.get("model") or "")
+    if ai_turned_off():  # PRIV-003: nothing of this user's goes to the provider; the feature uses its rules
+        raise LLMError("the traveler turned the AI off")
     if usage.over_daily_limit():
         usage.record(feature, model, "skipped")
         log.warning("model daily limit (%s calls) reached: answering with the rules", settings.llm_daily_limit)

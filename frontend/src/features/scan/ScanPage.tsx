@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast'
 import { formatDate } from '@/lib/format'
 import { useOptionalTrip } from '../trips/TripLayout'
 import { Camera } from './Camera'
+import { AiNote } from '@/components/ui/AiNote'
 
 /** T11 · Point the camera at a monument. A recognized photo opens the place; otherwise we say we’re not sure. */
 export function ScanPage() {
@@ -48,6 +49,7 @@ export function ScanPage() {
           <div className="rounded-[20px] border border-line-inverse p-5">
             <p className="text-sm font-medium">Works best with</p>
             <p className="mt-2 text-sm text-on-dark-muted">Daylight, the whole monument in frame, and no people in front of it.</p>
+            <AiNote what="The photo (location and camera details removed)" tone="dark" className="mt-3" />
           </div>
         </aside>
       </div>

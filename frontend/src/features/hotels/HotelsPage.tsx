@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/Toast'
 import { formatEgp, plural } from '@/lib/format'
 import { hotelPhoto } from '@/lib/photos'
 import { useOptionalTrip } from '../trips/TripLayout'
+import { AiNote } from '@/components/ui/AiNote'
 
 const EXAMPLES = ['4-star hotel in Luxor under 2,000 with breakfast', 'Hotels in Aswan with free cancellation', 'فندق رخيص في القاهرة']
 
@@ -92,6 +93,7 @@ export function HotelsPage() {
               Search
             </Button>
           </form>
+          <AiNote what="Your search" className="mt-2 pl-6" />
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
             {mode === 'search' && understood.length > 0 ? (
               <>

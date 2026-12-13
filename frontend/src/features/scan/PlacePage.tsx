@@ -11,6 +11,7 @@ import { formatEgp, formatTime } from '@/lib/format'
 import { placePhoto } from '@/lib/photos'
 import { formatDuration } from '../trips/tripMath'
 import { useOptionalTrip } from '../trips/TripLayout'
+import { AiNote } from '@/components/ui/AiNote'
 
 const QUICK_QUESTIONS = ['Who built it?', 'Why is it famous?', 'When is it open?']
 
@@ -205,6 +206,7 @@ function Ask({ place, input }: { place: PlaceDetail; input: React.RefObject<HTML
           <Icon name="send" size={16} />
         </button>
       </form>
+      <AiNote what="Your question" className="mt-2 px-2" />
       <Link to="/scan" className="mt-3 text-center text-xs text-ink-3 hover:text-ink">
         Scan another monument
       </Link>

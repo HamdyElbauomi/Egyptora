@@ -128,12 +128,15 @@ def accept_terms(body: ConsentIn, user: User = Depends(get_current_user), db: Se
 
 @router.patch("/me", response_model=UserOut)
 def update_me(body: UpdateMeIn, auth: Auth = Depends(get_auth), db: Session = Depends(get_db)) -> User:
-    """Why: users change name, language or password. A new password signs out every other device."""
+    """Why: users change name, language, password or the AI switch (PRIV-003: ai_enabled=false sends nothing of
+    theirs to the model provider; every feature answers with its rules). A new password signs out every other device."""
     user = auth.user
     if body.name is not None:
         user.name = body.name
     if body.language is not None:
         user.language = body.language
+    if body.ai_enabled is not None:
+        user.ai_enabled = body.ai_enabled
     if body.new_password is not None:
         check(LIMITS["password-change"], f"user:{user.id}")
         if not body.current_password or not verify_password(body.current_password, user.password_hash):
