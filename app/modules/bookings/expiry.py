@@ -4,12 +4,12 @@ Owner decision (2026-12-12): the company has 24 hours to answer a request, and t
 once it is confirmed. A booking can't be paid after its check-in day either. A request or an unpaid booking
 past its deadline becomes "expired": the room is free again and both sides get an email.
 
-There is no background worker yet (REL-005), so expiry happens in two ways:
+Expiry happens in two ways:
 - every request that shows or changes bookings first runs expire_overdue() (one UPDATE on the status index), and
   confirm and pay check the deadline of their own booking again after locking it, so a missed sweep can't let a
   late answer or payment through;
-- `python -m scripts.expire_bookings` does the same sweep, for a scheduler (cron, EventBridge) so the emails
-  go out on time even when nobody is using the site.
+- the job worker (python -m scripts.worker, REL-005) runs the same sweep every 15 minutes ("bookings.expire"), so
+  the emails go out on time even when nobody is using the site. `python -m scripts.expire_bookings` runs it once.
 """
 
 from datetime import datetime, time, timedelta

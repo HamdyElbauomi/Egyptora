@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = 15000  # any API query running longer is cancelled (0 = no limit)
     # PERF-001: GET /landing, /cities and /interests are kept this long per worker (0 = off); see app/core/cache.py
     public_cache_seconds: int = 60
+    # REL-005: the job worker (python -m scripts.worker) and what its periodic clean-ups keep
+    worker_poll_seconds: float = 2
+    job_retention_days: int = 14  # finished jobs are deleted after this; failed ones stay until handled
+    nl_query_retention_days: int = 90  # OBS-004 / PRIV-004: stored hotel-search questions
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False
