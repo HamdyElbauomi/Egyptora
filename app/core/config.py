@@ -84,6 +84,13 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 2
     job_retention_days: int = 14  # finished jobs are deleted after this; failed ones stay until handled
     nl_query_retention_days: int = 90  # OBS-004 / PRIV-004: stored hotel-search questions
+    # PRIV-004 (owner decision 2026-12-13; the privacy policy states them): app/core/retention.py
+    retention_chat_days: int = 365
+    retention_scan_days: int = 365  # scans the traveler allowed for training are kept
+    retention_booking_days: int = 5 * 365  # after the stay ends; payments with them
+    retention_audit_days: int = 2 * 365  # the database refuses to delete audit rows younger than 2 years
+    retention_unconfirmed_account_days: int = 30
+    retention_session_days: int = 30  # after a sign-in session expired
     # Reasoning models (like Nemotron) think before answering; for these short JSON tasks that only adds
     # latency and can use up the token budget, so it is off unless turned on.
     llm_reasoning: bool = False

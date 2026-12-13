@@ -8,7 +8,8 @@ paid booking, and what was it before?".
 - Every other successful admin or company write (POST/PUT/PATCH/DELETE under /admin or /company) gets a row
   anyway, from the AuditWrites middleware: actor, route and the id in the path, without before/after.
 - Rows are append-only: a database trigger refuses UPDATE and DELETE (only the actor id may become NULL when a
-  user account is deleted). Each row is also written as a log line ({"event": "audit"}) for CloudWatch.
+  user account is deleted, and rows older than 2 years may be deleted: the retention period, PRIV-004).
+  Each row is also written as a log line ({"event": "audit"}) for CloudWatch.
 - The admin reads them at GET /admin/audit (Admin → Activity log).
 
 Values are ids, statuses, prices and reasons the staff typed: no traveler names, emails or phone numbers.
@@ -55,6 +56,9 @@ class AuditEvent(IdMixin, Base):
 APPEND_ONLY_SQL = """
 CREATE OR REPLACE FUNCTION audit_events_append_only() RETURNS trigger AS $$
 BEGIN
+    IF TG_OP = 'DELETE' AND OLD.created_at < now() - interval '2 years' THEN
+        RETURN OLD;  -- the retention period has passed (PRIV-004)
+    END IF;
     RAISE EXCEPTION 'audit_events is append-only';
 END;
 $$ LANGUAGE plpgsql;

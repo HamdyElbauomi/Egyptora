@@ -33,8 +33,11 @@ def expire_bookings(payload: dict) -> None:
 
 @handler("cleanup.daily")
 def cleanup(payload: dict) -> None:
-    """Keeps tables from growing forever: finished jobs after JOB_RETENTION_DAYS, stored hotel-search questions
-    (they can hold personal details) after NL_QUERY_RETENTION_DAYS. Failed jobs stay for the admin."""
+    """Keeps tables from growing forever and applies the data retention periods (PRIV-004, app/core/retention.py):
+    finished jobs after JOB_RETENTION_DAYS, hotel-search questions after NL_QUERY_RETENTION_DAYS, then chats, scans,
+    old bookings and payments, the audit trail, unconfirmed accounts and ended sessions. Failed jobs stay."""
+    from app.core.retention import apply_retention
+
     now = clock.now()
     with SessionLocal() as db:
         db.execute(
@@ -42,3 +45,4 @@ def cleanup(payload: dict) -> None:
         )
         db.execute(delete(NLQuery).where(NLQuery.created_at < now - timedelta(settings.nl_query_retention_days)))
         db.commit()
+        apply_retention(db)
