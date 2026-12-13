@@ -140,6 +140,7 @@ Settings are read from environment variables or `.env`:
 | `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
 | `PUBLIC_CACHE_SECONDS` | How long each worker keeps `/landing`, `/cities` and `/interests` (also sent as `Cache-Control` for a CDN); admin and company changes clear it at once on that worker. 0 = off | `60` |
 | `LOG_LEVEL` / `LOG_FORMAT` | App logs on stdout; `auto` = JSON lines in production, readable text elsewhere (OBS-001) | `INFO` / `auto` |
+| `LLM_PRICES` | Model prices for the cost estimate on the admin's usage page, JSON `{"model id": [input, output]}` in US dollars per million tokens (OBS-003) | `{}` (no estimate) |
 | `SENTRY_DSN` / `SENTRY_RELEASE` / `SENTRY_TRACES_SAMPLE_RATE` | Error tracking, off when the DSN is empty; see docs/operations/MONITORING.md (OBS-002) | empty / empty / `0.1` |
 | `WORKER_POLL_SECONDS` | How often an idle job worker looks for work (REL-005) | `2` |
 | `JOB_RETENTION_DAYS` / `NL_QUERY_RETENTION_DAYS` | Finished jobs / stored hotel-search questions are deleted after this many days (daily clean-up job) | `14` / `90` |

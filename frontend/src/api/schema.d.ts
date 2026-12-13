@@ -1519,6 +1519,7 @@ export interface paths {
          * Model Usage
          * @description Why: the model costs money (or a free tier's daily cap). AI-001: calls, failures, calls answered by the
          *     rules without asking, and tokens, per Cairo day and feature, newest first; plus today against LLM_DAILY_LIMIT.
+         *     OBS-003: average answer time, and estimated cost for models priced in LLM_PRICES.
          *     Then: raise or lower LLM_DAILY_LIMIT, or change the model, in the server's settings.
          */
         get: operations["model_usage_api_v1_admin_ai_usage_get"];
@@ -5730,6 +5731,16 @@ export interface components {
             provider: string;
             /** Days */
             days: components["schemas"]["UsageRow"][];
+            /**
+             * Cost Today Usd
+             * @description Estimated cost today; null when no model is priced
+             */
+            cost_today_usd?: number | null;
+            /**
+             * Cost Period Usd
+             * @description Estimated cost over the days shown
+             */
+            cost_period_usd?: number | null;
         };
         /** UsageRow */
         UsageRow: {
@@ -5761,6 +5772,16 @@ export interface components {
             prompt_tokens: number;
             /** Completion Tokens */
             completion_tokens: number;
+            /**
+             * Avg Ms
+             * @description Average time of an answered call (OBS-003)
+             */
+            avg_ms?: number | null;
+            /**
+             * Cost Usd
+             * @description Estimated from LLM_PRICES; null when the model isn't priced
+             */
+            cost_usd?: number | null;
         };
         /** UserOut */
         UserOut: {

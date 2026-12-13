@@ -96,6 +96,8 @@ class UsageRow(BaseModel):
     skipped: int = Field(description="Answered by the rules without asking: breaker open, busy, or over the limit")
     prompt_tokens: int
     completion_tokens: int
+    avg_ms: int | None = Field(None, description="Average time of an answered call (OBS-003)")
+    cost_usd: float | None = Field(None, description="Estimated from LLM_PRICES; null when the model isn't priced")
 
 
 class UsageOut(BaseModel):
@@ -108,3 +110,5 @@ class UsageOut(BaseModel):
     embedding_model: str
     provider: str = Field(description="The API host the models are called through")
     days: list[UsageRow]
+    cost_today_usd: float | None = Field(None, description="Estimated cost today; null when no model is priced")
+    cost_period_usd: float | None = Field(None, description="Estimated cost over the days shown")

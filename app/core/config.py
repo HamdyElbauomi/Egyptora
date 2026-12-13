@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     # AI-001: calls that may reach the model per day, whole site (0 = no cap). Past it the rules answer until
     # midnight Cairo time. Size it to the provider's plan (a free tier allows far fewer).
     llm_daily_limit: int = 1000
+    # OBS-003: estimated model cost on the admin's usage page. JSON: {"model id": [input, output]} in US dollars
+    # per million tokens, from the provider's price list. Models not listed show no cost (free tiers).
+    llm_prices: dict[str, tuple[float, float]] = {}
     # DB-006: connections per worker process = db_pool_size + db_max_overflow (+ 2 for the hotel search's
     # read-only user). Keep workers x instances x that under the database's max_connections (README).
     db_pool_size: int = 5
