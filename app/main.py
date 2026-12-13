@@ -9,6 +9,7 @@ import app.models  # noqa: F401  (loads every table so foreign keys resolve)
 from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
 from app.ai.rag import router as knowledge_admin
 from app.core import cache as public_cache
+from app.core.audit import AuditWrites
 from app.core.config import settings
 from app.core.deps import require_role
 from app.core.errors import CatchErrors
@@ -19,6 +20,7 @@ from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
 from app.modules.ai_quality import router_admin as ai_quality_admin
+from app.modules.audit_admin import router as audit_admin
 from app.modules.bookings import router as bookings
 from app.modules.bookings import router_admin as bookings_admin
 from app.modules.bookings import router_portal as bookings_portal
@@ -61,9 +63,10 @@ app = FastAPI(
 )
 
 # Middleware order: the last one added runs first. From the outside in: RequestContext (request id, one log
-# line), the public-cache clearing, CORS, then CatchErrors right around the routes, so even a 500 carries the
-# CORS headers and the request id (REL-002).
+# line), the public-cache clearing, CORS, AuditWrites (SEC-014), then CatchErrors right around the routes, so
+# even a 500 carries the CORS headers and the request id (REL-002).
 app.add_middleware(CatchErrors)
+app.add_middleware(AuditWrites)  # SEC-014: a row for every admin/company write
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -111,6 +114,8 @@ ROUTERS = [
     knowledge_admin.router,
     # background jobs that failed for good (REL-004)
     jobs_admin.router,
+    # who did what (SEC-014)
+    audit_admin.router,
     # private files through signed links
     files.router,
 ]

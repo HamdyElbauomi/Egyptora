@@ -15,6 +15,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.audit import note_actor
 from app.core.database import get_db
 from app.core.security import decode_token
 from app.modules.accounts.models import User, UserSession
@@ -60,6 +61,7 @@ def require_role(*roles: str) -> Callable[..., User]:
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"Requires role: {', '.join(roles)}")
+        note_actor(user)  # SEC-014: admin and company writes are audited
         return user
 
     return checker

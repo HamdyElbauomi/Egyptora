@@ -5,6 +5,7 @@ from fastapi import status as http
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
@@ -49,7 +50,10 @@ def cancel_any_booking(
     booking = load_booking(db, booking_id, lock=True)
     if booking is None:
         raise HTTPException(http.HTTP_404_NOT_FOUND, f"Booking {booking_id} not found")
+    before = {"status": booking.status, "total_price": booking.total_price}
     cancel_by_staff(db, booking, body.reason, user, "admin")
+    audit(db, user, "booking.cancel", "booking", booking.id, before=before,
+          after={"status": booking.status, "reason": body.reason, "refunded": before["status"] == "paid"})  # fmt: skip
     db.commit()
     notify(db, booking, "cancelled_by_admin")
     return to_booking_out(db, booking)

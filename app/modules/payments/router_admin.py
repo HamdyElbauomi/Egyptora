@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.modules.bookings.models import Booking
@@ -67,6 +68,9 @@ def refund_again(payment_id: int, db: Session = Depends(get_db)) -> PaymentOut:
     payment = db.get(Payment, payment_id)
     if payment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Payment {payment_id} not found")
+    before = {"status": payment.status, "refund_due": True, "amount": payment.amount}
     retry_refund(db, payment)
+    audit(db, None, "payment.refund", "payment", payment.id, before=before,
+          after={"status": payment.status, "refund_due": payment.refund_due})  # fmt: skip
     db.commit()
     return to_payment_out(db, payment)

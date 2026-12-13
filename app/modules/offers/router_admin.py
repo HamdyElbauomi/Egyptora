@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
@@ -64,6 +65,7 @@ def flag_offer(
     offer = get_offer_or_404(db, offer_id)
     if offer.status == "flagged":
         raise HTTPException(status.HTTP_409_CONFLICT, "Offer is already flagged")
+    before = offer.status
     offer.status = "flagged"
     offer.flag_reason = body.reason
     db.add(
@@ -73,6 +75,15 @@ def flag_offer(
             type="price_anomaly",
             message=f'Your "{offer.room_type}" offer was hidden by Egyptora for review: {body.reason}',
         )
+    )
+    audit(
+        db,
+        user,
+        "offer.flag",
+        "offer",
+        offer.id,
+        before={"status": before},
+        after={"status": "flagged", "reason": body.reason},
     )
     db.commit()
     db.refresh(offer)
@@ -87,8 +98,11 @@ def unflag_offer(offer_id: int, user: User = Depends(admin), db: Session = Depen
     if offer.status != "flagged":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Offer is {offer.status}, not flagged")
     company_status = db.scalar(select(Company.status).where(Company.id == offer.company_id))
+    reason = offer.flag_reason
     offer.status = "active" if company_status == "approved" else "paused"
     offer.flag_reason = None
+    audit(db, user, "offer.unflag", "offer", offer.id, before={"status": "flagged", "reason": reason},
+          after={"status": offer.status})  # fmt: skip
     db.commit()
     db.refresh(offer)
     return to_admin_out(db, offer)

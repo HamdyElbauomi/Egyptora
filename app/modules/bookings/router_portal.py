@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
@@ -48,7 +49,11 @@ def confirm_booking(booking_id: int, user: User = Depends(company_role), db: Ses
     """Why: the company has the room for these dates. Only approved companies can confirm.
     Then: the traveler gets an email and can pay (POST /bookings/{id}/pay)."""
     booking = get_company_booking(db, approved_company_of(db, user), booking_id, lock=True)
+    before = booking.status
     confirm(booking)
+    audit(
+        db, user, "booking.confirm", "booking", booking.id, before={"status": before}, after={"status": booking.status}
+    )
     db.commit()
     notify(db, booking, "confirmed")
     return to_booking_out(db, booking)
@@ -61,7 +66,10 @@ def reject_booking(
     """Why: no room on these dates (or another reason the traveler should read). Works until the booking is paid.
     Then: the traveler gets an email with the reason and can book another company's offer."""
     booking = get_company_booking(db, company_of(db, user), booking_id, lock=True)
+    before = booking.status
     reject(booking, body.reason, by=user)
+    audit(db, user, "booking.reject", "booking", booking.id, before={"status": before},
+          after={"status": booking.status, "reason": body.reason})  # fmt: skip
     db.commit()
     notify(db, booking, "rejected")
     return to_booking_out(db, booking)
@@ -76,7 +84,10 @@ def cancel_paid_booking(
     gets an email with your reason. Only paid bookings, until the stay ends (unpaid ones: use reject); 502 and no
     change if the payment provider refuses the refund."""
     booking = get_company_booking(db, company_of(db, user), booking_id, lock=True)
+    before = {"status": booking.status, "total_price": booking.total_price}
     cancel_by_staff(db, booking, body.reason, user, "company")
+    audit(db, user, "booking.cancel", "booking", booking.id, before=before,
+          after={"status": booking.status, "reason": body.reason, "refunded": before["status"] == "paid"})  # fmt: skip
     db.commit()
     notify(db, booking, "cancelled_by_company")
     return to_booking_out(db, booking)

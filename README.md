@@ -257,6 +257,14 @@ Errors go to Sentry when `SENTRY_DSN` is set (API and worker), and business even
 `payment.failed`, `ai.fallback`...) are log lines CloudWatch can count. What is sent, the event list and the
 suggested alarms: [docs/operations/MONITORING.md](docs/operations/MONITORING.md).
 
+### Activity log (audit trail)
+
+Admin and company actions are recorded in `audit_events` (SEC-014): who, what, on which record, and the values
+before and after for the important ones (company approval/suspension, offer flags and price changes, booking
+decisions and staff cancellations, refunds, search SQL fixes, background job retries). Every other successful
+admin or company change gets a row too. Rows can't be changed or deleted (a database trigger refuses it). The
+admin reads them in Admin → Activity log.
+
 ### Health checks
 
 - `GET /health`: liveness, the process answers (`{"status": "ok"}`). Use it to decide whether to restart a container.

@@ -26,6 +26,7 @@ import { MyTripsPage } from '@/features/trips/MyTripsPage'
 import { ChatPage } from '@/features/chat/ChatPage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AdminShell } from '@/features/admin/AdminShell'
+import { ActivityPage } from '@/features/admin/ActivityPage'
 import { AiQualityPage } from '@/features/admin/AiQualityPage'
 import { CatalogPage } from '@/features/admin/CatalogPage'
 import { CompaniesPage } from '@/features/admin/CompaniesPage'
@@ -157,6 +158,7 @@ export default function App() {
                 <Route path="bookings" element={<AdminBookingsPage />} />
                 <Route path="ready-trips" element={<ReadyTripsPage />} />
                 <Route path="ai" element={<AiQualityPage />} />
+                <Route path="activity" element={<ActivityPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
