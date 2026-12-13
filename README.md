@@ -229,6 +229,13 @@ demo, not for real traffic. Before launch, pick models with a paid plan (or your
 - every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
   overview warns from 80% of the daily limit.
 
+### Health checks
+
+- `GET /health`: liveness, the process answers (`{"status": "ok"}`). Use it to decide whether to restart a container.
+- `GET /health/ready`: readiness, the database answers and its schema is at this code's migration head; `503` with
+  `{"database": "down" | "ok", "migrations": "not at head" | "ok"}` otherwise. Point the load balancer here, so an
+  instance with no database, or a new release whose `alembic upgrade head` hasn't run yet, gets no traffic.
+
 ### Logs and request ids
 
 Every request gets an id: the caller's `X-Request-ID` if it sends a sensible one, otherwise a new one. It comes
