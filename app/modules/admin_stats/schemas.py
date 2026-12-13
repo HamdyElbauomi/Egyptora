@@ -88,6 +88,8 @@ class NeedsAttention(BaseModel):
     refunds_due: int = Field(description="Payments owed back to travelers after a failed automatic refund (BE-010)")
     ai_calls_today: int = Field(description="Model calls today, whole site (AI-001)")
     ai_daily_limit: int = Field(description="LLM_DAILY_LIMIT; 0 = no cap. The overview warns from 80%")
+    failed_jobs: int = Field(0, description="Background jobs (emails...) that used up their retries (REL-004)")
+    late_jobs: int = Field(0, description="Jobs due 5+ minutes ago and not started: the worker isn't running (REL-005)")
 
 
 class StatsOut(BaseModel):

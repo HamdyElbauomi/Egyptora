@@ -38,6 +38,7 @@ STALE_AFTER = timedelta(minutes=10)
 
 Handler = Callable[[dict], None]
 HANDLERS: dict[str, Handler] = {}
+PRIVATE_PAYLOADS: set[str] = set()  # kinds whose payload is wiped once done (it holds personal data)
 
 
 class Job(IdMixin, CreatedAtMixin, Base):
@@ -123,6 +124,8 @@ def run_one() -> bool:
                 log.warning("job failed, will retry", extra=_about(job) | {"error": type(exc).__name__})
         else:
             job.status, job.finished_at, job.last_error = "done", clock.now(), None
+            if job.kind in PRIVATE_PAYLOADS:
+                job.payload = {}
             log.info("job done", extra=_about(job))
         db.commit()
         return True

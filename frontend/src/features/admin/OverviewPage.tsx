@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useStats, type Stats } from '@/api/admin'
+import { useFailedJobs, useJobAction } from '@/api/jobs'
+import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Icon, type IconName } from '@/components/ui/Icon'
@@ -35,6 +37,7 @@ export function OverviewPage() {
           </Button>
         }
       />
+      <FailedJobs />
       <div className="mt-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tiles.map((t) => (
           <div key={t.label} className={`${card} p-5`}>
@@ -137,7 +140,20 @@ function Destinations({ stats }: { stats: Stats }) {
 
 function Attention({ stats }: { stats: Stats }) {
   const n = stats.needs_attention
-  const items: { count: number; icon: IconName; title: string; text: string; to: string }[] = [
+  const items: { count: number; icon: IconName; title: string; text: string; to?: string }[] = [
+    {
+      count: n.late_jobs,
+      icon: 'clock',
+      title: `${plural(n.late_jobs, 'background job')} waiting 5+ minutes`,
+      text: 'The job worker isn’t running: emails and booking expiry are on hold',
+    },
+    {
+      count: n.failed_jobs,
+      icon: 'alert',
+      title: `${plural(n.failed_jobs, 'background job')} failed`,
+      text: 'Emails the mail server kept refusing: retry or dismiss them above',
+      to: '#failed-jobs',
+    },
     {
       count: n.pending_companies,
       icon: 'briefcase',
@@ -212,16 +228,69 @@ function Attention({ stats }: { stats: Stats }) {
                 <p className="font-bold">{i.title}</p>
                 <p className="text-sm text-ink-3">{i.text}</p>
               </div>
-              <Link
-                to={i.to}
-                className="shrink-0 rounded-[10px] border-[1.5px] border-line-strong bg-card px-3.5 py-2 text-sm font-bold hover:border-line-muted"
-              >
-                Review
-              </Link>
+              {i.to?.startsWith('#') ? (
+                <a href={i.to} className={reviewLink}>
+                  Review
+                </a>
+              ) : (
+                i.to && (
+                  <Link to={i.to} className={reviewLink}>
+                    Review
+                  </Link>
+                )
+              )}
             </li>
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+const reviewLink = 'shrink-0 rounded-[10px] border-[1.5px] border-line-strong bg-card px-3.5 py-2 text-sm font-bold hover:border-line-muted'
+
+/** REL-004: emails (and other background jobs) that used up their retries. Shown only when there are some. */
+function FailedJobs() {
+  const failed = useFailedJobs()
+  const act = useJobAction()
+  const toast = useToast()
+  if (!failed.data || failed.data.length === 0) return null
+  return (
+    <section id="failed-jobs" className="mt-6 rounded-[20px] border border-terracotta/40 bg-terracotta-soft p-5">
+      <h2 className="font-bold text-terracotta-strong">{plural(failed.data.length, 'background job')} failed</h2>
+      <p className="mt-1 text-sm text-ink-2">
+        These were retried for about 45 minutes and still failed. Retry once the cause is fixed (the mail server works again), or dismiss them.
+      </p>
+      <ul className="mt-4 space-y-2">
+        {failed.data.map((job) => (
+          <li key={job.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium break-words">{job.what}</p>
+              <p className="text-xs break-words text-ink-3">
+                {job.failed_at && `${formatDate(job.failed_at.slice(0, 10))} · `}
+                {job.last_error}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              loading={act.isPending && act.variables?.id === job.id && act.variables.action === 'retry'}
+              onClick={() =>
+                act.mutate({ id: job.id, action: 'retry' }, { onSuccess: () => toast('Queued again'), onError: (err) => toast(err.message, 'error') })
+              }
+            >
+              Retry
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={act.isPending && act.variables?.id === job.id && act.variables.action === 'dismiss'}
+              onClick={() => act.mutate({ id: job.id, action: 'dismiss' }, { onError: (err) => toast(err.message, 'error') })}
+            >
+              Dismiss
+            </Button>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

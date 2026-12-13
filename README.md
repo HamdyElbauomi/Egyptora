@@ -244,6 +244,11 @@ and stored search questions) and work queued by the API. A failing job is retrie
 (30 s, 2 min, 8 min...) and, after its last attempt, kept as `failed` with its error. On SIGTERM or Ctrl+C it
 finishes the job in hand and stops. New jobs are added in `app/jobs.py`.
 
+With `SMTP_HOST` set, emails go through this queue: a request only adds an `email.send` job, so it never waits
+for the mail server. An email that still fails after its retries (about 45 minutes) shows on the admin overview,
+where it can be retried or dismissed. Without the worker running, emails wait in the queue (the overview warns
+after 5 minutes).
+
 ### Health checks
 
 - `GET /health`: liveness, the process answers (`{"status": "ok"}`). Use it to decide whether to restart a container.

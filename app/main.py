@@ -29,6 +29,7 @@ from app.modules.companies import router_public as companies_public
 from app.modules.files import router as files
 from app.modules.hotels import router as hotels
 from app.modules.hotels import router_admin as hotels_admin
+from app.modules.jobs_admin import router as jobs_admin
 from app.modules.landing import router_admin as landing_admin
 from app.modules.landing import router_public as landing_public
 from app.modules.offers import router_admin as offers_admin
@@ -106,6 +107,8 @@ ROUTERS = [
     payments_admin.router,
     # AI knowledge (retrieval index)
     knowledge_admin.router,
+    # background jobs that failed for good (REL-004)
+    jobs_admin.router,
     # private files through signed links
     files.router,
 ]

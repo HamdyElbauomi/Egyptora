@@ -13,6 +13,7 @@ from app.core import clock
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.jobs import Job
 from app.modules.accounts.models import User
 from app.modules.admin_stats.schemas import (
     AIStats,
@@ -193,5 +194,9 @@ def stats(user: User = Depends(require_role("admin")), db: Session = Depends(get
             refunds_due=count(db, select(Payment.id).where(Payment.refund_due.is_(True))),
             ai_calls_today=calls_today(),
             ai_daily_limit=settings.llm_daily_limit,
+            failed_jobs=count(db, select(Job.id).where(Job.status == "failed")),
+            late_jobs=count(
+                db, select(Job.id).where(Job.status == "queued", Job.run_at < datetime.now(UTC) - timedelta(minutes=5))
+            ),
         ),
     )

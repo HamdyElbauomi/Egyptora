@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from sqlalchemy import delete
 
+import app.core.mailer  # noqa: F401  ("email.send")
 from app.core import clock
 from app.core.config import settings
 from app.core.database import SessionLocal
