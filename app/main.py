@@ -11,6 +11,7 @@ from app.ai.rag import router as knowledge_admin
 from app.core import cache as public_cache
 from app.core.config import settings
 from app.core.deps import require_role
+from app.core.errors import CatchErrors
 from app.core.logs import RequestContext, setup_logging
 from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
 from app.modules.accounts import router as accounts
@@ -55,6 +56,10 @@ app = FastAPI(
     **HIDE_DOCS,
 )
 
+# Middleware order: the last one added runs first. From the outside in: RequestContext (request id, one log
+# line), the public-cache clearing, CORS, then CatchErrors right around the routes, so even a 500 carries the
+# CORS headers and the request id (REL-002).
+app.add_middleware(CatchErrors)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -63,8 +68,6 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Request-ID"],
 )
-# added last, so it runs first: the request id covers CORS answers and errors too (OBS-001)
-app.add_middleware(RequestContext)
 
 ROUTERS = [
     # Person 1
@@ -132,6 +135,10 @@ async def clear_public_cache_after_changes(request: Request, call_next):
         if path.startswith((f"{API_PREFIX}/admin", f"{API_PREFIX}/company")):
             public_cache.clear()
     return response
+
+
+# added last, so it runs first: the request id covers CORS answers and errors too (OBS-001)
+app.add_middleware(RequestContext)
 
 
 @app.get("/health", tags=["Health"])
