@@ -1,6 +1,6 @@
 # 02 — Backend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: `app/` (FastAPI 0.165, SQLAlchemy 2.1, Pydantic 2), 113 routes across accounts, catalog, places, trips, chat, sharing, companies, offers, hotels, bookings, payments, landing, admin stats, AI quality and RAG.
 
@@ -14,24 +14,24 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 3 | 4 | 3 | 0 | 10 | 4 | 1 | 3 |
+| 0 | 3 | 4 | 3 | 0 | 10 | 4 | 8 | 0 |
 
-**Category score after Phase 1: 70 / 100** (baseline 66). Over-long input is a 422 everywhere, enforced by a schema-wide test (BE-001). Blocking calls, races and idempotency remain.
+**Category score after Phase 5: 84 / 100** (baseline 66). Over-long input is a 422 (BE-001); blocking work runs in threads (BE-002); booking transitions lock their rows and repeated requests return the first result (BE-003, BE-004); Paymob callbacks check amount and currency (BE-008, BE-009); failed refunds reach the admin (BE-010); emails are queued, never sent inside a request (BE-005). Every Backend blocker is resolved; the remaining Medium/Low items are open.
 
 Baseline evidence: 125 passing tests, Pydantic validation on most inputs, ownership checks on bookings/payments, role taken from the DB not the token. Loses points for 500s on over-long input (BE-001), blocking calls in async handlers (BE-002), unprotected state transitions (BE-003) and no idempotency (BE-004).
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
 | BE-001 | Unbounded inputs reach length-limited columns or bcrypt, producing HTTP 500 | High | Yes | Confirmed | Small | Resolved (#34) |
-| BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | Open |
-| BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | Open |
-| BE-004 | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | Open |
-| BE-005 | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | Open |
+| BE-002 | Blocking calls inside async endpoints stall the whole worker | High | Yes | Confirmed | Small | Resolved (#58) |
+| BE-003 | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | Resolved (#48) |
+| BE-004 | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | Resolved (#49) |
+| BE-005 | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | Resolved (#71) |
 | BE-006 | Registration race returns 500 instead of 409 | Low | No | Potential risk | Small | Open |
 | BE-007 | Uploaded file written before the database commit (orphans) | Low | No | Confirmed | Small | Open |
-| BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | Open |
-| BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | Open |
-| BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | Open |
+| BE-008 | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | Resolved (#47) |
+| BE-009 | Paymob integration not verified against Paymob (only a mocked API) | High | Yes | Could not verify | Medium | Resolved (#47) |
+| BE-010 | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | Resolved (#52) |
 
 ## Findings
 
@@ -174,7 +174,7 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 | Category | Backend |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#71) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | REL-004 |
@@ -190,6 +190,14 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Recommended fix:** Use an outbox table + worker, or SQS + Lambda/SES (see AWS-006).
 - **Acceptance criteria:** Booking endpoints respond without waiting for SMTP; failed emails are retried.
 - **Verification method:** Tests with a failing mail transport.
+
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #71
+- **What changed:** With SMTP_HOST set, send_email() only inserts an `email.send` job; the worker sends it (REL-004). Queueing never breaks the request: if the database itself is down it logs an error and the request still succeeds. Development without SMTP still prints emails to the console.
+- **Verification:** tests/test_email_queue.py: with a mail server that takes 3 s, a booking answers in under 2 s with no SMTP connection; the two emails are queued and the worker sends them. Integration run: 0 emails sent inside requests; 4 queued.
+- **Remaining risk:** None found.
+
 
 ### BE-006 — Registration race returns 500 instead of 409
 
@@ -339,4 +347,4 @@ Baseline evidence: 125 passing tests, Pydantic validation on most inputs, owners
 - **Pull request(s):** #52
 - **What changed:** When money arrives for a closed booking and the automatic refund fails, the payment is marked refund_due (migration 0013) and an ERROR is logged with ids only. The admin overview counts them, the admin bookings page lists them with a Retry refund button (POST /admin/payments/{id}/refund; 502 and still listed if the provider refuses again).
 - **Verification:** tests/test_refunds_due.py (listed and logged without personal data, retry until it works then 409, roles, a working refund lists nothing). Integration run: list empty and overview count 0 after the normal flows.
-- **Remaining risk:** Alerting outside the app (email, pager) comes with OBS-002.
+- **Remaining risk:** Alerting outside the app (email, pager) comes with OBS-002. *Phase 5: a failed refund now writes a `refund.failed` event and an ERROR line (Sentry when configured); the CloudWatch alarm is set up in Phase 8 (#72).*

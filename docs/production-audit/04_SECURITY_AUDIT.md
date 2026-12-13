@@ -1,6 +1,6 @@
 # 04 — Security Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: authentication, authorisation, input validation, uploads, payments, AI endpoints, configuration, dependencies. Only safe, local, non-destructive probes were run.
 
@@ -15,9 +15,9 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 2 | 5 | 5 | 5 | 0 | 17 | 8 | 4 | 4 |
+| 2 | 5 | 5 | 5 | 0 | 17 | 8 | 13 | 0 |
 
-**Category score after Phase 1: 48 / 100** (baseline 28). Both Critical issues and two High issues fixed and verified together (SEC-001, SEC-002, SEC-003, SEC-010). Still High: SEC-004 SQL-guard bypass, SEC-005 no rate limits, SEC-006 public private documents.
+**Category score after Phase 5: 76 / 100** (baseline 28). All eight Security release blockers are fixed and verified (Phases 1–2), plus revocable sessions (SEC-007), no enumeration by timing (SEC-012), validated company links (SEC-015), hidden API docs (SEC-017) and an append-only audit trail of admin and company actions (SEC-014). Still open, none blocking: security headers (SEC-009), upload content checks (SEC-011) and the other Medium/Low items.
 
 Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload names, role re-read from DB, 0 known vulnerable dependencies (pip-audit, npm audit). Two Critical issues (fake payments SEC-001, default JWT secret SEC-002) and five High issues (public AI routes, SQL-guard bypass, no rate limits, public private documents, seeded admin).
 
@@ -26,20 +26,20 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | SEC-001 | Fake payment provider is the default and the silent fallback | Critical | Yes | Confirmed | Small | Resolved (#30) |
 | SEC-002 | No production settings validation: default JWT secret, AI mock, exposed AI routes | Critical | Yes | Confirmed | Small | Resolved (#29) |
 | SEC-003 | Internal AI endpoints are public and unauthenticated | High | Yes | Confirmed | Small | Resolved (#33) |
-| SEC-004 | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | Open |
-| SEC-005 | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | Open |
-| SEC-006 | Company license documents and traveler scan photos are publicly readable | High | Yes | Confirmed | Medium | Open |
-| SEC-007 | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Confirmed | Medium | Open |
+| SEC-004 | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | Resolved (#37) |
+| SEC-005 | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | Resolved (#39) |
+| SEC-006 | Company license documents and traveler scan photos are publicly readable | High | Yes | Confirmed | Medium | Resolved (#38) |
+| SEC-007 | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Confirmed | Medium | Resolved (#42) |
 | SEC-008 | Tokens stored in localStorage with no Content-Security-Policy | Medium | No | Confirmed | Medium | Open |
 | SEC-009 | No security headers (HSTS, CSP, X-Content-Type-Options, frame protection) | Medium | No | Confirmed | Small | Open |
 | SEC-010 | Seed script creates an admin with a published password; no safe first-admin bootstrap | High | Yes | Confirmed | Small | Resolved (#31, #32) |
 | SEC-011 | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | Open |
-| SEC-012 | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | Open |
-| SEC-013 | No email verification and no password reset | Medium | Yes | Confirmed | Medium | Open |
-| SEC-014 | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | Open |
-| SEC-015 | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | Open |
+| SEC-012 | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | Resolved (#45) |
+| SEC-013 | No email verification and no password reset | Medium | Yes | Confirmed | Medium | Resolved (#41) |
+| SEC-014 | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | Resolved (#74) |
+| SEC-015 | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | Resolved (#44) |
 | SEC-016 | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | Open |
-| SEC-017 | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | Open |
+| SEC-017 | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | Resolved (#43) |
 
 ## Findings
 
@@ -441,7 +441,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Pull request(s):** #41
 - **What changed:** Sign-up sends an email confirmation link; a traveler must confirm before booking and the admin can approve a company only once its email is confirmed. Forgot-password sends a reset link (30 minutes, single use, at most 3 per address per hour) and answers the same for every email. Links are random tokens stored as hashes, used once. Production requires SMTP_HOST; emails are never logged there.
 - **Verification:** tests/test_email_links.py; integration run: new traveler `email_verified = False`, forgot-password 202 for known and unknown emails, no link or email body in the API log.
-- **Remaining risk:** SMTP settings must be filled on the server before launch (Amazon SES or another SMTP service). Emails are not retried if the mail server is down (REL-004).
+- **Remaining risk:** SMTP settings must be filled on the server before launch (Amazon SES or another SMTP service). Emails are not retried if the mail server is down (REL-004). *Phase 5: emails are queued and retried, failures listed for the admin (#71).*
 
 
 ### SEC-014 — No audit trail for admin and company actions
@@ -452,7 +452,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#74) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | OBS-001 |
@@ -468,6 +468,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Recommended fix:** Add an `audit_events` table written by a small helper in the routers listed; ship to CloudWatch too.
 - **Acceptance criteria:** Each listed action produces an audit row with actor, target, before/after.
 - **Verification method:** API tests asserting the audit rows.
+
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #74
+- **What changed:** app/core/audit.py: `audit_events` (migration 0021) with actor id and role, action, target, before/after and request id, written in the same transaction as the change and also as a log line. Detailed rows for company approve/reject/suspend, offer flag/unflag and price changes, booking confirm/reject/cancel (company and admin), refund retry, search SQL fixes and background job retry/dismiss; every other successful admin or company write gets a row from a middleware (actor, route, id). A trigger refuses UPDATE and DELETE (only the actor id may become NULL when a user is deleted). GET /admin/audit and Admin → Activity log.
+- **Verification:** tests/test_audit.py (approval and suspension, price change, flag and unflag, booking confirm, reject and admin cancel of a paid booking, generic rows, nothing for failed or traveler requests, UPDATE/DELETE refused, the admin list, filters and 403). Integration run: rows for the staff actions on both servers; DELETE refused (append-only).
+- **Remaining risk:** Rows are kept forever; include them in the retention policy (PRIV-004).
+
 
 ### SEC-015 — Company sign-up form fields not validated (website, phone)
 

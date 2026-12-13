@@ -1,6 +1,6 @@
 # 14 — Privacy & Compliance Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: personal data collected (names, emails, phones, company licences, photos, chat text, search questions, bookings, payments), third parties, user rights, retention. This is a technical review, not legal advice; a lawyer should review the policies.
 
@@ -122,6 +122,13 @@ Scope: personal data collected (names, emails, phones, company licences, photos,
 - **Recommended fix:** Define retention; implement jobs (REL-005).
 - **Acceptance criteria:** Jobs delete/anonymise on schedule.
 - **Verification method:** Job tests.
+
+#### Phase 5 progress (2026-12-13, main 617befa) — still open
+
+- **Pull request(s):** #70
+- **What changed:** A daily clean-up job deletes stored hotel-search questions after NL_QUERY_RETENTION_DAYS (90) and finished background jobs after JOB_RETENTION_DAYS (14). Emails are wiped from the queue once sent (#71).
+- **Why still open:** retention for accounts, bookings, chats, files and the audit trail is not defined yet (Phase 6).
+
 
 ### PRIV-005 — Scan photos kept with EXIF metadata and reused for training without consent
 

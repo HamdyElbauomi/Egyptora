@@ -1,8 +1,8 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
-95 issues, 36 release blockers. After Phase 4: 36 resolved, 59 open, 18 open release blockers (after Phase 3: 27 resolved, 21 open release blockers; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 5: 45 resolved, 50 open, 16 open release blockers (after Phase 4: 36 resolved, 18 open release blockers; after Phase 3: 27, 21; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. OBS-002 is done in the app (#72); it closes when its alarm fires in staging (Phase 8). AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
@@ -23,8 +23,8 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Resolved (#35) |
 | DB-005 | Database | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | AWS-002 | Open |
 | DEV-001 | DevOps / CI-CD | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | CQ-002 | Open |
-| OBS-001 | Observability | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | None | Open |
-| OBS-002 | Observability | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium | OBS-001 | Open |
+| OBS-001 | Observability | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | None | Resolved (#66, #75) |
+| OBS-002 | Observability | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium | OBS-001 | Open (app side in #72; staging alarm drill in Phase 8) |
 | PERF-002 | Performance & Scalability | Model calls hold threadpool threads for up to 25 s | High | Yes | Confirmed | Medium | BE-002, AI-002 | Resolved (#57) |
 | PRIV-001 | Privacy & Compliance | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium | None | Open |
 | PRIV-002 | Privacy & Compliance | No account deletion or data export | High | Yes | Confirmed | Medium | DB-004 | Open |
@@ -42,7 +42,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | BL-002 | Business Logic | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | REL-005 | Resolved (#50, #51) |
 | DEV-004 | DevOps / CI-CD | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | SEC-002 | Open |
 | QA-001 | Testing | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium | None | Open |
-| REL-001 | Reliability | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | None | Open |
+| REL-001 | Reliability | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | None | Resolved (#68) |
 | SEC-013 | Security | No email verification and no password reset | Medium | Yes | Confirmed | Medium | REL-004 | Resolved (#41) |
 | AI-002 | AI / ML | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small | PERF-002 | Resolved (#55) |
 | AI-003 | AI / ML | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | SEC-004 | Resolved (#60) |
@@ -50,7 +50,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AI-006 | AI / ML | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | None | Resolved (#56) |
 | BE-003 | Backend | Booking status changes are not protected against concurrent updates | Medium | No | Potential risk | Medium | None | Resolved (#48) |
 | BE-004 | Backend | No idempotency for booking creation and payment start | Medium | No | Confirmed | Small | None | Resolved (#49) |
-| BE-005 | Backend | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | REL-004 | Open |
+| BE-005 | Backend | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | REL-004 | Resolved (#71) |
 | BL-003 | Business Logic | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | SEC-014 | Resolved (#51) |
 | BL-004 | Business Logic | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | None | Resolved (#53) |
 | CQ-002 | Code Quality | Dependencies are unpinned | Medium | No | Confirmed | Small | DEV-001 | Open |
@@ -61,8 +61,8 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | DEV-003 | DevOps / CI-CD | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small | DEV-002 | Open |
 | FE-001 | Frontend | Text colour contrast below WCAG AA on several screens | Medium | No | Confirmed | Small | None | Open |
 | FE-002 | Frontend | English-only interface for an Egyptian/Arabic audience | Medium | No | Confirmed | Large | None | Open |
-| OBS-003 | Observability | AI usage and cost are not recorded | Medium | No | Confirmed | Small | AI-001 | Open |
-| OBS-004 | Observability | Personal data in logs | Medium | No | Confirmed | Small | PRIV-001 | Open |
+| OBS-003 | Observability | AI usage and cost are not recorded | Medium | No | Confirmed | Small | AI-001 | Resolved (#73) |
+| OBS-004 | Observability | Personal data in logs | Medium | No | Confirmed | Small | PRIV-001 | Resolved (#69, #75) |
 | PERF-001 | Performance & Scalability | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Confirmed | Medium | QA-004 | Open (partly addressed in #64; staging load test in Phase 8) |
 | PERF-003 | Performance & Scalability | N+1 query patterns on list endpoints | Medium | No | Confirmed | Small | None | Resolved (#63) |
 | PERF-005 | Performance & Scalability | No capacity model for 1,000–10,000 concurrent users | Medium | No | Potential risk | Medium | QA-004 | Open |
@@ -70,13 +70,13 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | PRIV-005 | Privacy & Compliance | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Confirmed | Small | SEC-011 | Open |
 | QA-002 | Testing | Security behaviour is largely untested | Medium | No | Confirmed | Medium | SEC-* | Open |
 | QA-004 | Testing | No load or performance tests | Medium | No | Confirmed | Medium | PERF-005 | Open |
-| REL-002 | Reliability | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | OBS-001 | Open |
-| REL-004 | Reliability | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | BE-005 | Open |
-| REL-005 | Reliability | No background job runner | Medium | No | Confirmed | Medium | None | Open |
+| REL-002 | Reliability | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | OBS-001 | Resolved (#67) |
+| REL-004 | Reliability | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | BE-005 | Resolved (#71) |
+| REL-005 | Reliability | No background job runner | Medium | No | Confirmed | Medium | None | Resolved (#70) |
 | SEC-007 | Security | Access and refresh tokens cannot be revoked; password change keeps old sessions alive | Medium | No | Confirmed | Medium | None | Resolved (#42) |
 | SEC-008 | Security | Tokens stored in localStorage with no Content-Security-Policy | Medium | No | Confirmed | Medium | SEC-007, SEC-009 | Open |
 | SEC-009 | Security | No security headers (HSTS, CSP, X-Content-Type-Options, frame protection) | Medium | No | Confirmed | Small | AWS-003 | Open |
-| SEC-014 | Security | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | OBS-001 | Open |
+| SEC-014 | Security | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | OBS-001 | Resolved (#74) |
 | AI-005 | AI / ML | Monument recognition confidence is self-reported by the model | Low | No | Confirmed | Medium | AI-004 | Open |
 | AI-007 | AI / ML | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium | None | Open |
 | BE-006 | Backend | Registration race returns 500 instead of 409 | Low | No | Potential risk | Small | None | Open |

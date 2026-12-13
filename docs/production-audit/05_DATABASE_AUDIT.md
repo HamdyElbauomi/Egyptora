@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 
@@ -13,7 +13,7 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 2 | 3 | 1 | 0 | 6 | 2 | 1 | 1 |
+| 0 | 2 | 3 | 1 | 0 | 6 | 2 | 3 | 1 |
 
 **Category score after Phase 1: 64 / 100** (baseline 58). The test suite can no longer drop a non-test database (DB-001). Backups, indexes and constraints remain.
 
@@ -22,11 +22,11 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
 | DB-001 | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | Resolved (#35) |
-| DB-002 | Foreign keys without indexes | Medium | No | Confirmed | Small | Open |
+| DB-002 | Foreign keys without indexes | Medium | No | Confirmed | Small | Resolved (#61) |
 | DB-003 | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | Open |
 | DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | Open |
 | DB-005 | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | Open |
-| DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | Open |
+| DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | Resolved (#62) |
 
 ## Findings
 

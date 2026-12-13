@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -80,20 +80,22 @@ Verified together in 24_PHASE4_COMPLETION_REPORT.md. PERF-001 is partly addresse
 
 ## Phase 5 — Observability and reliability
 
-See and recover from failures in production. 10 issues, 3 release blockers. **Status: Not started** (0 of 10 resolved).
+See and recover from failures in production. 10 issues, 3 release blockers. **Status: Complete in the app** (9 of 10 resolved; 2 of 3 release blockers resolved).
+
+Verified together in 25_PHASE5_COMPLETION_REPORT.md. OBS-002 is built in the app (#72: Sentry behind SENTRY_DSN, business events, the alarm list); its acceptance criterion is an alarm firing in staging, so it moves to the Phase 8 gates with AWS-008. Owner decisions: Sentry + CloudWatch; a jobs table in Postgres + a worker.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | OBS-001 | Logging is not configured; no structured logs or request ids | High | Yes | Small | None | Open |
-| 2 | OBS-002 | No error tracking, metrics or alerting | High | Yes | Medium | OBS-001 | Open |
-| 3 | REL-001 | Health check does not check the database or dependencies | Medium | Yes | Small | None | Open |
-| 4 | REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Small | OBS-001 | Open |
-| 5 | REL-005 | No background job runner | Medium | No | Medium | None | Open |
-| 6 | REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Medium | BE-005 | Open |
-| 7 | BE-005 | Emails are sent synchronously inside the request | Medium | No | Medium | REL-004 | Open |
-| 8 | OBS-003 | AI usage and cost are not recorded | Medium | No | Small | AI-001 | Open |
-| 9 | OBS-004 | Personal data in logs | Medium | No | Small | PRIV-001 | Open |
-| 10 | SEC-014 | No audit trail for admin and company actions | Medium | No | Medium | OBS-001 | Open |
+| 1 | OBS-001 | Logging is not configured; no structured logs or request ids | High | Yes | Small | None | Resolved (#66, #75) |
+| 2 | OBS-002 | No error tracking, metrics or alerting | High | Yes | Medium | OBS-001 | Open (app side in #72; staging alarm drill in Phase 8) |
+| 3 | REL-001 | Health check does not check the database or dependencies | Medium | Yes | Small | None | Resolved (#68) |
+| 4 | REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Small | OBS-001 | Resolved (#67) |
+| 5 | REL-005 | No background job runner | Medium | No | Medium | None | Resolved (#70) |
+| 6 | REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Medium | BE-005 | Resolved (#71) |
+| 7 | BE-005 | Emails are sent synchronously inside the request | Medium | No | Medium | REL-004 | Resolved (#71) |
+| 8 | OBS-003 | AI usage and cost are not recorded | Medium | No | Small | AI-001 | Resolved (#73) |
+| 9 | OBS-004 | Personal data in logs | Medium | No | Small | PRIV-001 | Resolved (#69, #75) |
+| 10 | SEC-014 | No audit trail for admin and company actions | Medium | No | Medium | OBS-001 | Resolved (#74) |
 
 ## Phase 6 — Privacy and legal
 

@@ -1,8 +1,10 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
+
+Phase 5 re-audit (2026-12-13, main 617befa): 4 scenarios re-tested (SC-046, SC-047, SC-048, SC-062); the first three now pass, SC-062 stays blocked until real email (SES) is set up.
 
 Phase 4 re-audit (2026-12-13, main 93856ce): 4 scenarios re-tested (SC-025, SC-027, SC-056, SC-060); SC-025 and SC-027 now pass, SC-060 still fails locally (sign-in is slow by design; re-test on staging).
 
@@ -12,7 +14,7 @@ Phase 2 re-audit (2026-12-12, main 262f7fa): 11 scenarios re-tested (SC-005 to S
 
 Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 71 scenarios — Pass 54, Fail 10, Not Tested 3, Blocked 4.
+Totals: 71 scenarios — Pass 57, Fail 7, Not Tested 3, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -61,9 +63,9 @@ Totals: 71 scenarios — Pass 54, Fail 10, Not Tested 3, Blocked 4.
 | SC-043 | Company | Register with a 41-character phone | 422 | 422; no file left on disk (#34) | Pass | SEC-015, BE-007 |
 | SC-044 | Company | Pending company cannot publish offers | 403 | 403 (tests) | Pass | — |
 | SC-045 | Admin | Non-admin calls /admin/stats | 403 | 403 (tests) | Pass | — |
-| SC-046 | Admin | Approve/suspend company leaves audit record | Audit row | Only approved_by/at | Fail | SEC-014 |
-| SC-047 | Health | GET /health with the database stopped | 503 on readiness | Code review: 200 always | Fail | REL-001 |
-| SC-048 | Logging | App INFO logs appear in output | Structured log lines | No logging configured | Fail | OBS-001 |
+| SC-046 | Admin | Approve/suspend company leaves audit record | Audit row | Rows with actor and before/after (re-test after #74; tests/test_audit.py, integration run) | Pass | SEC-014 |
+| SC-047 | Health | GET /health with the database stopped | 503 on readiness | /health 200, /health/ready 503 `database: down` (re-test after #68, integration run) | Pass | REL-001 |
+| SC-048 | Logging | App INFO logs appear in output | Structured log lines | JSON lines with request ids in production settings (re-test after #66, integration run) | Pass | OBS-001 |
 | SC-049 | Tests | Run pytest with DATABASE_URL pointing at a real DB | Refuses, data untouched | Refused before connecting; an exported DATABASE_URL is ignored (#35) | Pass | DB-001 |
 | SC-050 | Privacy | Delete my account | Account and data removed | No endpoint | Fail | PRIV-002 |
 | SC-051 | Privacy | Find privacy policy and terms | Linked pages | Not present | Fail | PRIV-001 |
@@ -77,7 +79,7 @@ Totals: 71 scenarios — Pass 54, Fail 10, Not Tested 3, Blocked 4.
 | SC-059 | Load | 10,000 concurrent users | Autoscaling holds SLO | Not measured; architecture changes needed first | Not Tested | PERF-005 |
 | SC-060 | Load | Burst of 10 concurrent logins | p95 < 1 s | p95 1.3 s at 10 concurrent on a 2 vCPU machine (local, #64); bcrypt cost 12 by design, ~4 sign-ins/s per core: re-test on staging hardware | Fail | PERF-001 |
 | SC-061 | AI | Real model quality (search, chat, Q&A, scan) | Meets target accuracy | No model key during the audit | Blocked | AI-004 |
-| SC-062 | Email | Booking emails through real SMTP/SES | Delivered | No SMTP configured; emails only logged | Blocked | AWS-006, REL-004 |
+| SC-062 | Email | Booking emails through real SMTP/SES | Delivered | Queued and retried by the worker against a closed SMTP port, then listed for the admin (#71); real SES delivery not tried | Blocked | AWS-006 |
 | SC-063 | Backup | Restore the database from backup | Restored within RTO | No backup setup | Blocked | DB-005 |
 | SC-064 | Payments | Start production with one Paymob key missing | Startup refused, key named | Refused: "missing: PAYMOB_HMAC_SECRET" (integration run) | Pass | SEC-001 |
 | SC-065 | Payments | Production with fake payments and no DEMO_MODE | Startup refused | Refused (integration run) | Pass | SEC-001 |

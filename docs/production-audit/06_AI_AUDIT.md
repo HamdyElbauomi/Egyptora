@@ -1,6 +1,6 @@
 # 06 — AI / ML Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: `app/ai/` (planner, chat agent, hotel search NL→SQL, place Q&A, monument recognition, sentiment, RAG), `app/modules/ai_quality`, model configuration. No model key was available during this audit, so model behaviour was not exercised live (see 19_AUDIT_COVERAGE.md).
 
@@ -13,7 +13,7 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 2 | 4 | 2 | 0 | 8 | 2 | 1 | 1 |
+| 0 | 2 | 4 | 2 | 0 | 8 | 2 | 5 | 0 |
 
 **Category score after Phase 1: 52 / 100** (baseline 48). AI-008 fixed: planning and sentiment work under production settings from real input, scans say "not sure" instead of inventing, fallbacks are logged. Still open: cost control, retries, evaluation set, SQL-guard bypass (SEC-004).
 
@@ -21,12 +21,12 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Confirmed | Medium | Open |
-| AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small | Open |
-| AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | Open |
+| AI-001 | No cost control or per-user quota for model calls; free-tier model in production config | High | Yes | Confirmed | Medium | Resolved (#59) |
+| AI-002 | Model calls have no retry, backoff or circuit breaker | Medium | No | Confirmed | Small | Resolved (#55) |
+| AI-003 | Prompt injection can steer AI-written SQL and chat proposals | Medium | No | Potential risk | Medium | Resolved (#60) |
 | AI-004 | No evaluation set for AI quality (search, chat, Q&A, recognition, RAG) | Medium | No | Confirmed | Medium | Open |
 | AI-005 | Monument recognition confidence is self-reported by the model | Low | No | Confirmed | Medium | Open |
-| AI-006 | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | Open |
+| AI-006 | RAG index refresh runs on the request path | Medium | No | Confirmed | Small | Resolved (#56) |
 | AI-007 | Vector search is a full scan in Python with JSON vectors | Low | No | Confirmed | Medium | Open |
 | AI-008 | With production AI settings, trip planning and review analysis return 500 | High | Yes | Confirmed | Small | Resolved (#36) |
 
@@ -62,7 +62,7 @@ Baseline evidence: Every AI feature falls back to rules, model output is validat
 - **Pull request(s):** #59
 - **What changed:** Every model call is counted in ai_usage (migration 0017) per Cairo day, feature and model: answered, failed, skipped (breaker, busy, over the limit) and tokens. LLM_DAILY_LIMIT (1000; 0 = no cap) caps calls reaching the provider for the whole site; past it every feature answers from its rules until midnight. GET /admin/ai/usage and a "Model usage" tab; the overview warns from 80%. Per-user daily quotas came with SEC-005. The README explains that the free-tier defaults are for development and a demo and what to set before launch.
 - **Verification:** tests/test_ai_usage.py (counts and tokens per feature, failures and skips, the limit answering from the rules, 0 = no cap, counting never breaks an answer, admin endpoint and overview). Browser: usage tab and overview warning. Integration run: usage endpoint 200 (limit 1000, provider host), no rows without a model.
-- **Remaining risk:** Acceptance deviation by circumstance: production models are not chosen yet (the owner is getting an NVIDIA API key; it plugs in through LLM_BASE_URL and LLM_MODEL). Cost in money isn't computed, only tokens; budget alerts outside the app come with OBS-002/OBS-003.
+- **Remaining risk:** Acceptance deviation by circumstance: production models are not chosen yet (the owner is getting an NVIDIA API key; it plugs in through LLM_BASE_URL and LLM_MODEL). Cost in money isn't computed, only tokens (*Phase 5: estimated from LLM_PRICES, with answer time, #73*); budget alerts outside the app come with OBS-002/OBS-003.
 
 
 ### AI-002 — Model calls have no retry, backoff or circuit breaker

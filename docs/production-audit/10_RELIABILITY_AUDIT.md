@@ -1,6 +1,6 @@
 # 10 — Reliability Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: failure handling, health checks, timeouts, retries, background work, graceful shutdown.
 
@@ -8,17 +8,17 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 0 | 4 | 1 | 0 | 5 | 1 | 0 | 1 |
+| 0 | 0 | 4 | 1 | 0 | 5 | 1 | 4 | 0 |
 
-**Category score: 42 / 100.** Model and email failures do not break requests (fallbacks, caught exceptions). Loses points for a health check that ignores the DB (REL-001), no error handler/request ids (REL-002), no background jobs (REL-005), lost emails (REL-004).
+**Category score after Phase 5: 76 / 100** (baseline 42). A readiness check covers the database and migrations (REL-001); unexpected errors answer a JSON 500 with a code that leads to the log line (REL-002); a job worker runs time-based work with retries (REL-005) and emails are retried, with failures shown to the admin (REL-004). Model failures fall back fast (Phase 4). Loses points for no production server configuration or tested graceful shutdown of the API (REL-003).
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| REL-001 | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | Open |
-| REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | Open |
+| REL-001 | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | Resolved (#68) |
+| REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | Resolved (#67) |
 | REL-003 | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | Open |
-| REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | Open |
-| REL-005 | No background job runner | Medium | No | Confirmed | Medium | Open |
+| REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | Resolved (#71) |
+| REL-005 | No background job runner | Medium | No | Confirmed | Medium | Resolved (#70) |
 
 ## Findings
 
@@ -30,7 +30,7 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 | Category | Reliability |
 | Severity | Medium |
 | Release blocker | Yes |
-| Status | Open |
+| Status | Resolved (#68) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -47,6 +47,14 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 - **Acceptance criteria:** With DB down, /health/ready returns 503.
 - **Verification method:** Integration test.
 
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #68
+- **What changed:** app/core/health.py: GET /health is liveness only (`{"status": "ok"}`, nothing about the setup). GET /health/ready runs SELECT 1 and compares alembic_version with the code's migration head, on its own NullPool engine with a 3 s connect and 2 s statement timeout; otherwise 503 with which check failed. A release whose migrations haven't run also stays out of rotation.
+- **Verification:** tests/test_health.py (DB unreachable → 503 and /health still 200; no alembic table or an old version → 503; at head → 200; a single migration head). Integration run: a server pointed at a stopped database answers /health 200 and /health/ready 503 `{"database": "down"}`; the live server 200.
+- **Remaining risk:** The load balancer must be pointed at /health/ready (AWS-004).
+
+
 ### REL-002 — No global error handling or consistent error format for unexpected errors
 
 | Field | Value |
@@ -55,7 +63,7 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 | Category | Reliability |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#67) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | OBS-001 |
@@ -71,6 +79,14 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 - **Recommended fix:** Add middleware for request ids and a generic exception handler (OBS-001).
 - **Acceptance criteria:** 500 responses contain a request id found in logs.
 - **Verification method:** Test with a route that raises.
+
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #67
+- **What changed:** app/core/errors.py: a pure ASGI middleware just outside the routes logs any unhandled exception once (traceback, route, request id) and answers a JSON 500 in the usual shape, `{"detail": "... quote code <id>", "request_id": "<id>"}`, without the exception's text. It sits inside CORS, so the browser can read the answer (before, a crash looked like a CORS error in the frontend). The middleware order is fixed and documented.
+- **Verification:** tests/test_errors.py: a route that raises gives a 500 whose body, X-Request-ID header, CORS header, error log line and request line share one id, and the exception text (with a password in it) is not sent. Integration run: 0 unhandled errors in both servers.
+- **Remaining risk:** None found.
+
 
 ### REL-003 — No graceful shutdown/production server configuration
 
@@ -105,7 +121,7 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 | Category | Reliability |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#71) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | BE-005 |
@@ -122,6 +138,14 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 - **Acceptance criteria:** Failed emails retried and visible to admins.
 - **Verification method:** Tests with a failing transport.
 
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #71
+- **What changed:** Emails go through the job queue (BE-005): a mail server error makes the job retry (5 attempts over about 45 minutes); after that it is kept as failed. GET /admin/jobs/failed lists them (what, attempts, last error, never the email text) and the admin retries or dismisses each one from a panel on the overview, which also counts them in "Needs your attention". An email's text is wiped from the queue once sent.
+- **Verification:** tests/test_email_queue.py (a refusing server: 5 attempts, failed, listed for the admin, retried and sent; dismiss; admins only). Integration run with SMTP pointing at a closed port: 4 emails queued by the requests, retried by the worker (ConnectionRefusedError), then failed and listed; retry 200 → queued; dismiss 204; the overview counted 4 failed.
+- **Remaining risk:** Real delivery still needs SMTP/SES settings and domain authentication (AWS-006).
+
+
 ### REL-005 — No background job runner
 
 | Field | Value |
@@ -130,7 +154,7 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 | Category | Reliability |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#70) |
 | Confidence | Confirmed |
 | Effort | Medium |
 | Dependencies | None |
@@ -146,3 +170,11 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 - **Recommended fix:** Add one worker process and a small job framework.
 - **Acceptance criteria:** Jobs run on schedule in staging.
 - **Verification method:** Job tests.
+
+#### Resolution (Phase 5, verified 2026-12-13 on main 617befa)
+
+- **Pull request(s):** #70
+- **What changed:** Owner decision: a jobs table in Postgres and a worker process. app/core/jobs.py: `jobs` and `job_schedules` (migration 0019); enqueue() joins the caller's transaction; the worker (`python -m scripts.worker`) claims due jobs with FOR UPDATE SKIP LOCKED (any number of workers), retries a failing job after 30 s, 2, 8 and 32 minutes, keeps it as failed after its last attempt, puts back jobs a dead worker left running, and queues periodic jobs once per period (one worker wins the schedule row). Periodic: `bookings.expire` every 15 minutes (BL-002 emails on time with nobody on the site) and `cleanup.daily` (finished jobs after 14 days, stored searches after 90). SIGTERM finishes the job in hand.
+- **Verification:** tests/test_jobs.py (runs once, not before it is due, retry pauses then failed, unknown kind, SKIP LOCKED, stale requeue, once per period, the expiry job end to end with its emails, the clean-up, the worker loop starting and stopping). Integration run: the worker started on the live database, ran both periodic jobs and the queued emails, and stopped cleanly on SIGTERM.
+- **Remaining risk:** The worker is a second process to run and watch: the admin overview warns when jobs wait 5+ minutes; on AWS it is its own service (AWS-004).
+

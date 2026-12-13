@@ -1,6 +1,6 @@
 # 15 — AWS Deployment Readiness Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: what must exist before the app can run on AWS. No AWS resource was created or contacted during this audit. Items marked "Infrastructure task" are missing pieces, not defects in existing code.
 
@@ -125,6 +125,12 @@ Scope: what must exist before the app can run on AWS. No AWS resource was create
 - **Acceptance criteria:** Rolling deploy with zero failed health checks.
 - **Verification method:** Staging deploy.
 
+#### Phase 5 progress (2026-12-13, main 617befa) — still open
+
+- **What exists now:** /health (liveness) and /health/ready (database + migration head, 503 otherwise) for the load balancer (REL-001, #68); the job worker to run as a second service (`python -m scripts.worker`, REL-005, #70).
+- **Why still open:** the AWS service itself is Phase 8.
+
+
 ### AWS-005 — Secrets management
 
 | Field | Value |
@@ -224,3 +230,9 @@ Scope: what must exist before the app can run on AWS. No AWS resource was create
 - **Recommended fix:** Create with IaC.
 - **Acceptance criteria:** Alarm test in staging.
 - **Verification method:** Staging drill.
+
+#### Phase 5 progress (2026-12-13, main 617befa) — still open
+
+- **What exists now:** JSON logs with request ids on stdout (OBS-001), business events as log lines and Sentry behind SENTRY_DSN (OBS-002); docs/operations/MONITORING.md lists the metric filters and alarms to create.
+- **Why still open:** CloudWatch log groups, retention, metric filters, alarms and SNS are Phase 8.
+

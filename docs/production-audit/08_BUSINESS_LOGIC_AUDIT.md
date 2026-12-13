@@ -1,6 +1,6 @@
 # 08 — Business Logic Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 4 at main 93856ce · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
 
 Scope: trips and totals, bookings, payments, reviews and trust score, offers and price alerts, landing content.
 
@@ -13,18 +13,18 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 1 | 3 | 2 | 0 | 6 | 2 | 0 | 2 |
+| 0 | 1 | 3 | 2 | 0 | 6 | 2 | 6 | 0 |
 
 **Category score: 56 / 100.** Booking state machine with price/policy snapshots, free-cancellation rules, refunds on late payment, company dashboard numbers tested. Loses points for unlimited review manipulation (BL-001), bookings that never expire / payable after check-in (BL-002), no admin/company cancellation (BL-003), misleading per-person cost (BL-004).
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | Open |
-| BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | Open |
-| BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | Open |
-| BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | Open |
-| BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | Open |
-| BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | Open |
+| BL-001 | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | Resolved (#40) |
+| BL-002 | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | Resolved (#50, #51) |
+| BL-003 | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | Resolved (#51) |
+| BL-004 | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | Resolved (#53) |
+| BL-005 | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | Resolved (#46) |
+| BL-006 | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | Resolved (#54) |
 
 ## Findings
 
@@ -91,7 +91,7 @@ What works well (evidence):
 - **Pull request(s):** #50, #51
 - **What changed:** Owner decision: 24 hours for the company to answer and 24 hours to pay; no payment after the check-in day (Cairo time). New status "expired" (migration 0011) with the reason in cancel_reason. Booking routes expire overdue bookings first (one UPDATE); confirm and pay check their own booking's deadline after locking it; money arriving after expiry is refunded; `python -m scripts.expire_bookings` does the sweep for a scheduler so the emails go out on time. BookingOut.expires_at; the traveler sees "Pay by" and the company "Answer by", in Egypt time. #51 fixed migration 0011 for fresh databases (the enum value is added in its own commit).
 - **Verification:** tests/test_booking_expiry.py (10 tests: 23 h vs 24 h, late confirm and pay 409 even without a sweep, same-day booking due at midnight Cairo, paying on the check-in day works, check-in passed, money after expiry refunded, paid never expires, the scheduler command, filters). Integration run: a new request's deadline is created_at + 1 day; 25 hours later it is expired ("The company didn't answer within 24 hours", by system) and confirming gives 409; the scheduler command finds nothing left.
-- **Remaining risk:** The emails depend on traffic or on the scheduler: schedule `scripts.expire_bookings` (every ~15 minutes) on the server. No background worker yet (REL-005).
+- **Remaining risk:** The emails depend on traffic or on the scheduler: schedule `scripts.expire_bookings` (every ~15 minutes) on the server. No background worker yet (REL-005). *Phase 5: the job worker (#70) runs this sweep every 15 minutes; run `python -m scripts.worker` next to the API.*
 
 
 ### BL-003 — No company-side cancellation, no admin intervention on bookings
