@@ -144,6 +144,7 @@ Settings are read from environment variables or `.env`:
 | `SENTRY_DSN` / `SENTRY_RELEASE` / `SENTRY_TRACES_SAMPLE_RATE` | Error tracking, off when the DSN is empty; see docs/operations/MONITORING.md (OBS-002) | empty / empty / `0.1` |
 | `WORKER_POLL_SECONDS` | How often an idle job worker looks for work (REL-005) | `2` |
 | `JOB_RETENTION_DAYS` / `NL_QUERY_RETENTION_DAYS` | Finished jobs / stored hotel-search questions are deleted after this many days (daily clean-up job) | `14` / `90` |
+| `RETENTION_CHAT_DAYS`, `RETENTION_SCAN_DAYS`, `RETENTION_BOOKING_DAYS`, `RETENTION_AUDIT_DAYS`, `RETENTION_UNCONFIRMED_ACCOUNT_DAYS`, `RETENTION_SESSION_DAYS` | How long each kind of data is kept (PRIV-004, the periods in the privacy policy); applied by the daily clean-up job | 365, 365, 1825, 730, 30, 30 |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
