@@ -1,8 +1,10 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
+
+Phase 6 re-audit (2026-12-14, main 41706e1): 3 scenarios re-tested (SC-017, SC-050, SC-051), all now pass.
 
 Phase 5 re-audit (2026-12-13, main 617befa): 4 scenarios re-tested (SC-046, SC-047, SC-048, SC-062); the first three now pass, SC-062 stays blocked until real email (SES) is set up.
 
@@ -14,7 +16,7 @@ Phase 2 re-audit (2026-12-12, main 262f7fa): 11 scenarios re-tested (SC-005 to S
 
 Phase 1 re-audit (2026-11-30, main 02f4f1d): 12 scenarios re-tested (their Observed column says so) and 8 added (SC-064 to SC-071).
 
-Totals: 71 scenarios — Pass 57, Fail 7, Not Tested 3, Blocked 4.
+Totals: 71 scenarios — Pass 60, Fail 4, Not Tested 3, Blocked 4.
 
 | Scenario ID | Feature | Scenario | Expected | Observed | Result | Related Issue IDs |
 |---|---|---|---|---|---|---|
@@ -34,7 +36,7 @@ Totals: 71 scenarios — Pass 57, Fail 7, Not Tested 3, Blocked 4.
 | SC-014 | Hotel search | SQL with quoted "users" table | Rejected | Refused, also with U& escaped names (#37) | Pass | SEC-004 |
 | SC-015 | Hotel search | DROP/UPDATE statement from the model | Rejected | Rejected by keyword check (tests) | Pass | — |
 | SC-016 | Uploads | Open a company licence URL without a token | 401/403 | Stored path 404; only a signed, expiring link opens it; tampered link 403 (#38) | Pass | SEC-006 |
-| SC-017 | Uploads | Upload a non-image with Content-Type image/jpeg | Rejected | Code review: stored as .jpg | Fail | SEC-011 |
+| SC-017 | Uploads | Upload a non-image with Content-Type image/jpeg | Rejected | 400 (re-test after #81; tests/test_upload_checks.py, integration run) | Pass | SEC-011 |
 | SC-018 | Uploads | Upload an image larger than 5 MB | 400 | 400 (tests) | Pass | — |
 | SC-019 | Headers | Security headers on API responses | HSTS, nosniff, frame protection | None present | Fail | SEC-009 |
 | SC-020 | Docs | GET /docs in production configuration | Disabled or protected | 404 for /docs, /redoc and /openapi.json with complete live production settings (#43) | Pass | SEC-017 |
@@ -67,8 +69,8 @@ Totals: 71 scenarios — Pass 57, Fail 7, Not Tested 3, Blocked 4.
 | SC-047 | Health | GET /health with the database stopped | 503 on readiness | /health 200, /health/ready 503 `database: down` (re-test after #68, integration run) | Pass | REL-001 |
 | SC-048 | Logging | App INFO logs appear in output | Structured log lines | JSON lines with request ids in production settings (re-test after #66, integration run) | Pass | OBS-001 |
 | SC-049 | Tests | Run pytest with DATABASE_URL pointing at a real DB | Refuses, data untouched | Refused before connecting; an exported DATABASE_URL is ignored (#35) | Pass | DB-001 |
-| SC-050 | Privacy | Delete my account | Account and data removed | No endpoint | Fail | PRIV-002 |
-| SC-051 | Privacy | Find privacy policy and terms | Linked pages | Not present | Fail | PRIV-001 |
+| SC-050 | Privacy | Delete my account | Account and data removed | 204; account, trips, scans and files gone, bookings anonymised (re-test after #77; integration run) | Pass | PRIV-002 |
+| SC-051 | Privacy | Find privacy policy and terms | Linked pages | /privacy, /terms, /refunds linked from the footer, sign-up and booking (re-test after #79; browser) | Pass | PRIV-001 |
 | SC-052 | Frontend | Colour contrast (axe WCAG AA) on landing, sign-in, plan, trip, hotels, bookings | 0 violations | 34 contrast violations in total | Fail | FE-001 |
 | SC-053 | Frontend | Phone width 390 px on traveler screens | No horizontal scroll | No overflow found on screens visited | Pass | — |
 | SC-054 | Frontend | Sign out in one tab, act in another | Other tab signed out | Other tab follows at once through the storage event (#42, browser check) | Pass | FE-004 |

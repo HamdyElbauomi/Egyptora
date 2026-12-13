@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 
@@ -13,9 +13,9 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 2 | 3 | 1 | 0 | 6 | 2 | 3 | 1 |
+| 0 | 2 | 3 | 1 | 0 | 6 | 2 | 4 | 1 |
 
-**Category score after Phase 1: 64 / 100** (baseline 58). The test suite can no longer drop a non-test database (DB-001). Backups, indexes and constraints remain.
+**Category score after Phase 6: 76 / 100** (baseline 58). The test suite can't drop a non-test database (DB-001); AI-written SQL runs as a read-only user (SEC-004); every foreign key has an index (DB-002); pool and statement timeout configured (DB-006); financial records survive account and hotel deletion (DB-004). Backups and a restore drill remain (DB-005).
 
 Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes in CI, FKs everywhere, money stored as integers. Loses points for the test suite able to drop any DB (DB-001), no backup/restore plan (DB-005), 18 unindexed FKs (DB-002), one CHECK constraint in 28 tables (DB-003).
 
@@ -24,7 +24,7 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 | DB-001 | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | Resolved (#35) |
 | DB-002 | Foreign keys without indexes | Medium | No | Confirmed | Small | Resolved (#61) |
 | DB-003 | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | Open |
-| DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | Open |
+| DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | Resolved (#76) |
 | DB-005 | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | Open |
 | DB-006 | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | Resolved (#62) |
 
@@ -128,7 +128,7 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 | Category | Database |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#76) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | PRIV-002 |
@@ -144,6 +144,14 @@ Baseline evidence: Alembic migrations apply cleanly and `alembic check` passes i
 - **Recommended fix:** Use RESTRICT/SET NULL on payments and bookings; implement anonymisation.
 - **Acceptance criteria:** Deleting/anonymising a user keeps payments with no personal data.
 - **Verification method:** Migration + test.
+
+#### Resolution (Phase 6, verified 2026-12-14 on main 41706e1)
+
+- **Pull request(s):** #76
+- **What changed:** bookings.user_id and payments.user_id are nullable with ON DELETE SET NULL; bookings.hotel_id, bookings.company_id and payments.booking_id are RESTRICT (migration 0022). anonymise_traveler() removes the guest name, phone, note and account link from a traveler's bookings and payments before the account goes (PRIV-002). Deleting a hotel with bookings is a 409 instead of erasing them.
+- **Verification:** tests/test_financial_records.py (a paid booking with a note: the traveler anonymised and deleted, the booking and payment stay without personal data and still show to the admin and the company; a hotel with bookings 409, without bookings deleted). Integration run: the five foreign keys report SET NULL / RESTRICT on the scratch database.
+- **Remaining risk:** None found.
+
 
 ### DB-005 — Backup, restore and retention not defined
 

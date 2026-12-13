@@ -1,6 +1,6 @@
 # 20 — Production Release Checklist
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 Tick each item only with evidence (PR link, test run, screenshot or runbook). Items reference the issue that must be closed.
 
@@ -24,9 +24,9 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 - [x] **OBS-001** — Logging is not configured; no structured logs or request ids — *done when:* Every request has a log line with request id; app INFO logs visible. — **resolved in #66 and #75, verified 2026-12-13**
 - [ ] **OBS-002** — No error tracking, metrics or alerting — *done when:* Alarm fires in staging when 5xx rate rises. — *app side done in #72 (Sentry behind SENTRY_DSN, business events, alarm list in docs/operations/MONITORING.md); the staging drill remains (Phase 8)*
 - [x] **PERF-002** — Model calls hold threadpool threads for up to 25 s — *done when:* Ordinary endpoints keep p95 under SLO while AI calls are slow. — **resolved in #57, verified 2026-12-13**
-- [ ] **PRIV-001** — No privacy policy, terms of service, cookie/consent or refund policy pages — *done when:* Pages live; consent stored per user.
-- [ ] **PRIV-002** — No account deletion or data export — *done when:* Deletion removes personal data and files; export returns a JSON archive.
-- [ ] **PRIV-003** — User content is sent to a third-party AI provider on free-tier models — *done when:* Provider terms reviewed; privacy policy lists them.
+- [x] **PRIV-001** — No privacy policy, terms of service, cookie/consent or refund policy pages — *done when:* Pages live; consent stored per user. — **resolved in #79, verified 2026-12-14** (texts are drafts: legal approval below)
+- [x] **PRIV-002** — No account deletion or data export — *done when:* Deletion removes personal data and files; export returns a JSON archive. — **resolved in #77, verified 2026-12-14**
+- [ ] **PRIV-003** — User content is sent to a third-party AI provider on free-tier models — *done when:* Provider terms reviewed; privacy policy lists them. — *privacy policy lists them, notes and an AI off switch in #80; review the production provider's terms once the model is chosen*
 - [x] **SEC-003** — Internal AI endpoints are public and unauthenticated — *done when:* Without admin token, every /api/v1/ai/* route returns 401/404 in prod configuration. — **resolved in #33, verified 2026-11-30**
 - [x] **SEC-004** — NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) — *done when:* Both bypass queries are rejected; with the read-only role, `SELECT 1 FROM users` fails with permission denied. — **resolved in #37, verified 2026-12-12**
 - [x] **SEC-005** — No rate limiting or brute-force protection anywhere — *done when:* Exceeding configured limits returns 429; limits documented; tests cover auth and one AI route. — **resolved in #39, verified 2026-12-12**
@@ -91,10 +91,10 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 
 ## Legal and privacy
 
-- [ ] Privacy policy, terms and refund policy approved and linked at sign-up, booking and footer (PRIV-001)
-- [ ] Account deletion and export available (PRIV-002)
+- [ ] Privacy policy, terms and refund policy approved and linked at sign-up, booking and footer (PRIV-001) — *pages and links done (#79); a lawyer must approve the drafts*
+- [x] Account deletion and export available (PRIV-002) — *#77*
 - [ ] AI providers and sub-processors disclosed; data terms reviewed (PRIV-003)
-- [ ] Retention rules implemented (PRIV-004)
+- [x] Retention rules implemented (PRIV-004) — *#82; the worker must run*
 
 ## Sign-off
 
@@ -104,3 +104,5 @@ Tick each item only with evidence (PR link, test run, screenshot or runbook). It
 | Backend | | | |
 | Frontend | | | |
 | AI | | | |
+- [ ] Photo sources and licences confirmed in frontend/src/assets/photos/CREDITS.md, or the images replaced (PRIV-006)
+- [ ] `python -m scripts.clean_uploads` run once on the server after deploying #81 (PRIV-005)

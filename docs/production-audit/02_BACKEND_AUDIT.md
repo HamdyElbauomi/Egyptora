@@ -1,6 +1,6 @@
 # 02 — Backend Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 Scope: `app/` (FastAPI 0.165, SQLAlchemy 2.1, Pydantic 2), 113 routes across accounts, catalog, places, trips, chat, sharing, companies, offers, hotels, bookings, payments, landing, admin stats, AI quality and RAG.
 

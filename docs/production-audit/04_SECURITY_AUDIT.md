@@ -1,6 +1,6 @@
 # 04 — Security Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 Scope: authentication, authorisation, input validation, uploads, payments, AI endpoints, configuration, dependencies. Only safe, local, non-destructive probes were run.
 
@@ -15,9 +15,9 @@ What works well (evidence):
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 2 | 5 | 5 | 5 | 0 | 17 | 8 | 13 | 0 |
+| 2 | 5 | 5 | 5 | 0 | 17 | 8 | 15 | 0 |
 
-**Category score after Phase 5: 76 / 100** (baseline 28). All eight Security release blockers are fixed and verified (Phases 1–2), plus revocable sessions (SEC-007), no enumeration by timing (SEC-012), validated company links (SEC-015), hidden API docs (SEC-017) and an append-only audit trail of admin and company actions (SEC-014). Still open, none blocking: security headers (SEC-009), upload content checks (SEC-011) and the other Medium/Low items.
+**Category score after Phase 6: 78 / 100** (baseline 28). All eight Security release blockers are fixed and verified (Phases 1–2), plus revocable sessions (SEC-007), no enumeration by timing (SEC-012), validated company links (SEC-015), hidden API docs (SEC-017), an append-only audit trail (SEC-014), uploads checked by content and re-encoded (SEC-011) and share links without private notes, with optional expiry (SEC-016). Still open, none blocking: security headers (SEC-009) and the other Medium/Low items.
 
 Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload names, role re-read from DB, 0 known vulnerable dependencies (pip-audit, npm audit). Two Critical issues (fake payments SEC-001, default JWT secret SEC-002) and five High issues (public AI routes, SQL-guard bypass, no rate limits, public private documents, seeded admin).
 
@@ -33,12 +33,12 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | SEC-008 | Tokens stored in localStorage with no Content-Security-Policy | Medium | No | Confirmed | Medium | Open |
 | SEC-009 | No security headers (HSTS, CSP, X-Content-Type-Options, frame protection) | Medium | No | Confirmed | Small | Open |
 | SEC-010 | Seed script creates an admin with a published password; no safe first-admin bootstrap | High | Yes | Confirmed | Small | Resolved (#31, #32) |
-| SEC-011 | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | Open |
+| SEC-011 | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | Resolved (#81) |
 | SEC-012 | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | Resolved (#45) |
 | SEC-013 | No email verification and no password reset | Medium | Yes | Confirmed | Medium | Resolved (#41) |
 | SEC-014 | No audit trail for admin and company actions | Medium | No | Confirmed | Medium | Resolved (#74) |
 | SEC-015 | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | Resolved (#44) |
-| SEC-016 | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | Open |
+| SEC-016 | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | Resolved (#83) |
 | SEC-017 | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | Resolved (#43) |
 
 ## Findings
@@ -361,7 +361,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#81) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | SEC-006 |
@@ -377,6 +377,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Recommended fix:** Check magic bytes (the recognizer already has `mime_type()`), re-encode images with Pillow, store private files privately (SEC-006).
 - **Acceptance criteria:** Mismatched uploads rejected; stored images have no EXIF.
 - **Verification method:** Unit tests with mismatched files.
+
+#### Resolution (Phase 6, verified 2026-12-14 on main 41706e1)
+
+- **Pull request(s):** #81
+- **What changed:** storage: the file's first bytes must match its declared type (JPEG, PNG, WebP, PDF), otherwise 400; images are decoded and saved again with Pillow (no EXIF, polyglots or trailing data), over 40 MP or unreadable is a 400. Pillow 13 (#85, after pip-audit flagged 12.3).
+- **Verification:** tests/test_upload_checks.py (a script as a JPEG, a PNG as a JPEG and a broken JPEG are 400; huge images refused). Integration run: a PNG sent as a JPEG gives 400.
+- **Remaining risk:** PDFs (company licences) are checked by their first bytes only; they are private and opened only through signed links (SEC-006).
+
 
 ### SEC-012 — Account enumeration and timing differences on login/registration
 
@@ -520,7 +528,7 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 | Category | Security |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#83) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | None |
@@ -536,6 +544,14 @@ Baseline evidence: Good basics: bcrypt, parameterised ORM queries, random upload
 - **Recommended fix:** Mention it in the share UI; optional expiry date.
 - **Acceptance criteria:** UI text explains what is shared.
 - **Verification method:** Manual review.
+
+#### Resolution (Phase 6, verified 2026-12-14 on main 41706e1)
+
+- **Pull request(s):** #83
+- **What changed:** Owner decision: notes hidden by default, optional expiry. trips.share_include_notes and share_expires_at (migration 0027); POST /trips/{id}/share takes {include_notes, expires_in_days}; the shared view and copies leave the stops' notes out unless included; an expired link is 404. The share card has the two settings and says what is shared and until when.
+- **Verification:** tests/test_sharing.py (a note with a door code absent from the link and from a copy until included; the same token on re-share; an expired link 404 for view and copy). Integration run: a new link reports notes not included and an expiry 7 days ahead.
+- **Remaining risk:** None found.
+
 
 ### SEC-017 — API docs (/docs, /redoc, /openapi.json) are public in production
 

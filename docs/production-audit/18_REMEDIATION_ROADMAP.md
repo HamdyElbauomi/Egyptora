@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -99,19 +99,21 @@ Verified together in 25_PHASE5_COMPLETION_REPORT.md. OBS-002 is built in the app
 
 ## Phase 6 — Privacy and legal
 
-Meet the minimum legal bar for personal data and payments. 9 issues, 3 release blockers. **Status: Not started** (0 of 9 resolved).
+Meet the minimum legal bar for personal data and payments. 9 issues, 3 release blockers. **Status: Complete in the app** (8 of 9 resolved; 2 of 3 release blockers resolved).
+
+Verified together in 26_PHASE6_COMPLETION_REPORT.md. PRIV-003 has its disclosure and AI off switch (#80); its acceptance also asks for a review of the AI provider's terms, which waits for the production model (NVIDIA key pending). Owner decisions: contact egyptora1@gmail.com, texts are drafts until a lawyer reviews them; immediate deletion, refused while a paid stay is ahead; scan photos for training only with opt-in; the retention periods; disclosure plus opt-out for AI; share links without notes by default, with optional expiry; photo sources to confirm.
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | PRIV-001 | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Medium | None | Open |
-| 2 | PRIV-002 | No account deletion or data export | High | Yes | Medium | DB-004 | Open |
-| 3 | PRIV-003 | User content is sent to a third-party AI provider on free-tier models | High | Yes | Small | AI-001, PRIV-001 | Open |
-| 4 | DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Small | PRIV-002 | Open |
-| 5 | PRIV-004 | No data retention rules | Medium | No | Medium | REL-005, DB-005 | Open |
-| 6 | PRIV-005 | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Small | SEC-011 | Open |
-| 7 | SEC-011 | Uploaded file type is trusted from the client header | Low | No | Small | SEC-006 | Open |
-| 8 | SEC-016 | Shared-trip links never expire and expose private notes | Low | No | Small | None | Open |
-| 9 | PRIV-006 | Licences of bundled photos and AI-generated imagery not documented | Low | No | Small | None | Open |
+| 1 | PRIV-001 | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Medium | None | Resolved (#79) |
+| 2 | PRIV-002 | No account deletion or data export | High | Yes | Medium | DB-004 | Resolved (#77) |
+| 3 | PRIV-003 | User content is sent to a third-party AI provider on free-tier models | High | Yes | Small | AI-001, PRIV-001 | Open (disclosure and opt-out in #80; provider terms review when the production model is chosen) |
+| 4 | DB-004 | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Small | PRIV-002 | Resolved (#76) |
+| 5 | PRIV-004 | No data retention rules | Medium | No | Medium | REL-005, DB-005 | Resolved (#70, #82) |
+| 6 | PRIV-005 | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Small | SEC-011 | Resolved (#81) |
+| 7 | SEC-011 | Uploaded file type is trusted from the client header | Low | No | Small | SEC-006 | Resolved (#81) |
+| 8 | SEC-016 | Shared-trip links never expire and expose private notes | Low | No | Small | None | Resolved (#83) |
+| 9 | PRIV-006 | Licences of bundled photos and AI-generated imagery not documented | Low | No | Small | None | Resolved (#84) |
 
 ## Phase 7 — Build and delivery pipeline
 

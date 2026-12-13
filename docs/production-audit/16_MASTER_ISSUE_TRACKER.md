@@ -1,8 +1,8 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-13 after Phase 5 at main 617befa · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
 
-95 issues, 36 release blockers. After Phase 5: 45 resolved, 50 open, 16 open release blockers (after Phase 4: 36 resolved, 18 open release blockers; after Phase 3: 27, 21; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. OBS-002 is done in the app (#72); it closes when its alarm fires in staging (Phase 8). AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 6: 53 resolved, 42 open, 14 open release blockers (after Phase 5: 45 resolved, 16 open release blockers; after Phase 4: 36, 18; after Phase 3: 27, 21; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. OBS-002 is done in the app (#72); it closes when its alarm fires in staging (Phase 8). PRIV-003 has its disclosure and opt-out (#80); it closes when the production AI provider's terms are reviewed. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
@@ -26,9 +26,9 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | OBS-001 | Observability | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | None | Resolved (#66, #75) |
 | OBS-002 | Observability | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium | OBS-001 | Open (app side in #72; staging alarm drill in Phase 8) |
 | PERF-002 | Performance & Scalability | Model calls hold threadpool threads for up to 25 s | High | Yes | Confirmed | Medium | BE-002, AI-002 | Resolved (#57) |
-| PRIV-001 | Privacy & Compliance | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium | None | Open |
-| PRIV-002 | Privacy & Compliance | No account deletion or data export | High | Yes | Confirmed | Medium | DB-004 | Open |
-| PRIV-003 | Privacy & Compliance | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small | AI-001, PRIV-001 | Open |
+| PRIV-001 | Privacy & Compliance | No privacy policy, terms of service, cookie/consent or refund policy pages | High | Yes | Confirmed | Medium | None | Resolved (#79) |
+| PRIV-002 | Privacy & Compliance | No account deletion or data export | High | Yes | Confirmed | Medium | DB-004 | Resolved (#77) |
+| PRIV-003 | Privacy & Compliance | User content is sent to a third-party AI provider on free-tier models | High | Yes | Confirmed | Small | AI-001, PRIV-001 | Open (disclosure and opt-out in #80; provider terms review when the production model is chosen) |
 | SEC-003 | Security | Internal AI endpoints are public and unauthenticated | High | Yes | Confirmed | Small | SEC-002 | Resolved (#33) |
 | SEC-004 | Security | NL-to-SQL guard can be bypassed to read other tables (comma joins, quoted names) | High | Yes | Confirmed | Medium | AI-003 | Resolved (#37) |
 | SEC-005 | Security | No rate limiting or brute-force protection anywhere | High | Yes | Confirmed | Medium | AWS-004 | Resolved (#39) |
@@ -56,7 +56,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | CQ-002 | Code Quality | Dependencies are unpinned | Medium | No | Confirmed | Small | DEV-001 | Open |
 | DB-002 | Database | Foreign keys without indexes | Medium | No | Confirmed | Small | None | Resolved (#61) |
 | DB-003 | Database | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | None | Open |
-| DB-004 | Database | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | PRIV-002 | Open |
+| DB-004 | Database | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | PRIV-002 | Resolved (#76) |
 | DEV-002 | DevOps / CI-CD | CI has no deployment, image build or security scanning stages | Medium | No | Confirmed | Medium | DEV-001 | Open |
 | DEV-003 | DevOps / CI-CD | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small | DEV-002 | Open |
 | FE-001 | Frontend | Text colour contrast below WCAG AA on several screens | Medium | No | Confirmed | Small | None | Open |
@@ -66,8 +66,8 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | PERF-001 | Performance & Scalability | Single worker measured: ~73 req/s on the landing endpoint, ~6 logins/s | Medium | No | Confirmed | Medium | QA-004 | Open (partly addressed in #64; staging load test in Phase 8) |
 | PERF-003 | Performance & Scalability | N+1 query patterns on list endpoints | Medium | No | Confirmed | Small | None | Resolved (#63) |
 | PERF-005 | Performance & Scalability | No capacity model for 1,000–10,000 concurrent users | Medium | No | Potential risk | Medium | QA-004 | Open |
-| PRIV-004 | Privacy & Compliance | No data retention rules | Medium | No | Confirmed | Medium | REL-005, DB-005 | Open |
-| PRIV-005 | Privacy & Compliance | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Confirmed | Small | SEC-011 | Open |
+| PRIV-004 | Privacy & Compliance | No data retention rules | Medium | No | Confirmed | Medium | REL-005, DB-005 | Resolved (#70, #82) |
+| PRIV-005 | Privacy & Compliance | Scan photos kept with EXIF metadata and reused for training without consent | Medium | No | Confirmed | Small | SEC-011 | Resolved (#81) |
 | QA-002 | Testing | Security behaviour is largely untested | Medium | No | Confirmed | Medium | SEC-* | Open |
 | QA-004 | Testing | No load or performance tests | Medium | No | Confirmed | Medium | PERF-005 | Open |
 | REL-002 | Reliability | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | OBS-001 | Resolved (#67) |
@@ -92,14 +92,14 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | FE-004 | Frontend | Sign-out in one tab is not reflected in other tabs | Low | No | Confirmed | Small | None | Resolved (#42) |
 | FE-005 | Frontend | Payment result page polls forever if the provider callback never arrives | Low | No | Confirmed | Small | BE-009 | Open |
 | PERF-004 | Performance & Scalability | Frontend ships one 653 kB JavaScript bundle | Low | No | Confirmed | Small | None | Open |
-| PRIV-006 | Privacy & Compliance | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small | None | Open |
+| PRIV-006 | Privacy & Compliance | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small | None | Resolved (#84) |
 | QA-003 | Testing | Test isolation: one shared database for the whole session | Low | No | Confirmed | Medium | DB-001 | Open |
 | QA-005 | Testing | Coverage gaps in money and model code paths | Low | No | Confirmed | Small | None | Open |
 | REL-003 | Reliability | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | DEV-001 | Open |
-| SEC-011 | Security | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | SEC-006 | Open |
+| SEC-011 | Security | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | SEC-006 | Resolved (#81) |
 | SEC-012 | Security | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | SEC-005 | Resolved (#45) |
 | SEC-015 | Security | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | BE-001 | Resolved (#44) |
-| SEC-016 | Security | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | None | Open |
+| SEC-016 | Security | Shared-trip links never expire and expose private notes | Low | No | Confirmed | Small | None | Resolved (#83) |
 | SEC-017 | Security | API docs (/docs, /redoc, /openapi.json) are public in production | Low | No | Confirmed | Small | SEC-002 | Resolved (#43) |
 | FE-006 | Frontend | No share previews or basic SEO metadata | Improvement | No | Confirmed | Small | None | Open |
 | FE-007 | Frontend | Admin delete uses the browser confirm() dialog | Improvement | No | Confirmed | Small | None | Open |
