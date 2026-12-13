@@ -123,7 +123,14 @@ export interface paths {
         get: operations["me_api_v1_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete My Account
+         * @description Why: a traveler may leave and take their data with them (owner decision 2026-12-13: immediate).
+         *     Needs the password. 409 while a paid stay is still ahead; 403 for company and admin accounts (Egyptora closes
+         *     those on request). Bookings waiting on the company or on payment are cancelled and the company is told; paid
+         *     bookings and payments stay for accounting without the guest's details; everything else is deleted.
+         */
+        delete: operations["delete_my_account_api_v1_me_delete"];
         options?: never;
         head?: never;
         /**
@@ -131,6 +138,27 @@ export interface paths {
          * @description Why: users change name, language or password. A new password signs out every other device.
          */
         patch: operations["update_me_api_v1_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export My Data
+         * @description Why: travelers may see and keep everything Egyptora stores about them. One JSON file: profile, trips with
+         *     days and chats, scans (signed photo links), bookings, payments, reviews, searches, signed-in devices.
+         */
+        get: operations["export_my_data_api_v1_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/verify-email": {
@@ -1344,7 +1372,8 @@ export interface paths {
         /**
          * Delete Hotel
          * @description Why: remove a closed or duplicate hotel.
-         *     Blocked (409) while companies still have active offers on it: pause or delete those first.
+         *     Blocked (409) while companies still have active offers on it: pause or delete those first; and for good once
+         *     it has bookings (DB-004: they are financial records).
          */
         delete: operations["delete_hotel_api_v1_admin_hotels__hotel_id__delete"];
         options?: never;
@@ -3775,6 +3804,14 @@ export interface components {
             visits: number;
             costs: components["schemas"]["CostSplit"];
         };
+        /**
+         * DeleteAccountIn
+         * @description PRIV-002: the password confirms it really is the owner deleting the account.
+         */
+        DeleteAccountIn: {
+            /** Password */
+            password: string;
+        };
         /** FailedJobOut */
         FailedJobOut: {
             /** Id */
@@ -6085,6 +6122,37 @@ export interface operations {
             };
         };
     };
+    delete_my_account_api_v1_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_me_api_v1_me_patch: {
         parameters: {
             query?: never;
@@ -6114,6 +6182,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_my_data_api_v1_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

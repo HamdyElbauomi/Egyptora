@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap } from './client'
+import { ApiError, api, errorMessage, unwrap } from './client'
+import { downloadFile } from '@/lib/ics'
 
 /** Email links (SEC-013): confirm the email address, and reset a forgotten password. */
 
@@ -26,5 +27,23 @@ export function useForgotPassword() {
 export function useResetPassword() {
   return useMutation({
     mutationFn: async (input: { token: string; new_password: string }) => unwrap(await api.POST('/api/v1/auth/password/reset', { body: input })),
+  })
+}
+
+/** PRIV-002: everything Egyptora keeps about the account, saved as one JSON file. */
+export function useDownloadMyData() {
+  return useMutation({
+    mutationFn: async () => {
+      const result = await api.GET('/api/v1/me/export', { parseAs: 'text' })
+      if (!result.response.ok) throw new ApiError(errorMessage(result.error), result.response.status)
+      downloadFile('egyptora-my-data.json', String(result.data), 'application/json')
+    },
+  })
+}
+
+/** PRIV-002: deletes the account at once (the password confirms it). */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: async (password: string) => unwrap(await api.DELETE('/api/v1/me', { body: { password } })),
   })
 }

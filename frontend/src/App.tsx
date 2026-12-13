@@ -26,6 +26,7 @@ import { MyTripsPage } from '@/features/trips/MyTripsPage'
 import { ChatPage } from '@/features/chat/ChatPage'
 import { SummaryPage } from '@/features/summary/SummaryPage'
 import { AdminShell } from '@/features/admin/AdminShell'
+import { AccountPage } from '@/features/account/AccountPage'
 import { ActivityPage } from '@/features/admin/ActivityPage'
 import { AiQualityPage } from '@/features/admin/AiQualityPage'
 import { CatalogPage } from '@/features/admin/CatalogPage'
@@ -101,6 +102,7 @@ export default function App() {
                 <Route path="/trips" element={<MyTripsPage />} />
                 <Route path="/scan" element={<ScanPage />} />
                 <Route path="/scans" element={<MyScansPage />} />
+                <Route path="/account" element={<AccountPage />} />
                 <Route path="/places/:placeId" element={<PlacePage />} />
                 <Route path="/hotels" element={<HotelsPage />} />
                 <Route path="/hotels/:hotelId" element={<HotelPage />} />
