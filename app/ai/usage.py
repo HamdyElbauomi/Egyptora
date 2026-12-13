@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core import clock
 from app.core.config import settings
 from app.core.database import Base, SessionLocal
+from app.core.events import event
 
 log = logging.getLogger("egyptora.llm")
 
@@ -55,6 +56,8 @@ def over_daily_limit() -> bool:
 def record(feature: str, model: str, outcome: str, prompt_tokens: int = 0, completion_tokens: int = 0) -> None:
     """outcome: "ok" | "failed" | "skipped". Never raises: counting must not break an answer."""
     column = {"ok": "calls", "failed": "failures", "skipped": "skipped"}[outcome]
+    if outcome != "ok":  # OBS-002: the AI answered with its rules instead of the model
+        event("ai.fallback", feature=feature, reason=outcome)
     values = {
         "day": clock.today(),
         "feature": feature[:30],

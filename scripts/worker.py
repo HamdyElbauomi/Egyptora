@@ -15,6 +15,7 @@ from app.core import jobs
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.logs import setup_logging
+from app.core.monitoring import setup_sentry
 from app.jobs import PERIODIC
 
 log = logging.getLogger("egyptora.worker")
@@ -29,6 +30,7 @@ def housekeeping() -> None:
 
 def main(stop: threading.Event | None = None) -> None:
     setup_logging()
+    setup_sentry()
     stop = stop or threading.Event()
     if threading.current_thread() is threading.main_thread():
         for sig in (signal.SIGTERM, signal.SIGINT):

@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.events import event
 from app.modules.accounts.models import User
 from app.modules.bookings.expiry import expire_if_due
 from app.modules.bookings.models import Booking
@@ -95,20 +96,24 @@ def settle(
         payment.provider_txn_id = txn_id
     if not success:
         payment.status, payment.failure_reason = "failed", reason or "The payment was declined"
+        event("payment.failed", payment_id=payment.id, provider=payment.provider)
         return "failed"
     payment.status, payment.paid_at = "succeeded", now()
     if booking is not None and booking.status == "confirmed":
         mark_paid(booking)
+        event("payment.succeeded", payment_id=payment.id, provider=payment.provider)
         return "paid"
     # the money arrived for a booking that is no longer waiting for it (cancelled, rejected or paid twice)
     try:
         provider_named(payment.provider).refund(payment)
         payment.status, payment.refunded_at = "refunded", now()
+        event("payment.refunded_late", payment_id=payment.id, provider=payment.provider)
         return "refunded"
     except PaymentError as exc:
         # BE-010: the traveler paid for nothing. The admin overview counts these and the admin retries the refund.
         payment.failure_reason = f"Paid after the booking closed; refund failed, refund it by hand: {exc}"
         payment.refund_due = True
+        event("refund.failed", payment_id=payment.id, provider=payment.provider)
         log.error(
             "payment %s for closed booking %s: automatic refund failed (%s); listed for the admin to refund",
             payment.id, payment.booking_id, exc.__class__.__name__,

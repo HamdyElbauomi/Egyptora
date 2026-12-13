@@ -140,6 +140,7 @@ Settings are read from environment variables or `.env`:
 | `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
 | `PUBLIC_CACHE_SECONDS` | How long each worker keeps `/landing`, `/cities` and `/interests` (also sent as `Cache-Control` for a CDN); admin and company changes clear it at once on that worker. 0 = off | `60` |
 | `LOG_LEVEL` / `LOG_FORMAT` | App logs on stdout; `auto` = JSON lines in production, readable text elsewhere (OBS-001) | `INFO` / `auto` |
+| `SENTRY_DSN` / `SENTRY_RELEASE` / `SENTRY_TRACES_SAMPLE_RATE` | Error tracking, off when the DSN is empty; see docs/operations/MONITORING.md (OBS-002) | empty / empty / `0.1` |
 | `WORKER_POLL_SECONDS` | How often an idle job worker looks for work (REL-005) | `2` |
 | `JOB_RETENTION_DAYS` / `NL_QUERY_RETENTION_DAYS` | Finished jobs / stored hotel-search questions are deleted after this many days (daily clean-up job) | `14` / `90` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
@@ -248,6 +249,12 @@ With `SMTP_HOST` set, emails go through this queue: a request only adds an `emai
 for the mail server. An email that still fails after its retries (about 45 minutes) shows on the admin overview,
 where it can be retried or dismissed. Without the worker running, emails wait in the queue (the overview warns
 after 5 minutes).
+
+### Monitoring
+
+Errors go to Sentry when `SENTRY_DSN` is set (API and worker), and business events (`booking.paid`,
+`payment.failed`, `ai.fallback`...) are log lines CloudWatch can count. What is sent, the event list and the
+suggested alarms: [docs/operations/MONITORING.md](docs/operations/MONITORING.md).
 
 ### Health checks
 
