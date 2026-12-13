@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai.usage import AIUsage, calls_today
+from app.ai.usage import AIUsage, calls_today, cost_usd
 from app.core import clock
 from app.core.config import settings
 from app.core.database import get_db
@@ -199,11 +199,28 @@ def model_usage(
 ) -> UsageOut:
     """Why: the model costs money (or a free tier's daily cap). AI-001: calls, failures, calls answered by the
     rules without asking, and tokens, per Cairo day and feature, newest first; plus today against LLM_DAILY_LIMIT.
+    OBS-003: average answer time, and estimated cost for models priced in LLM_PRICES.
     Then: raise or lower LLM_DAILY_LIMIT, or change the model, in the server's settings."""
     first = clock.today() - timedelta(days=days - 1)
-    rows = db.scalars(
-        select(AIUsage).where(AIUsage.day >= first).order_by(AIUsage.day.desc(), AIUsage.feature, AIUsage.model)
-    )
+    rows = [
+        UsageRow(
+            day=r.day,
+            feature=r.feature,
+            model=r.model,
+            calls=r.calls,
+            failures=r.failures,
+            skipped=r.skipped,
+            prompt_tokens=r.prompt_tokens,
+            completion_tokens=r.completion_tokens,
+            avg_ms=round(r.answer_ms / r.calls) if r.calls else None,
+            cost_usd=cost_usd(r.model, r.prompt_tokens, r.completion_tokens),
+        )  # fmt: skip
+        for r in db.scalars(
+            select(AIUsage).where(AIUsage.day >= first).order_by(AIUsage.day.desc(), AIUsage.feature, AIUsage.model)
+        )
+    ]
+    priced = [r for r in rows if r.cost_usd is not None]
+    today = clock.today()
     return UsageOut(
         daily_limit=settings.llm_daily_limit,
         calls_today=calls_today(),
@@ -211,5 +228,7 @@ def model_usage(
         vision_model=settings.llm_vision_model or settings.llm_model,
         embedding_model=settings.embedding_model,
         provider=urlparse(settings.llm_base_url).hostname or settings.llm_base_url,
-        days=[UsageRow.model_validate(r, from_attributes=True) for r in rows],
+        days=rows,
+        cost_today_usd=round(sum(r.cost_usd for r in priced if r.day == today), 4) if priced else None,
+        cost_period_usd=round(sum(r.cost_usd for r in priced), 4) if priced else None,
     )

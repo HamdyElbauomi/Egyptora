@@ -5,6 +5,9 @@ that failed, calls skipped without reaching the provider (paused by the breaker,
 tokens the provider reported. The admin sees it in AI quality, and the overview warns when today's calls near
 the limit.
 
+OBS-003: the row also adds up how long answered calls took (average latency per feature), and LLM_PRICES turns
+tokens into an estimated cost in US dollars for the models it lists (provider prices per million tokens).
+
 LLM_DAILY_LIMIT caps the calls that reach the provider per day across the whole site (0 = no cap). Past it,
 every feature answers with its rules until midnight Cairo time, so a traffic spike or a loop can't run up the
 bill or exhaust a free tier. Per-user daily quotas (SEC-005) still come first.
@@ -13,7 +16,7 @@ bill or exhaust a free tier. Per-user daily quotas (SEC-005) still come first.
 import logging
 from datetime import date
 
-from sqlalchemy import Date, Integer, String, func, select
+from sqlalchemy import BigInteger, Date, Integer, String, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,6 +39,15 @@ class AIUsage(Base):
     skipped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # breaker, busy or over the limit
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    answer_ms: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # summed over answered calls
+
+
+def cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
+    """Estimated cost from LLM_PRICES ({"model": [input, output] USD per million tokens}); None if not priced."""
+    price = settings.llm_prices.get(model)
+    if price is None:
+        return None
+    return round((prompt_tokens * price[0] + completion_tokens * price[1]) / 1_000_000, 4)
 
 
 def calls_today() -> int:
@@ -53,8 +65,11 @@ def over_daily_limit() -> bool:
     return settings.llm_daily_limit > 0 and calls_today() >= settings.llm_daily_limit
 
 
-def record(feature: str, model: str, outcome: str, prompt_tokens: int = 0, completion_tokens: int = 0) -> None:
-    """outcome: "ok" | "failed" | "skipped". Never raises: counting must not break an answer."""
+def record(
+    feature: str, model: str, outcome: str, prompt_tokens: int = 0, completion_tokens: int = 0, ms: int = 0
+) -> None:
+    """outcome: "ok" | "failed" | "skipped"; ms: how long an answered call took. Never raises: counting must not
+    break an answer."""
     column = {"ok": "calls", "failed": "failures", "skipped": "skipped"}[outcome]
     if outcome != "ok":  # OBS-002: the AI answered with its rules instead of the model
         event("ai.fallback", feature=feature, reason=outcome)
@@ -65,6 +80,7 @@ def record(feature: str, model: str, outcome: str, prompt_tokens: int = 0, compl
         column: 1,
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
+        "answer_ms": ms,
     }
     table = AIUsage.__table__
     stmt = insert(table).values(**values)
@@ -74,6 +90,7 @@ def record(feature: str, model: str, outcome: str, prompt_tokens: int = 0, compl
             column: getattr(table.c, column) + 1,
             "prompt_tokens": table.c.prompt_tokens + prompt_tokens,
             "completion_tokens": table.c.completion_tokens + completion_tokens,
+            "answer_ms": table.c.answer_ms + ms,
         },
     )
     try:

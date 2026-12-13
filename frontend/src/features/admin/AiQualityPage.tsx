@@ -368,6 +368,8 @@ function Training() {
   )
 }
 
+const usd = (value: number) => `$${value < 1 ? value.toFixed(4) : value.toFixed(2)}`
+
 const FEATURE: Record<string, string> = { chat: 'Chat', search: 'Hotel search', qa: 'Place questions', scan: 'Scans', embeddings: 'Embeddings' }
 
 /** AI-001: what the model was asked, and today's calls against the daily limit. */
@@ -394,15 +396,20 @@ function ModelUsage() {
           Past the limit every feature answers with its rules until midnight. Models: {u.chat_model} (chat, search, questions), {u.vision_model} (scans),{' '}
           {u.embedding_model} (embeddings), through {u.provider}. Change them and LLM_DAILY_LIMIT in the server’s settings.
         </p>
+        <p className="mt-2 text-sm text-ink-3">
+          {u.cost_today_usd !== null && u.cost_today_usd !== undefined
+            ? `Estimated cost: ${usd(u.cost_today_usd)} today, ${usd(u.cost_period_usd ?? 0)} over the last 14 days.`
+            : 'No cost estimate: set LLM_PRICES (dollars per million tokens) for the paid models.'}
+        </p>
       </section>
       <section className={`${card} overflow-x-auto`}>
         {u.days.length === 0 ? (
           <p className="p-10 text-center text-ink-2">No model calls in the last 14 days.</p>
         ) : (
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="text-xs text-ink-3 uppercase">
               <tr className="border-b border-line">
-                {['Day', 'Feature', 'Answered', 'Failed', 'Rules instead', 'Tokens in / out'].map((h) => (
+                {['Day', 'Feature', 'Answered', 'Failed', 'Rules instead', 'Tokens in / out', 'Avg time', 'Cost'].map((h) => (
                   <th key={h} className="px-5 py-3 font-semibold tracking-wider">
                     {h}
                   </th>
@@ -423,6 +430,8 @@ function ModelUsage() {
                   <td className="px-5 py-3 tabular-nums">
                     {formatNumber(r.prompt_tokens)} / {formatNumber(r.completion_tokens)}
                   </td>
+                  <td className="px-5 py-3 tabular-nums">{r.avg_ms === null || r.avg_ms === undefined ? '—' : `${(r.avg_ms / 1000).toFixed(1)} s`}</td>
+                  <td className="px-5 py-3 tabular-nums">{r.cost_usd === null || r.cost_usd === undefined ? '—' : usd(r.cost_usd)}</td>
                 </tr>
               ))}
             </tbody>

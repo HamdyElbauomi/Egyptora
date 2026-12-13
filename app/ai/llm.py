@@ -116,6 +116,7 @@ def _post(feature: str, path: str, body: dict, what: str) -> httpx.Response:
         usage.record(feature, model, "skipped")
         log.warning("model busy: %s calls already waiting, answering with the rules", settings.llm_max_concurrent)
         raise LLMError("the model is busy")
+    started = time.perf_counter()
     try:
         response = _post_now(path, body, what)
     except LLMError:
@@ -124,7 +125,7 @@ def _post(feature: str, path: str, body: dict, what: str) -> httpx.Response:
     finally:
         slots.release()
     tokens = _usage_of(response)
-    usage.record(feature, model, "ok", *tokens)
+    usage.record(feature, model, "ok", *tokens, ms=round((time.perf_counter() - started) * 1000))
     return response
 
 
