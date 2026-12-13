@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMyScans, useScan } from '@/api/scans'
 import { Eyebrow } from '@/components/ui/Eyebrow'
@@ -16,17 +16,21 @@ export function ScanPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const { mutate } = scan
+  const [allowTraining, setAllowTraining] = useState(false) // PRIV-005: off unless the traveler ticks it
 
   const onPhoto = useCallback(
     (photo: Blob) =>
-      mutate(photo, {
-        onSuccess: (r) => {
-          if (r.status === 'recognized' && r.place)
-            navigate(trip ? `/trips/${trip.id}/places/${r.place.id}` : `/places/${r.place.id}`, { state: { confidence: r.confidence } })
+      mutate(
+        { photo, allowTraining },
+        {
+          onSuccess: (r) => {
+            if (r.status === 'recognized' && r.place)
+              navigate(trip ? `/trips/${trip.id}/places/${r.place.id}` : `/places/${r.place.id}`, { state: { confidence: r.confidence } })
+          },
+          onError: (err) => toast(err.message, 'error'),
         },
-        onError: (err) => toast(err.message, 'error'),
-      }),
-    [mutate, navigate, toast, trip],
+      ),
+    [mutate, navigate, toast, trip, allowTraining],
   )
 
   const notSure = scan.data && scan.data.status !== 'recognized' ? scan.data : null
@@ -42,7 +46,9 @@ export function ScanPage() {
                 <Icon name="alert" size={18} /> Not sure what this is
               </p>
               <p className="mt-2 text-sm text-ink-2">{notSure.message}</p>
-              <p className="mt-2 text-xs text-ink-3">Our team looks at photos we couldn’t recognize, so the app gets better at them.</p>
+              <p className="mt-2 text-xs text-ink-3">
+                {allowTraining ? 'You allowed us to use your photos to improve recognition.' : 'Tick the box below to let us learn from your photos.'}
+              </p>
             </div>
           )}
           <Recent />
@@ -50,6 +56,10 @@ export function ScanPage() {
             <p className="text-sm font-medium">Works best with</p>
             <p className="mt-2 text-sm text-on-dark-muted">Daylight, the whole monument in frame, and no people in front of it.</p>
             <AiNote what="The photo (location and camera details removed)" tone="dark" className="mt-3" />
+            <label className="mt-3 flex items-start gap-2.5 text-xs text-on-dark-muted">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[#b5552e]" checked={allowTraining} onChange={(e) => setAllowTraining(e.target.checked)} />
+              Let Egyptora use my photos to improve monument recognition. Off by default; it applies to the photos you take next.
+            </label>
           </div>
         </aside>
       </div>

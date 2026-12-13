@@ -120,3 +120,22 @@ def auth_header(client: TestClient, email: str, role: str = "traveler") -> dict:
             s.commit()
         res = client.post(f"{API}/auth/login", json={"email": email, "password": "password123"})
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def image_bytes(fmt: str = "JPEG", after: bytes = b"", exif_gps: bool = False) -> bytes:
+    """A real little image (uploads are decoded and saved again, SEC-011). `after` is appended after the image data
+    (decoders ignore it): tests put the mock recognizer's marker there. exif_gps adds a GPS position to the EXIF."""
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGB", (8, 6), (200, 120, 40))
+    out = io.BytesIO()
+    options = {}
+    if exif_gps:
+        exif = Image.Exif()
+        exif[0x010F] = "CameraMaker"  # Make
+        exif.get_ifd(0x8825)[2] = (30.0, 2.0, 0.0)  # GPSLatitude
+        options["exif"] = exif.tobytes()
+    image.save(out, format=fmt, **options)
+    return out.getvalue() + after

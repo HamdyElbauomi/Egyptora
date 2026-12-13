@@ -113,8 +113,12 @@ def llm_recognize(image_bytes: bytes, candidates: list[Candidate]) -> RecognizeO
     return RecognizeOut(label=label, confidence=round(confidence, 3))
 
 
-def recognize(image_bytes: bytes, candidates: list[Candidate] | None = None) -> RecognizeOut:
-    """`candidates` are the monuments the app knows (see known_monuments). Only the vision model needs them."""
+def recognize(
+    image_bytes: bytes, candidates: list[Candidate] | None = None, *, mock_source: bytes | None = None
+) -> RecognizeOut:
+    """`candidates` are the monuments the app knows (see known_monuments). Only the vision model needs them.
+    image_bytes is what the model sees: the cleaned photo (no location or camera details, PRIV-005). mock_source:
+    the bytes as uploaded, where AI_MOCK looks for its test marker (cleaning removes it)."""
     if settings.llm_ready and candidates:
         from app.ai.llm import LLMError
 
@@ -124,7 +128,7 @@ def recognize(image_bytes: bytes, candidates: list[Candidate] | None = None) -> 
             log.warning("vision model failed, answering not sure: %s", exc)
             return NOT_SURE
     if settings.ai_mock:
-        return mock_recognize(image_bytes)
+        return mock_recognize(mock_source if mock_source is not None else image_bytes)
     reason = "no vision model configured" if not settings.llm_ready else "no known monuments to choose from"
     record_fallback("monument recognition", "'not sure' answer", reason, candidates=len(candidates or []))
     return NOT_SURE

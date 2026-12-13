@@ -283,7 +283,7 @@ function ScanCard({ scan }: { scan: AdminScan }) {
   const label = useLabelScan()
   const toast = useToast()
   const [placeId, setPlaceId] = useState<number | ''>(scan.place_id ?? '')
-  const [train, setTrain] = useState(true)
+  const [train, setTrain] = useState(scan.training_ok) // PRIV-005: only photos the traveler allowed
   return (
     <li className={`${card} overflow-hidden`}>
       <img src={scan.image_url} alt="Traveler’s photo" className="aspect-[4/3] w-full bg-placeholder object-cover" />
@@ -311,10 +311,14 @@ function ScanCard({ scan }: { scan: AdminScan }) {
             ))}
           </select>
         </label>
-        <label className="mt-2.5 flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-[#2e6a58]" checked={train} onChange={(e) => setTrain(e.target.checked)} />
-          Use this photo for training
-        </label>
+        {scan.training_ok ? (
+          <label className="mt-2.5 flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-[#2e6a58]" checked={train} onChange={(e) => setTrain(e.target.checked)} />
+            Use this photo for training
+          </label>
+        ) : (
+          <p className="mt-2.5 text-[13px] text-ink-3">The traveler didn’t allow this photo for training.</p>
+        )}
         <Button
           size="sm"
           className="mt-3 w-full"

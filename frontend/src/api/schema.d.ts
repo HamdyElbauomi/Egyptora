@@ -1348,7 +1348,8 @@ export interface paths {
          * Label Scan
          * @description Why: correct the model by choosing the right place for the photo (also fixes a wrong confident guess).
          *     Effect: the scan gets the place (the traveler sees it in GET /scans). With add_to_training=true
-         *     the photo is copied into the place's images (source="user_scan"), so the next training run improves.
+         *     the photo is copied into the place's images (source="user_scan"), so the next training run improves; only
+         *     for scans whose traveler allowed it (training_ok, PRIV-005), 409 otherwise.
          *     Scan photos are never shown on the public place page.
          */
         post: operations["label_scan_api_v1_admin_ai_scans__scan_id__label_post"];
@@ -2803,6 +2804,11 @@ export interface components {
             user_id: number;
             /** Labeled */
             labeled: boolean;
+            /**
+             * Training Ok
+             * @default false
+             */
+            training_ok: boolean;
         };
         /** AlertOut */
         AlertOut: {
@@ -2986,6 +2992,12 @@ export interface components {
              * @description JPEG, PNG or WebP, up to 5 MB
              */
             photo: string;
+            /**
+             * Allow Training
+             * @description PRIV-005: the traveler lets Egyptora use this photo to improve recognition
+             * @default false
+             */
+            allow_training: boolean;
         };
         /** Body_upload_document_api_v1_company_me_documents_post */
         Body_upload_document_api_v1_company_me_documents_post: {
@@ -4283,11 +4295,8 @@ export interface components {
         LabelScanIn: {
             /** Place Id */
             place_id: number;
-            /**
-             * Add To Training
-             * @default true
-             */
-            add_to_training: boolean;
+            /** Add To Training */
+            add_to_training?: boolean | null;
         };
         /** LabelScanOut */
         LabelScanOut: {
