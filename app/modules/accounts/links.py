@@ -68,6 +68,7 @@ def send_verification(user: User, token: str) -> None:
         "Confirm your email for Egyptora",
         f"Hello {user.name},\n\nPlease confirm this email address for your Egyptora account:\n{link}\n\n"
         "The link works for 48 hours. If you didn't create an account, you can ignore this email.\n",
+        template="account.verify_email",
     )
 
 
@@ -79,4 +80,5 @@ def send_password_reset(user: User, token: str) -> None:
         f"Hello {user.name},\n\nSomeone (hopefully you) asked to reset the password of your Egyptora account.\n"
         f"Choose a new password here:\n{link}\n\n"
         "The link works for 30 minutes and only once. If you didn't ask, ignore this email: your password stays.\n",
+        template="account.reset_password",
     )

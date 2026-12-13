@@ -48,7 +48,7 @@ def test_forgot_password_answer_does_not_depend_on_the_account(client, monkeypat
     email = f"enum-{uid()}@test.dev"
     auth_header(client, email)
     sent = []
-    monkeypatch.setattr("app.modules.accounts.links.send_email", lambda to, subject, body: sent.append(to))
+    monkeypatch.setattr("app.modules.accounts.links.send_email", lambda to, subject, body, **_: sent.append(to))
 
     def ask(address):
         res = client.post(f"{API}/auth/password/forgot", json={"email": address})
