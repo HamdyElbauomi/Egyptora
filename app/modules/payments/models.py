@@ -13,8 +13,9 @@ PAYMENT_STATUSES = ("pending", "succeeded", "failed", "refunded")
 class Payment(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "payments"
 
-    booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # DB-004: kept for accounting when the traveler deletes their account (user_id becomes NULL)
+    booking_id: Mapped[int] = mapped_column(ForeignKey("bookings.id", ondelete="RESTRICT"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     amount: Mapped[int] = mapped_column(Integer)  # whole EGP
     currency: Mapped[str] = mapped_column(String(3), default="EGP", server_default="EGP")
     provider: Mapped[str] = mapped_column(String(20))  # fake | paymob

@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core import clock, events
@@ -336,3 +336,20 @@ def notify(db: Session, booking: Booking, event: str) -> None:
             f"{stay}.\nReason: {booking.cancel_reason or 'not given'}",
         )
         tell(traveler, f"Booking cancelled: {ref}", f"{stay}.")
+
+
+DELETED_TRAVELER = "Deleted traveler"
+
+
+def anonymise_traveler(db: Session, user_id: int) -> int:
+    """DB-004: before a traveler's account is deleted, their bookings and payments stay (they are the company's and
+    Egyptora's financial records) but lose everything that identifies the person: guest name and phone, the note,
+    the link to the account. Returns how many bookings were anonymised. The caller commits."""
+    bookings = db.execute(
+        update(Booking)
+        .where(Booking.user_id == user_id)
+        .values(user_id=None, guest_name=DELETED_TRAVELER, guest_phone="-", note=None)
+        .returning(Booking.id)
+    ).all()
+    db.execute(update(Payment).where(Payment.user_id == user_id).values(user_id=None))
+    return len(bookings)
