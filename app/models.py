@@ -5,6 +5,7 @@ If you add a new models file, import it here.
 
 from app.ai.rag.models import KnowledgeChunk
 from app.ai.usage import AIUsage
+from app.core.audit import AuditEvent
 from app.core.database import Base
 from app.core.jobs import Job, JobSchedule
 from app.core.rate_limit import RateLimitHit
@@ -23,6 +24,7 @@ from app.modules.trips.models import Trip, TripCity, TripDay, TripInterest, Trip
 
 __all__ = [
     "AIUsage",
+    "AuditEvent",
     "Base",
     "Booking",
     "ChatMessage",

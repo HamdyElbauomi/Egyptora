@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.usage import AIUsage, calls_today, cost_usd
 from app.core import clock
+from app.core.audit import audit
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
@@ -149,7 +150,9 @@ def fix_query(query_id: int, body: FixSqlIn, user: User = Depends(admin), db: Se
     except Exception as exc:  # noqa: BLE001 - show the admin why the SQL can't be used
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{type(exc).__name__}: {exc}"[:500]) from exc
     cards = cards_for_ids(db, hotel_ids_in_order(rows))
+    before = {"fixed_sql": q.fixed_sql}
     q.fixed_sql = body.sql.strip().rstrip(";").strip()
+    audit(db, user, "nl_query.fix", "nl_query", q.id, before=before, after={"fixed_sql": q.fixed_sql})
     q.reviewed_by = user.id
     db.commit()
     return FixOut(

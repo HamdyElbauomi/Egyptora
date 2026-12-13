@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.jobs import Job
@@ -69,6 +70,7 @@ def retry_job(job_id: int, db: Session = Depends(get_db)) -> FailedJobOut:
     """Why: the cause is fixed (the mail server works again). The worker runs it now, with a fresh set of retries."""
     job = failed_job(db, job_id)
     job.status, job.attempts, job.run_at, job.finished_at = "queued", 0, clock.now(), None
+    audit(db, None, "job.retry", "job", job.id, before={"status": "failed"}, after={"status": "queued"})
     db.commit()
     return FailedJobOut(id=job.id, kind=job.kind, what=describe(job), attempts=0, last_error=job.last_error,
                         created_at=job.created_at, failed_at=None)  # fmt: skip
@@ -77,6 +79,8 @@ def retry_job(job_id: int, db: Session = Depends(get_db)) -> FailedJobOut:
 @router.post("/{job_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
 def dismiss_job(job_id: int, db: Session = Depends(get_db)) -> Response:
     """Why: it no longer matters (a wrong address, an old booking). Deletes it, with its email text."""
-    db.delete(failed_job(db, job_id))
+    job = failed_job(db, job_id)
+    audit(db, None, "job.dismiss", "job", job.id, before={"status": "failed", "kind": job.kind}, after=None)
+    db.delete(job)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

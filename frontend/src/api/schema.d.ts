@@ -2444,6 +2444,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Log
+         * @description Why: disputes and incidents ("who suspended this company?", "who cancelled this paid booking?").
+         *     Newest first; filter by action, target or actor.
+         */
+        get: operations["activity_log_api_v1_admin_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/{path}": {
         parameters: {
             query?: never;
@@ -2813,6 +2834,40 @@ export interface components {
             answer: string;
             /** Grounded */
             grounded: boolean;
+        };
+        /** AuditEventOut */
+        AuditEventOut: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Actor Id */
+            actor_id: number | null;
+            /** Actor Name */
+            actor_name: string | null;
+            /** Actor Email */
+            actor_email: string | null;
+            /** Actor Role */
+            actor_role: string | null;
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string | null;
+            /** Target Id */
+            target_id: number | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+            /** Request Id */
+            request_id: string | null;
         };
         /** Body_import_hotels_api_v1_admin_hotels_import_post */
         Body_import_hotels_api_v1_admin_hotels_import_post: {
@@ -4529,6 +4584,17 @@ export interface components {
         Page_AdminScanOut_: {
             /** Data */
             data: components["schemas"]["AdminScanOut"][];
+            /** Page */
+            page: number;
+            /** Limit */
+            limit: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[AuditEventOut] */
+        Page_AuditEventOut_: {
+            /** Data */
+            data: components["schemas"]["AuditEventOut"][];
             /** Page */
             page: number;
             /** Limit */
@@ -9779,6 +9845,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_log_api_v1_admin_audit_get: {
+        parameters: {
+            query?: {
+                /** @description Starts with, e.g. "booking." or "company.suspend" */
+                action?: string | null;
+                /** @description company, offer, booking, payment, nl_query, job... */
+                target_type?: string | null;
+                target_id?: number | null;
+                actor_id?: number | null;
+                /** @description Page number, starting at 1 */
+                page?: number;
+                /** @description Items per page (max 100) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditEventOut_"];
+                };
             };
             /** @description Validation Error */
             422: {

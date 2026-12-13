@@ -12,6 +12,7 @@ from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.ai.sentiment import analyze
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate
@@ -76,6 +77,7 @@ def approve(
     initial = initial_score_from_checklist(
         body.license_verified, body.google_rating, body.years_active, body.social_presence
     )
+    before = {"status": company.status}
     company.google_rating = body.google_rating
     company.years_active = body.years_active
     company.initial_score = initial
@@ -84,6 +86,8 @@ def approve(
     company.reject_reason = None
     company.approved_by = user.id
     company.approved_at = datetime.now(UTC)
+    audit(db, user, "company.approve", "company", company.id, before=before,
+          after={"status": "approved", "initial_score": float(initial), **body.model_dump(mode="json")})  # fmt: skip
     db.commit()
     db.refresh(company)
     return ApproveOut(company=to_admin_out(db, company), initial_score=initial, trust_score=float(company.trust_score))
@@ -99,6 +103,8 @@ def reject(
     require_status(company, "pending")
     company.status = "rejected"
     company.reject_reason = body.reason
+    audit(db, user, "company.reject", "company", company.id, before={"status": "pending"},
+          after={"status": "rejected", "reason": body.reason})  # fmt: skip
     db.commit()
     db.refresh(company)
     return to_admin_out(db, company)
@@ -113,6 +119,8 @@ def suspend(company_id: int, user: User = Depends(admin), db: Session = Depends(
     require_status(company, "approved")
     paused = pause_all_for_company(db, company.id)
     company.status = "suspended"
+    audit(db, user, "company.suspend", "company", company.id, before={"status": "approved"},
+          after={"status": "suspended", "paused_offers": paused})  # fmt: skip
     db.commit()
     db.refresh(company)
     return SuspendOut(company=to_admin_out(db, company), paused_offers=paused)

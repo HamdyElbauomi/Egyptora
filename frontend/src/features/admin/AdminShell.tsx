@@ -12,6 +12,7 @@ const NAV: PortalNavItem[] = [
   { to: '/admin/catalog', label: 'Catalog', icon: 'list' },
   { to: '/admin/ready-trips', label: 'Ready-made trips', icon: 'bookmark' },
   { to: '/admin/ai', label: 'AI quality', icon: 'spark' },
+  { to: '/admin/activity', label: 'Activity log', icon: 'clock' },
 ]
 
 /** Admin frame: the shared dark sidebar with the console's sections. */

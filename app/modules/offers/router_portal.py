@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.audit import audit
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams
@@ -137,14 +138,22 @@ def update_offer(
         elif offer.board == "room_only":
             changes["board"] = "breakfast"
     old_price = offer.price_per_night
+    before = {field: _plain(getattr(offer, field)) for field in changes}
     for field, value in changes.items():
         setattr(offer, field, value)
     db.flush()
+    audit(db, user, "offer.update", "offer", offer.id, before=before,
+          after={field: _plain(getattr(offer, field)) for field in changes})  # fmt: skip
     if offer.price_per_night < old_price:
         create_undercut_alerts(db, offer, old_price=old_price)
     db.commit()
     db.refresh(offer)
     return to_my_out(db, offer)
+
+
+def _plain(value: object) -> object:
+    """A JSON-friendly value for the audit row (dates as text)."""
+    return value if value is None or isinstance(value, (bool, int, float, str)) else str(value)
 
 
 @router.post("/offers/{offer_id}/pause", response_model=MyOfferOut)
