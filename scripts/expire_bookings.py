@@ -2,9 +2,8 @@
 
     python -m scripts.expire_bookings
 
-Run it every 15 minutes or so from a scheduler (cron on a server, an EventBridge schedule on AWS). The API also
-expires overdue bookings whenever bookings are shown or changed, so this only makes the emails go out on time
-when nobody is using the site.
+The job worker (python -m scripts.worker) already runs this every 15 minutes; this script is for running it once
+by hand. The API also expires overdue bookings whenever bookings are shown or changed.
 """
 
 from app.core.database import SessionLocal

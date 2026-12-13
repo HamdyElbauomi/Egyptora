@@ -140,6 +140,8 @@ Settings are read from environment variables or `.env`:
 | `DB_STATEMENT_TIMEOUT_MS` | Any API query running longer is cancelled (0 = no limit) | `15000` |
 | `PUBLIC_CACHE_SECONDS` | How long each worker keeps `/landing`, `/cities` and `/interests` (also sent as `Cache-Control` for a CDN); admin and company changes clear it at once on that worker. 0 = off | `60` |
 | `LOG_LEVEL` / `LOG_FORMAT` | App logs on stdout; `auto` = JSON lines in production, readable text elsewhere (OBS-001) | `INFO` / `auto` |
+| `WORKER_POLL_SECONDS` | How often an idle job worker looks for work (REL-005) | `2` |
+| `JOB_RETENTION_DAYS` / `NL_QUERY_RETENTION_DAYS` | Finished jobs / stored hotel-search questions are deleted after this many days (daily clean-up job) | `14` / `90` |
 | `PAYMENT_PROVIDER` | `fake` (test card page, no real money) or `paymob` (needs all four `PAYMOB_` keys, or the app won't start) | `fake` |
 | `DEMO_MODE` | A public demo: production settings with fake payments and sample data | `false` |
 
@@ -228,6 +230,19 @@ demo, not for real traffic. Before launch, pick models with a paid plan (or your
   answers with its rule-based version, so the app keeps working;
 - every call is counted per day and feature, with tokens, in the admin console (AI quality → Model usage); the
   overview warns from 80% of the daily limit.
+
+### Background jobs
+
+Run the job worker next to the API, as its own process (one is enough; more are safe):
+
+```bash
+python -m scripts.worker
+```
+
+It runs the `jobs` table: periodic work (expire overdue bookings every 15 minutes, a daily clean-up of old jobs
+and stored search questions) and work queued by the API. A failing job is retried with growing pauses
+(30 s, 2 min, 8 min...) and, after its last attempt, kept as `failed` with its error. On SIGTERM or Ctrl+C it
+finishes the job in hand and stops. New jobs are added in `app/jobs.py`.
 
 ### Health checks
 
