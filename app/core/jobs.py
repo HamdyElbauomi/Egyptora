@@ -32,7 +32,6 @@ from app.core.database import Base, CreatedAtMixin, IdMixin, SessionLocal
 
 log = logging.getLogger("egyptora.jobs")
 
-JOB_STATUSES = ("queued", "running", "done", "failed")
 FIRST_PAUSE = timedelta(seconds=30)
 STALE_AFTER = timedelta(minutes=10)
 
@@ -47,7 +46,7 @@ class Job(IdMixin, CreatedAtMixin, Base):
 
     kind: Mapped[str] = mapped_column(String(60))
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
-    status: Mapped[str] = mapped_column(String(10), default="queued")
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | done | failed
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, default=5)
     run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.audit import audit
 from app.core.jobs import Job
-from app.core.legal import Consent
+from app.core.legal import CONTACT_EMAIL, Consent
 from app.core.storage import delete_file, link_for
 from app.modules.accounts.models import User, UserSession
 from app.modules.ai_quality.models import NLQuery
@@ -35,7 +35,7 @@ from app.modules.payments.models import Payment
 from app.modules.places.models import Scan
 from app.modules.trips.models import Trip, TripCity, TripDay, TripInterest, TripItem
 
-CONTACT = "egyptora1@gmail.com"
+CONTACT = CONTACT_EMAIL  # one address for privacy questions, also in the policies (PRIV-001)
 SECRET_COLUMNS = {"password_hash", "token_hash", "refresh_jti_hash", "previous_jti_hash"}
 
 

@@ -69,8 +69,3 @@ def require_role(*roles: str) -> Callable[..., User]:
         return user
 
     return checker
-
-
-def not_implemented(owner: str) -> HTTPException:
-    """Placeholder for endpoints not built yet. Replace the `raise not_implemented(...)` line with real code."""
-    return HTTPException(status.HTTP_501_NOT_IMPLEMENTED, f"Not implemented yet (owner: {owner})")
