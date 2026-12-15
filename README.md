@@ -100,6 +100,17 @@ python -m scripts.seed
 uvicorn app.main:app --reload
 ```
 
+**Or run the whole app in containers**, the way it runs on the servers (DEV-001):
+
+```bash
+docker compose --profile app up --build                            # http://localhost:8080
+docker compose --profile app run --rm migrate python -m scripts.seed   # demo data, once
+```
+
+`Dockerfile` builds one image for the API, the job worker and the migration step (the command decides which runs);
+`frontend/Dockerfile` builds the web app and serves it with nginx, which passes `/api` to the API. Both images are
+built and started in CI (`images` job).
+
 **Dependencies are locked** (CQ-002): `requirements.txt` and `requirements-dev.txt` pin every package, with hashes,
 so every install (laptop, CI, the Docker image) gets the same versions. The packages we depend on directly, and the
 versions we accept, are in `requirements.in` and `requirements-dev.in`. To add or upgrade one, edit the `.in` file
