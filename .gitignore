@@ -13,3 +13,6 @@ models_weights/
 .DS_Store
 .idea/
 .vscode/
+
+# Filled-in settings for servers (DEV-004): only the .example files are committed
+deploy/env/*.env

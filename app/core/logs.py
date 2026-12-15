@@ -102,7 +102,7 @@ def route_path(scope) -> str:
 def log_format() -> str:
     if settings.log_format in ("json", "text"):
         return settings.log_format
-    return "json" if settings.environment == "prod" else "text"
+    return "json" if settings.deployed else "text"
 
 
 class RequestContext:

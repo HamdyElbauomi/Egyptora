@@ -4,7 +4,7 @@ Dev logins (password for all: DEV_PASSWORD below, also in the README):
   admin@egyptora.dev, traveler1@egyptora.dev .. traveler3@egyptora.dev,
   sunrise@egyptora.dev, bluelotus@egyptora.dev, nilehorizon@egyptora.dev, pharaohpath@egyptora.dev
 
-On a server (ENVIRONMENT=prod) scripts/seed.py only runs for a DEMO_MODE site: there the password comes from
+On a server (ENVIRONMENT=staging or prod) scripts/seed.py only runs for a DEMO_MODE site: there the password comes from
 SEED_PASSWORD and no admin is seeded (create it with python -m scripts.create_admin). See scripts/seed.py.
 """
 
