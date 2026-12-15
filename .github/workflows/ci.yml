@@ -142,7 +142,12 @@ jobs:
           for image in api web; do
             for tag in "$GITHUB_SHA" main; do
               docker tag "egyptora-$image:local" "ghcr.io/$owner/egyptora-$image:$tag"
-              docker push "ghcr.io/$owner/egyptora-$image:$tag"
+              # A package's first push can be refused once while GHCR creates it: try again before failing.
+              for attempt in 1 2 3; do
+                docker push "ghcr.io/$owner/egyptora-$image:$tag" && break
+                [ "$attempt" = 3 ] && exit 1
+                sleep 10
+              done
             done
           done
       - name: Logs
