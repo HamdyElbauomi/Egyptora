@@ -13,6 +13,8 @@ COPY requirements.txt /tmp/requirements.txt
 RUN /venv/bin/pip install --require-hashes -r /tmp/requirements.txt
 
 FROM python:3.12-slim
+# Links the GHCR package to the repository (its page, and access for the repository's workflows).
+LABEL org.opencontainers.image.source="https://github.com/HamdyElbauomi/Egyptora"
 ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

@@ -11,6 +11,8 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
+# Links the GHCR package to the repository (its page, and access for the repository's workflows).
+LABEL org.opencontainers.image.source="https://github.com/HamdyElbauomi/Egyptora"
 # Alpine security fixes published after the base image was built (the CI image scan fails on fixable HIGH/CRITICAL).
 USER root
 RUN apk upgrade --no-cache
