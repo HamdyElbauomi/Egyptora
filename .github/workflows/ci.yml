@@ -87,6 +87,12 @@ jobs:
           curl -fsS -D - -o /dev/null localhost:8080/api/v1/cities | grep -qi '^x-request-id'
           docker compose logs worker | grep -q 'worker started'
           test "$(docker compose exec -T api id -u)" = "10001"   # not root
+      - name: Stops cleanly on SIGTERM (REL-003)
+        run: |
+          docker compose stop -t 30 api worker
+          test "$(docker compose ps -a api --format '{{.ExitCode}}')" = "0"
+          test "$(docker compose ps -a worker --format '{{.ExitCode}}')" = "0"
+          docker compose logs worker | grep -q 'worker stopped'
       - name: Logs
         if: always()
         run: docker compose --profile app logs --no-color | tail -200

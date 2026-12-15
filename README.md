@@ -111,6 +111,14 @@ docker compose --profile app run --rm migrate python -m scripts.seed   # demo da
 `frontend/Dockerfile` builds the web app and serves it with nginx, which passes `/api` to the API. Both images are
 built and started in CI (`images` job).
 
+**Production server settings** (REL-003), read by the image's start command:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `WEB_CONCURRENCY` | uvicorn worker processes; each has its own database pool (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`) | `2` |
+| `GRACEFUL_TIMEOUT` | on SIGTERM, seconds requests in flight get to finish (new connections are refused at once); give the platform a longer stop timeout, e.g. 30 s | `25` |
+| `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted for the client IP (rate limits, logs): the load balancer's network, never `*` when the API is reachable directly | `127.0.0.1` |
+
 **Dependencies are locked** (CQ-002): `requirements.txt` and `requirements-dev.txt` pin every package, with hashes,
 so every install (laptop, CI, the Docker image) gets the same versions. The packages we depend on directly, and the
 versions we accept, are in `requirements.in` and `requirements-dev.in`. To add or upgrade one, edit the `.in` file
