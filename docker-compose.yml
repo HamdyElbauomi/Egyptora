@@ -1,5 +1,13 @@
-# Local PostgreSQL for development: docker compose up -d db
-# Listens on localhost:5433 (not the usual 5432) so it never clashes with a PostgreSQL installed on your laptop.
+# Local development and a production-like run on your machine.
+#
+#   docker compose up -d db                  only PostgreSQL, for `uvicorn --reload` + `npm run dev` (README)
+#   docker compose --profile app up --build  the whole app in containers, as on the servers (DEV-001):
+#                                            db → migrate (alembic upgrade head, then exits) → api + worker → web
+#                                            then open http://localhost:8080
+#
+# The database listens on localhost:5433 (not the usual 5432) so it never clashes with a PostgreSQL on your laptop.
+# The `app` profile runs with ENVIRONMENT=dev and the demo data only after you seed it:
+#   docker compose --profile app run --rm migrate python -m scripts.seed
 services:
   db:
     image: postgres:16
@@ -17,5 +25,56 @@ services:
       interval: 5s
       retries: 10
 
+  migrate:
+    profiles: [app]
+    build: .
+    image: egyptora-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment: &api-env
+      DATABASE_URL: postgresql+psycopg://egyptora:egyptora@db:5432/egyptora
+      ENVIRONMENT: dev
+      FRONTEND_URL: http://localhost:8080
+      PUBLIC_API_URL: http://localhost:8080
+      CORS_ORIGINS: '["http://localhost:8080"]'
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    image: egyptora-api:local
+    environment: *api-env
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    profiles: [app]
+    image: egyptora-api:local
+    command: ["python", "-m", "scripts.worker"]
+    environment: *api-env
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    profiles: [app]
+    build: ./frontend
+    image: egyptora-web:local
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  uploads:

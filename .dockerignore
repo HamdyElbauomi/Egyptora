@@ -1,0 +1,11 @@
+# Only what the image needs goes in (DEV-001): secrets, local data, the frontend and tests stay out.
+*
+!Dockerfile
+!requirements.txt
+!alembic.ini
+!app/
+!migrations/
+!scripts/
+**/__pycache__
+**/*.pyc
+scripts/db/

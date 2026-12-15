@@ -61,3 +61,35 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  images:
+    # DEV-001: the production images build, and the whole app starts from them: migrations, API, worker, web.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images and start the app
+        run: docker compose --profile app up -d --build
+      - name: Wait until the API is ready behind nginx
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS localhost:8080/health/ready && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Smoke test
+        run: |
+          set -e
+          test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = "0"
+          curl -fsS localhost:8080/health | grep -q '"ok"'
+          curl -fsS localhost:8080/ | grep -q 'id="root"'
+          curl -fsS localhost:8080/trips/1 | grep -q 'id="root"'   # the app's own routes load index.html
+          curl -fsS localhost:8080/api/v1/cities > /dev/null
+          curl -fsS -D - -o /dev/null localhost:8080/api/v1/cities | grep -qi '^x-request-id'
+          docker compose logs worker | grep -q 'worker started'
+          test "$(docker compose exec -T api id -u)" = "10001"   # not root
+      - name: Logs
+        if: always()
+        run: docker compose --profile app logs --no-color | tail -200
+      - name: Stop
+        if: always()
+        run: docker compose --profile app down -v

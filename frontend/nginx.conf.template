@@ -1,0 +1,35 @@
+# Serves the built app and passes API traffic to the API container (DEV-001). nginx fills ${API_UPSTREAM} in
+# from the environment when the container starts.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    client_max_body_size 12m;  # uploads: scans 5 MB, licences 10 MB
+    server_tokens off;
+
+    location /api/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $http_x_request_id;
+        proxy_read_timeout 60s;  # the AI features may take a while (AI-002 caps them below this)
+    }
+    location /uploads/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_set_header Host $host;
+    }
+    location = /health { proxy_pass ${API_UPSTREAM}; }
+    location = /health/ready { proxy_pass ${API_UPSTREAM}; }
+
+    # Built files have content hashes in their names: cache them for a year. index.html never.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;  # the app's own routes (/trips/12, /shared/abc) load index.html
+    }
+}
