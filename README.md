@@ -100,6 +100,18 @@ python -m scripts.seed
 uvicorn app.main:app --reload
 ```
 
+**Dependencies are locked** (CQ-002): `requirements.txt` and `requirements-dev.txt` pin every package, with hashes,
+so every install (laptop, CI, the Docker image) gets the same versions. The packages we depend on directly, and the
+versions we accept, are in `requirements.in` and `requirements-dev.in`. To add or upgrade one, edit the `.in` file
+and compile the lock again with [uv](https://docs.astral.sh/uv/) (`pip install uv`):
+
+```bash
+uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
+uv pip compile requirements-dev.in --universal --python-version 3.11 --generate-hashes -o requirements-dev.txt
+```
+
+Dependabot opens weekly pull requests for updates (Python, npm, GitHub Actions); merge them once CI passes.
+
 Interactive API docs: **http://localhost:8000/docs** (development only: with `ENVIRONMENT=prod`, `/docs`, `/redoc` and `/openapi.json` are not served)
 
 Sample accounts (development only, password `egyptora123`; never used on a server, see [Configuration](#configuration)): `admin@egyptora.dev`, `traveler1@egyptora.dev`, `sunrise@egyptora.dev`.
