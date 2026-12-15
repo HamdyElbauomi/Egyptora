@@ -116,7 +116,7 @@ jobs:
           test "$(docker compose ps -a worker --format '{{.ExitCode}}')" = "0"
           docker compose logs worker | grep -q 'worker stopped'
       - name: Scan the images for known vulnerabilities (fixable, high or critical)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0  # immutable release; older tags were hijacked (Mar 2026)
         with:
           scan-type: image
           image-ref: egyptora-api:local
@@ -124,7 +124,7 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan the web image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0  # immutable release; older tags were hijacked (Mar 2026)
         with:
           scan-type: image
           image-ref: egyptora-web:local
