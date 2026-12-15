@@ -17,6 +17,8 @@ ENV PATH=/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UPLOAD_DIR=/app/uploads
+# Debian security fixes published after the base image was built (the CI image scan fails on fixable HIGH/CRITICAL).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --create-home --home-dir /home/egyptora egyptora
 WORKDIR /app
 COPY --from=build /venv /venv

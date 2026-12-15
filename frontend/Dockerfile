@@ -11,6 +11,10 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
+# Alpine security fixes published after the base image was built (the CI image scan fails on fixable HIGH/CRITICAL).
+USER root
+RUN apk upgrade --no-cache
+USER 101
 ENV API_UPSTREAM=http://api:8000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html

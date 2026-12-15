@@ -452,7 +452,16 @@ alembic check                       # models and migrations are in sync
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-All of these run on every pull request.
+CI (`.github/workflows/ci.yml`) runs on every pull request and every push to main (DEV-002):
+
+| Job | What it checks |
+|---|---|
+| `test` | ruff, migrations apply and match the models, the test suite with coverage of at least 94% (including every migration up, down and up again) |
+| `frontend` | lint, types, unit tests, production build |
+| `security` | `pip-audit` on the lock file and `npm audit` on what ships to browsers: known vulnerabilities fail the build |
+| `images` | builds the API and web images, starts the whole app from them and smoke-tests it, stops it gracefully, scans both images with Trivy (fixable high/critical); on main, publishes them to GitHub Container Registry as `ghcr.io/<owner>/egyptora-api:<commit>` and `egyptora-web:<commit>` |
+
+Deploying to staging from main is added with AWS (Phase 8).
 
 The tests use `TEST_DATABASE_URL` (default: `egyptora_test` on the local Docker database) and never `DATABASE_URL`. They refuse to start unless the database name ends with `_test`, because each run drops every table.
 
