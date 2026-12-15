@@ -45,7 +45,7 @@ def send_email(to: str | None, subject: str, body: str, *, template: str = "emai
     fails (REL-004). Without SMTP_HOST (development) it is logged instead. Never raises."""
     if not to:
         return
-    production = settings.environment == "prod"
+    production = settings.deployed  # staging too: never print emails on a server
     if not production:
         outbox.append(Mail(to, subject, body))
     if not settings.smtp_host:

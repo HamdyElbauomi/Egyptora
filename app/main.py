@@ -50,7 +50,7 @@ API_PREFIX = "/api/v1"
 
 # SEC-017: production doesn't hand out the route map (Swagger, ReDoc, the OpenAPI schema). The frontend's types
 # are generated from a development server, so nothing else needs them there.
-HIDE_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "prod" else {}
+HIDE_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.deployed else {}
 
 setup_logging()
 setup_sentry()  # OBS-002: only with SENTRY_DSN

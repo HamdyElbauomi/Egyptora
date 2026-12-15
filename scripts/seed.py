@@ -10,9 +10,10 @@ finished paid stay to review.
 
 Where sample data may go (seed_plan):
 - ENVIRONMENT=dev or test: every sample account, admin included, gets the development password from the README.
-- ENVIRONMENT=prod with DEMO_MODE=true (a public demo): every sample account gets SEED_PASSWORD (12+ characters,
-  set it only for this command), and no admin is seeded: create it with python -m scripts.create_admin.
-- ENVIRONMENT=prod without DEMO_MODE: refused. A live site gets the catalog only (--catalog).
+- ENVIRONMENT=staging or prod with DEMO_MODE=true (a public demo): every sample account gets SEED_PASSWORD
+  (12+ characters, set it only for this command), and no admin is seeded: create it with
+  python -m scripts.create_admin.
+- ENVIRONMENT=staging or prod without DEMO_MODE: refused. A live site gets the catalog only (--catalog).
 
 Each seed function must be safe to run twice (check before inserting).
 """
@@ -50,11 +51,11 @@ class SeedPlan:
 
 
 def seed_plan(s: Settings, env: dict[str, str]) -> SeedPlan:
-    if s.environment != "prod":
+    if not s.deployed:
         return SeedPlan(accounts_seed.DEV_PASSWORD, with_admin=True)
     if not s.demo_mode:
         raise SeedRefused(
-            "ENVIRONMENT=prod without DEMO_MODE: a live site gets no sample data. Seed the catalog with "
+            f"ENVIRONMENT={s.environment} without DEMO_MODE: a live site gets no sample data. Seed the catalog with "
             "python -m scripts.seed --catalog, and create the first admin with python -m scripts.create_admin"
         )
     password = env.get("SEED_PASSWORD", "")

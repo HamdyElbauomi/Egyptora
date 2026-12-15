@@ -21,9 +21,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Egyptora API"
-    # prod turns on the production checks in check_settings (run by get_settings at startup): the app refuses
-    # to start with development values.
-    environment: Literal["dev", "test", "prod"] = "dev"
+    # DEV-004: dev (a laptop), test (pytest), staging (the rehearsal site on AWS), prod (the real site).
+    # staging and prod are "deployed": the same production checks in check_settings (run by get_settings at
+    # startup) refuse development values, logs are JSON, API docs are hidden, emails are never printed. What
+    # differs between them is only their values (their own database, secrets, addresses): deploy/env/*.env.example.
+    environment: Literal["dev", "test", "staging", "prod"] = "dev"
     # OBS-001: app logs go to stdout; "auto" means JSON lines in prod, readable text elsewhere
     log_level: str = "INFO"
     log_format: Literal["auto", "json", "text"] = "auto"
@@ -137,13 +139,19 @@ class Settings(BaseSettings):
     # RATE_LIMITS_ENABLED=false.
     rate_limits_enabled: bool = True
 
+    @property
+    def deployed(self) -> bool:
+        """staging or prod: a real server, with the production checks and behavior (DEV-004)."""
+        return self.environment in ("staging", "prod")
+
 
 def _is_local(url: str) -> bool:
     return (urlsplit(url).hostname or "") in LOCAL_HOSTS
 
 
 class UnsafeSettingsError(RuntimeError):
-    """Raised at startup when settings contradict each other, or ENVIRONMENT=prod has a development value."""
+    """Raised at startup when settings contradict each other, or a deployed environment (staging, prod) has a
+    development value."""
 
 
 def check_settings(s: Settings) -> None:
@@ -153,7 +161,7 @@ def check_settings(s: Settings) -> None:
     Lists every problem at once. A plain error, not a pydantic one: pydantic would print the input values,
     secrets included."""
     problems = payment_problems(s)
-    if s.environment == "prod":
+    if s.deployed:
         problems += production_problems(s)
     if problems:
         raise UnsafeSettingsError(f"ENVIRONMENT={s.environment} refuses these settings:\n- " + "\n- ".join(problems))
@@ -170,7 +178,7 @@ def payment_problems(s: Settings) -> list[str]:
             problems.append(f"PAYMENT_PROVIDER=paymob needs every Paymob key; missing: {', '.join(missing)}")
         if s.demo_mode:
             problems.append("DEMO_MODE=true takes no real money: use PAYMENT_PROVIDER=fake, or DEMO_MODE=false")
-    elif s.environment == "prod" and not s.demo_mode:
+    elif s.deployed and not s.demo_mode:
         problems.append(
             "PAYMENT_PROVIDER=fake takes no real money: use PAYMENT_PROVIDER=paymob with its keys, "
             "or DEMO_MODE=true for a demo site"
@@ -180,7 +188,11 @@ def payment_problems(s: Settings) -> list[str]:
 
 def production_problems(s: Settings) -> list[str]:
     """Each problem names the variable to fix. Secret values are never repeated in the message."""
-    problems = []
+    problems = [
+        f"{name.upper()} is still a placeholder from deploy/env/*.env.example: set the real value"
+        for name, value in s
+        if isinstance(value, str) and value.startswith("<") and value.endswith(">")
+    ]
     if s.jwt_secret == DEV_JWT_SECRET or len(s.jwt_secret) < MIN_JWT_SECRET_LENGTH:
         problems.append(
             f"JWT_SECRET must be a new random value of at least {MIN_JWT_SECRET_LENGTH} characters, not the "
