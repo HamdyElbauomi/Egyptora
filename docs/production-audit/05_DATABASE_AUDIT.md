@@ -1,6 +1,6 @@
 # 05 — Database Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: 28 tables + 1 view (`hotel_best_price`), migrations 0001–0006, `app/core/database.py`, seeds, tests' database handling.
 

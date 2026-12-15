@@ -1,6 +1,6 @@
 # 10 — Reliability Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: failure handling, health checks, timeouts, retries, background work, graceful shutdown.
 
@@ -10,13 +10,13 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 |---|---|---|---|---|---|---|---|---|
 | 0 | 0 | 4 | 1 | 0 | 5 | 1 | 4 | 0 |
 
-**Category score after Phase 5: 76 / 100** (baseline 42). A readiness check covers the database and migrations (REL-001); unexpected errors answer a JSON 500 with a code that leads to the log line (REL-002); a job worker runs time-based work with retries (REL-005) and emails are retried, with failures shown to the admin (REL-004). Model failures fall back fast (Phase 4). Loses points for no production server configuration or tested graceful shutdown of the API (REL-003).
+**Category score after Phase 7: 80 / 100** (baseline 42). A readiness check covers the database and migrations (REL-001); unexpected errors answer a JSON 500 with a code that leads to the log line (REL-002); a job worker runs time-based work with retries (REL-005) and emails are retried, with failures shown to the admin (REL-004). Model failures fall back fast (Phase 4). The image's server command sets workers, keep-alive and a graceful stop (REL-003, app side). Loses points until a rolling deploy in staging drops no requests.
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
 | REL-001 | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | Resolved (#68) |
 | REL-002 | No global error handling or consistent error format for unexpected errors | Medium | No | Confirmed | Small | Resolved (#67) |
-| REL-003 | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | Open |
+| REL-003 | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | Open (server command and graceful shutdown in #94; rolling-deploy test in Phase 8) |
 | REL-004 | Email delivery has no retry and failures are only logged | Medium | No | Confirmed | Medium | Resolved (#71) |
 | REL-005 | No background job runner | Medium | No | Confirmed | Medium | Resolved (#70) |
 
@@ -96,7 +96,7 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 | Category | Reliability |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Open (server command and graceful shutdown in #94; rolling-deploy test in Phase 8) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | DEV-001 |
@@ -112,6 +112,13 @@ Scope: failure handling, health checks, timeouts, retries, background work, grac
 - **Recommended fix:** Add a Dockerfile with `uvicorn --workers N --timeout-graceful-shutdown` (or gunicorn + uvicorn workers).
 - **Acceptance criteria:** Rolling deploy drops no requests.
 - **Verification method:** Staging deploy test.
+
+#### Phase 7 progress (2026-12-15, main 999da73) — still open
+
+- **Pull request(s):** #94
+- **What changed:** The API image runs `uvicorn --workers $WEB_CONCURRENCY --timeout-graceful-shutdown $GRACEFUL_TIMEOUT --timeout-keep-alive 75 --proxy-headers` through `exec`, so uvicorn is PID 1 and gets the platform's SIGTERM. On SIGTERM it stops taking connections and lets requests in flight finish (25 s by default; compose gives the API and worker 30 s). Keep-alive outlives the AWS load balancer's 60 s idle timeout. Client IPs come from X-Forwarded-For only for proxies in FORWARDED_ALLOW_IPS. README lists the three variables; the worker already stops after its current job.
+- **Verification:** by hand, a request held 8 s by a slow fake model, SIGTERM at 2 s: the request still answered 200, a new one was refused. CI images job: API and worker exit 0 on SIGTERM and the worker logs "worker stopped". Integration run: the production command answers /health/ready, exits 0 on SIGTERM and both worker processes finish cleanly.
+- **Why still open:** the acceptance criterion is a rolling deploy dropping no requests, which needs staging (Phase 8, with AWS-004).
 
 ### REL-004 — Email delivery has no retry and failures are only logged
 

@@ -1,6 +1,6 @@
 # 09 — Testing Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: `tests/` (27 files, 115 test functions, 125 test cases with parametrisation), `frontend/src/**/*.test.ts(x)` (7 files, 16 tests), CI.
 
@@ -12,7 +12,7 @@ Measured: `pytest --cov=app` → 125 passed, 93% line coverage (5,295 statements
 |---|---|---|---|---|---|---|---|---|
 | 0 | 0 | 3 | 2 | 0 | 5 | 1 | 0 | 1 |
 
-**Category score after Phase 1: 70 / 100** (baseline 64). 217 backend tests, 95% coverage; new tests for settings, seed/admin, AI routes, input limits, the DB guard and production AI settings. No end-to-end or load tests yet.
+**Category score after Phase 7: 82 / 100** (baseline 64). 561 backend tests, 96% coverage, with a 94% floor in CI; 21 frontend tests. Every migration is upgraded and downgraded in CI (DEV-003), and the images are started and smoke-tested in CI (DEV-001). The end-to-end script runs by hand per phase; no end-to-end or load tests in CI yet (QA-001).
 
 Baseline evidence: 125 backend tests, 93% line coverage, 16 frontend unit tests, CI on every PR. Loses points for no end-to-end tests (QA-001), little security testing (QA-002), shared test DB (QA-003), no load tests (QA-004).
 

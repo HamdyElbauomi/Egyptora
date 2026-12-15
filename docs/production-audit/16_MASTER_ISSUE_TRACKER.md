@@ -1,8 +1,8 @@
 # 16 — Master Issue Tracker
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
-95 issues, 36 release blockers. After Phase 6: 53 resolved, 42 open, 14 open release blockers (after Phase 5: 45 resolved, 16 open release blockers; after Phase 4: 36, 18; after Phase 3: 27, 21; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. OBS-002 is done in the app (#72); it closes when its alarm fires in staging (Phase 8). PRIV-003 has its disclosure and opt-out (#80); it closes when the production AI provider's terms are reviewed. AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
+95 issues, 36 release blockers. After Phase 7: 56 resolved, 39 open, 14 open release blockers (after Phase 6: 53 resolved, 14 open release blockers; after Phase 5: 45, 16; after Phase 4: 36, 18; after Phase 3: 27, 21; after Phase 2: 17, 24; after Phase 1: 7, 29). FE-004 was resolved together with SEC-007. BE-009 is resolved within the owner decision of 2026-12-12 (no real payments at launch). PERF-001 is partly addressed (#64); it closes with the staging load test in Phase 8. OBS-002 is done in the app (#72); it closes when its alarm fires in staging (Phase 8). PRIV-003 has its disclosure and opt-out (#80); it closes when the production AI provider's terms are reviewed. DEV-001, DEV-002, DEV-004 and REL-003 are done in the app and CI (Phase 7); they close when the images run, deploy and roll over in staging (Phase 8). AI-008 and SEC-017 were added by the Phase 1 re-audit (2026-11-30). Sorted by severity, then blockers first. Full details for each ID are in the category file named by its prefix (BE → 02, FE → 03, SEC → 04, DB → 05, AI → 06, PERF → 07, BL → 08, QA → 09, REL → 10, OBS → 11, CQ → 12, DEV → 13, PRIV → 14, AWS → 15).
 
 Confidence values: **Confirmed** (reproduced or read directly in code), **Potential risk** (code path shows the risk, not reproduced), **Could not verify** (needs access the audit did not have).
 
@@ -22,7 +22,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | BL-001 | Business Logic | Anyone can post unlimited reviews and move a company's trust score | High | Yes | Confirmed | Small | None | Resolved (#40) |
 | DB-001 | Database | Running the test suite against a non-test database drops all its tables | High | Yes | Confirmed | Small | None | Resolved (#35) |
 | DB-005 | Database | Backup, restore and retention not defined | High | Yes | Confirmed | Medium | AWS-002 | Open |
-| DEV-001 | DevOps / CI-CD | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | CQ-002 | Open |
+| DEV-001 | DevOps / CI-CD | No Dockerfile or production build for the API and frontend | High | Yes | Confirmed | Medium | CQ-002 | Open (image built, migrated and smoke-tested in CI in #90; staging run in Phase 8) |
 | OBS-001 | Observability | Logging is not configured; no structured logs or request ids | High | Yes | Confirmed | Small | None | Resolved (#66, #75) |
 | OBS-002 | Observability | No error tracking, metrics or alerting | High | Yes | Confirmed | Medium | OBS-001 | Open (app side in #72; staging alarm drill in Phase 8) |
 | PERF-002 | Performance & Scalability | Model calls hold threadpool threads for up to 25 s | High | Yes | Confirmed | Medium | BE-002, AI-002 | Resolved (#57) |
@@ -40,7 +40,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | AWS-008 | AWS Deployment Readiness | Monitoring and logs in AWS | Medium | Yes | Confirmed | Small | OBS-001, OBS-002 | Open |
 | BE-008 | Backend | Paymob callback does not verify amount and currency | Medium | Yes | Confirmed | Small | BE-009 | Resolved (#47) |
 | BL-002 | Business Logic | Bookings never expire; payment allowed after the stay date | Medium | Yes | Confirmed | Medium | REL-005 | Resolved (#50, #51) |
-| DEV-004 | DevOps / CI-CD | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | SEC-002 | Open |
+| DEV-004 | DevOps / CI-CD | No environment separation (dev/staging/prod configuration) | Medium | Yes | Confirmed | Small | SEC-002 | Open (environments and settings checks in #95; staging and prod settings from Secrets Manager in Phase 8) |
 | QA-001 | Testing | No end-to-end tests in CI for the main journeys | Medium | Yes | Confirmed | Medium | None | Open |
 | REL-001 | Reliability | Health check does not check the database or dependencies | Medium | Yes | Confirmed | Small | None | Resolved (#68) |
 | SEC-013 | Security | No email verification and no password reset | Medium | Yes | Confirmed | Medium | REL-004 | Resolved (#41) |
@@ -53,12 +53,12 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | BE-005 | Backend | Emails are sent synchronously inside the request | Medium | No | Confirmed | Medium | REL-004 | Resolved (#71) |
 | BL-003 | Business Logic | No company-side cancellation, no admin intervention on bookings | Medium | No | Confirmed | Medium | SEC-014 | Resolved (#51) |
 | BL-004 | Business Logic | Trip cost shown 'per person' counts a whole room per night | Medium | No | Confirmed | Small | None | Resolved (#53) |
-| CQ-002 | Code Quality | Dependencies are unpinned | Medium | No | Confirmed | Small | DEV-001 | Open |
+| CQ-002 | Code Quality | Dependencies are unpinned | Medium | No | Confirmed | Small | DEV-001 | Resolved (#86) |
 | DB-002 | Database | Foreign keys without indexes | Medium | No | Confirmed | Small | None | Resolved (#61) |
 | DB-003 | Database | Business rules exist only in Pydantic, not in the database | Medium | No | Confirmed | Small | None | Open |
 | DB-004 | Database | Deleting a user cascades away payments and bookings (financial records) | Medium | No | Confirmed | Small | PRIV-002 | Resolved (#76) |
-| DEV-002 | DevOps / CI-CD | CI has no deployment, image build or security scanning stages | Medium | No | Confirmed | Medium | DEV-001 | Open |
-| DEV-003 | DevOps / CI-CD | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small | DEV-002 | Open |
+| DEV-002 | DevOps / CI-CD | CI has no deployment, image build or security scanning stages | Medium | No | Confirmed | Medium | DEV-001 | Open (build, scan and publish in #97, #98; staging deploy in Phase 8) |
+| DEV-003 | DevOps / CI-CD | Migrations are run by hand; no rollback procedure | Medium | No | Confirmed | Small | DEV-002 | Resolved (#90, #96) |
 | FE-001 | Frontend | Text colour contrast below WCAG AA on several screens | Medium | No | Confirmed | Small | None | Open |
 | FE-002 | Frontend | English-only interface for an Egyptian/Arabic audience | Medium | No | Confirmed | Large | None | Open |
 | OBS-003 | Observability | AI usage and cost are not recorded | Medium | No | Confirmed | Small | AI-001 | Resolved (#73) |
@@ -84,7 +84,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | BE-010 | Backend | Refund failure leaves a paid booking for a closed request without alert | Low | No | Confirmed | Small | OBS-002 | Resolved (#52) |
 | BL-005 | Business Logic | Server 'today' is UTC while the business runs on Egypt time | Low | No | Potential risk | Small | None | Resolved (#46) |
 | BL-006 | Business Logic | Trip totals follow live offer prices, and deleting an offer silently changes trips | Low | No | Confirmed | Medium | None | Resolved (#54) |
-| CQ-001 | Code Quality | `environment` setting and other dead configuration | Low | No | Confirmed | Small | SEC-002 | Open |
+| CQ-001 | Code Quality | `environment` setting and other dead configuration | Low | No | Confirmed | Small | SEC-002 | Resolved (#99) |
 | CQ-003 | Code Quality | Repeated label maps and formatting logic in the frontend | Low | No | Confirmed | Small | None | Open |
 | CQ-004 | Code Quality | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small | PRIV-006 | Open |
 | DB-006 | Database | Default connection pool sizing, no statement timeout for normal queries | Low | No | Confirmed | Small | PERF-005 | Resolved (#62) |
@@ -95,7 +95,7 @@ Confidence values: **Confirmed** (reproduced or read directly in code), **Potent
 | PRIV-006 | Privacy & Compliance | Licences of bundled photos and AI-generated imagery not documented | Low | No | Could not verify | Small | None | Resolved (#84) |
 | QA-003 | Testing | Test isolation: one shared database for the whole session | Low | No | Confirmed | Medium | DB-001 | Open |
 | QA-005 | Testing | Coverage gaps in money and model code paths | Low | No | Confirmed | Small | None | Open |
-| REL-003 | Reliability | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | DEV-001 | Open |
+| REL-003 | Reliability | No graceful shutdown/production server configuration | Low | No | Confirmed | Small | DEV-001 | Open (server command and graceful shutdown in #94; rolling-deploy test in Phase 8) |
 | SEC-011 | Security | Uploaded file type is trusted from the client header | Low | No | Confirmed | Small | SEC-006 | Resolved (#81) |
 | SEC-012 | Security | Account enumeration and timing differences on login/registration | Low | No | Confirmed | Small | SEC-005 | Resolved (#45) |
 | SEC-015 | Security | Company sign-up form fields not validated (website, phone) | Low | No | Confirmed | Small | BE-001 | Resolved (#44) |

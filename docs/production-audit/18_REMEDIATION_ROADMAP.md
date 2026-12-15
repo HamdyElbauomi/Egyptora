@@ -1,6 +1,6 @@
 # 18 — Remediation Roadmap
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Fix in this order. Each phase lists issue IDs; work them one by one and close each with its acceptance criteria. Effort: Small ≈ under a day, Medium ≈ 1–3 days, Large ≈ a week or more (one developer).
 
@@ -117,21 +117,25 @@ Verified together in 26_PHASE6_COMPLETION_REPORT.md. PRIV-003 has its disclosure
 
 ## Phase 7 — Build and delivery pipeline
 
-Reproducible images and a pipeline that can deploy. 7 issues, 2 release blockers. **Status: Not started** (0 of 7 resolved).
+Reproducible images and a pipeline that can deploy. 7 issues, 2 release blockers. **Status: Complete in the app** (3 of 7 resolved).
+
+CQ-002, DEV-003 and CQ-001 are resolved. DEV-001, REL-003, DEV-004 and DEV-002 are built and checked in CI; their acceptance criteria need staging, so they close in Phase 8 (27_PHASE7_COMPLETION_REPORT.md).
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | DEV-001 | No Dockerfile or production build for the API and frontend | High | Yes | Medium | CQ-002 | Open |
-| 2 | CQ-002 | Dependencies are unpinned | Medium | No | Small | DEV-001 | Open |
-| 3 | REL-003 | No graceful shutdown/production server configuration | Low | No | Small | DEV-001 | Open |
-| 4 | DEV-004 | No environment separation (dev/staging/prod configuration) | Medium | Yes | Small | SEC-002 | Open |
-| 5 | DEV-002 | CI has no deployment, image build or security scanning stages | Medium | No | Medium | DEV-001 | Open |
-| 6 | DEV-003 | Migrations are run by hand; no rollback procedure | Medium | No | Small | DEV-002 | Open |
-| 7 | CQ-001 | `environment` setting and other dead configuration | Low | No | Small | SEC-002 | Open |
+| 1 | DEV-001 | No Dockerfile or production build for the API and frontend | High | Yes | Medium | CQ-002 | Open (image built, migrated and smoke-tested in CI in #90; staging run in Phase 8) |
+| 2 | CQ-002 | Dependencies are unpinned | Medium | No | Small | DEV-001 | Resolved (#86) |
+| 3 | REL-003 | No graceful shutdown/production server configuration | Low | No | Small | DEV-001 | Open (server command and graceful shutdown in #94; rolling-deploy test in Phase 8) |
+| 4 | DEV-004 | No environment separation (dev/staging/prod configuration) | Medium | Yes | Small | SEC-002 | Open (environments and settings checks in #95; staging and prod settings from Secrets Manager in Phase 8) |
+| 5 | DEV-002 | CI has no deployment, image build or security scanning stages | Medium | No | Medium | DEV-001 | Open (build, scan and publish in #97, #98; staging deploy in Phase 8) |
+| 6 | DEV-003 | Migrations are run by hand; no rollback procedure | Medium | No | Small | DEV-002 | Resolved (#90, #96) |
+| 7 | CQ-001 | `environment` setting and other dead configuration | Low | No | Small | SEC-002 | Resolved (#99) |
 
 ## Phase 8 — AWS staging, then production
 
 Provision infrastructure as code, deploy to staging, prove it with tests. 14 issues, 10 release blockers. **Status: Not started** (0 of 14 resolved).
+
+Phase 7 leaves these for staging: run the image with migrations (DEV-001), a deploy job from main via GitHub OIDC (DEV-002), settings from Secrets Manager (DEV-004), a rolling deploy with no failed requests (REL-003).
 
 | Order | Issue ID | Title | Severity | Blocker | Effort | Dependencies | Status |
 |---|---|---|---|---|---|---|---|

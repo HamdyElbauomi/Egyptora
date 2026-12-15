@@ -1,6 +1,28 @@
 # 00 — Executive Summary
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
+
+## Status after Phase 7 (2026-12-15, main 999da73)
+
+**Phase 7 is complete in the app.** Three of its seven issues are resolved and verified: CQ-002 (#86), DEV-003 (#90, #96) and CQ-001 (#99). The other four are built and checked in CI, but their acceptance criteria need staging, so they close in Phase 8: DEV-001 (#90), REL-003 (#94), DEV-004 (#95) and DEV-002 (#97, #98). Its two release blockers (DEV-001, DEV-004) stay open until then.
+
+All checks pass on main (561 backend tests, 96% coverage; 21 frontend tests; pip-audit, npm audit and the image scans clean), and the integration run with Phases 1–7 together is clean (27_PHASE7_COMPLETION_REPORT.md).
+
+What changed:
+- **Dependencies:** exact versions with hashes in lock files; Dependabot opens update PRs.
+- **Images:** one image for the API, the worker and migrations, and one for the web app (nginx). Non-root, no secrets inside, OS security updates applied. `docker compose --profile app up` runs the whole app.
+- **Server:** workers, keep-alive and a graceful stop on SIGTERM, so requests in flight finish during a deploy.
+- **Environments:** dev, test, staging and prod; staging gets the production checks; a script checks a settings file before it reaches a server.
+- **Migrations:** each one goes up and down in CI; they run as their own step before the new version; a release and rollback runbook.
+- **CI:** coverage floor, dependency audits, image scans, and the images published to GHCR from main.
+
+The re-audit found four problems, all fixed before the phase ended:
+- The first image scan found nine fixable HIGH CVEs in the Debian base image (glibc, OpenSSL, zstd): the images now apply OS security updates (#97).
+- The Trivy action's older tags were hijacked in March 2026 (GHSA-69fq-xp46-6x23): it is pinned to the immutable v0.36.0 release (#97).
+- GHCR refused a new package's first push once: the publish step retries (#98).
+- The integration script's server processes outlived the script, so a stale server could answer a later check. The script now stops the server itself (local script, not app code).
+
+No regression in Phases 1–6. 95 issues: 56 resolved, 39 open. **14 open release blockers**, in AWS, backups and end-to-end tests, the staging runs of DEV-001 and DEV-004, plus the OBS-002 staging drill and the PRIV-003 provider review. The recommendation stays **NOT READY**.
 
 ## Status after Phase 6 (2026-12-14, main 41706e1)
 
@@ -109,7 +131,7 @@ The recommended next step is to close Phases 1–7 of the roadmap (18_REMEDIATIO
 
 95 issues (93 from the baseline audit plus 2 from the Phase 1 re-audit): 2 Critical, 24 High, 43 Medium, 24 Low, 2 Improvement; 36 release blockers.
 
-Still open: 0 Critical, 8 High, 19 Medium, 13 Low, 2 Improvement; **14 open release blockers** (after Phase 5: 16; after Phase 4: 18; after Phase 3: 21; after Phase 2: 24; after Phase 1: 29).
+Still open: 0 Critical, 8 High, 17 Medium, 12 Low, 2 Improvement; **14 open release blockers** (after Phase 6: 14; after Phase 5: 16; after Phase 4: 18; after Phase 3: 21; after Phase 2: 24; after Phase 1: 29).
 
 | Category | Critical | High | Medium | Low | Improvement | Total | Blockers | Resolved | Open blockers | Score (baseline → now) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -120,14 +142,14 @@ Still open: 0 Critical, 8 High, 19 Medium, 13 Low, 2 Improvement; **14 open rele
 | AI / ML (AI) | 0 | 2 | 4 | 2 | 0 | 8 | 2 | 5 | 0 | 48 → 70 |
 | Performance & Scalability (PERF) | 0 | 1 | 3 | 1 | 0 | 5 | 1 | 2 | 0 | 58 → 72 |
 | Business Logic (BL) | 0 | 1 | 3 | 2 | 0 | 6 | 2 | 6 | 0 | 56 → 76 |
-| Testing (QA) | 0 | 0 | 3 | 2 | 0 | 5 | 1 | 0 | 1 | 64 → 80 |
-| Reliability (REL) | 0 | 0 | 4 | 1 | 0 | 5 | 1 | 4 | 0 | 42 → 76 |
+| Testing (QA) | 0 | 0 | 3 | 2 | 0 | 5 | 1 | 0 | 1 | 64 → 82 |
+| Reliability (REL) | 0 | 0 | 4 | 1 | 0 | 5 | 1 | 4 | 0 | 42 → 80 |
 | Observability (OBS) | 0 | 2 | 2 | 0 | 0 | 4 | 2 | 3 | 1 | 18 → 70 |
-| Code Quality (CQ) | 0 | 0 | 1 | 3 | 0 | 4 | 0 | 0 | 0 | 82 → 82 |
-| DevOps / CI-CD (DEV) | 0 | 1 | 3 | 0 | 0 | 4 | 2 | 0 | 2 | 34 → 34 |
+| Code Quality (CQ) | 0 | 0 | 1 | 3 | 0 | 4 | 0 | 2 | 0 | 82 → 90 |
+| DevOps / CI-CD (DEV) | 0 | 1 | 3 | 0 | 0 | 4 | 2 | 1 | 2 | 34 → 72 |
 | Privacy & Compliance (PRIV) | 0 | 3 | 2 | 1 | 0 | 6 | 3 | 5 | 1 | 22 → 70 |
-| AWS Deployment Readiness (AWS) | 0 | 4 | 4 | 0 | 0 | 8 | 8 | 0 | 8 | 12 → 12 |
-| **All** | **2** | **24** | **43** | **24** | **2** | **95** | **36** | **53** | **14** | **49 → 68** |
+| AWS Deployment Readiness (AWS) | 0 | 4 | 4 | 0 | 0 | 8 | 8 | 0 | 8 | 12 → 20 |
+| **All** | **2** | **24** | **43** | **24** | **2** | **95** | **36** | **56** | **14** | **49 → 72** |
 
 ## Scores (out of 100)
 
@@ -143,14 +165,14 @@ Rubric: 90–100 production grade · 75–89 minor gaps · 60–74 notable gaps 
 | AI / ML | 48 | 70 | Planning and sentiment work under production settings (AI-008); SQL-guard bypass closed (SEC-004); short timeouts, a retry and a circuit breaker (AI-002); usage counted with a daily site-wide cap and an admin view (AI-001); injected links, contacts and invented numbers refused, with an attack corpus (AI-003); the RAG index updates on save, not per question (AI-006). Still open: production model choice (NVIDIA key pending), evaluation set, monitoring of answer quality. |
 | Performance & Scalability | 58 | 72 | A slow model no longer stalls other requests (PERF-002, BE-002: 29 s → 185 ms, 32 s → 7 ms in local load runs); fixed query counts on lists (PERF-003); public pages cached, /landing ~1,000 req/s on one worker (PERF-001, partly). Still open: the staging load test (PERF-001), one 670 kB bundle (PERF-004), target-scale testing (PERF-005). |
 | Business Logic | 56 | 76 | Booking state machine with price/policy snapshots; reviews only from finished paid stays (BL-001); 24-hour deadlines and no payment after check-in (BL-002); company and admin cancellation with full refunds (BL-003); per-person and group trip costs with rooms of two (BL-004); Cairo business dates (BL-005); trips keep the price they were planned with (BL-006). Every Business Logic issue is resolved. |
-| Testing | 64 | 80 | 555 backend tests, 96% coverage; 21 frontend tests. Phase 6 added tests for consent, export and deletion, financial records, the AI switch, upload checks and EXIF removal, retention, share-link privacy and image credits. The end-to-end script runs by hand per phase; no end-to-end or load tests in CI yet (QA-001). |
-| Reliability | 42 | 76 | Readiness covers the database and migrations (REL-001); unexpected errors answer a JSON 500 with a code found in the logs (REL-002); a job worker runs expiry and clean-ups with retries (REL-005); emails are retried and failures shown to the admin (REL-004); model failures fall back fast (Phase 4). Loses points for no production server configuration or tested graceful shutdown of the API (REL-003). |
+| Testing | 64 | 82 | 561 backend tests, 96% coverage with a 94% floor in CI; 21 frontend tests. Phase 7 added the up-and-down migration test and smoke tests of the images in CI. The end-to-end script runs by hand per phase; no end-to-end or load tests in CI yet (QA-001). |
+| Reliability | 42 | 80 | Readiness covers the database and migrations (REL-001); unexpected errors answer a JSON 500 with a code found in the logs (REL-002); a job worker runs expiry and clean-ups with retries (REL-005); emails are retried and failures shown to the admin (REL-004); model failures fall back fast (Phase 4); the server stops gracefully on SIGTERM (REL-003, app side). Loses points until a rolling deploy in staging drops no requests. |
 | Observability | 18 | 70 | JSON logs with request ids (OBS-001); no personal data in logs (OBS-004); model usage with answer time and estimated cost (OBS-003); Sentry behind SENTRY_DSN and business events as log lines (OBS-002, app side). Loses points until CloudWatch metric filters, alarms and notifications exist and fire in staging (OBS-002, AWS-008). |
-| Code Quality | 82 | 82 | ruff check and ruff format clean on 161 files, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Minor duplication (CQ-003), unpinned Python dependencies (CQ-002), dead settings (CQ-001). |
-| DevOps / CI-CD | 34 | 34 | GitHub Actions runs lint, migrations check, tests and build on every PR. No Dockerfile or production server config (DEV-001), no deploy/scan stages (DEV-002), manual migrations (DEV-003), no environment separation (DEV-004). |
+| Code Quality | 82 | 90 | ruff check and ruff format clean, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Dependencies locked with hashes (CQ-002); dead helpers and constants removed (CQ-001). Minor duplication (CQ-003) and name-based placeholder photos (CQ-004) remain. |
+| DevOps / CI-CD | 34 | 72 | CI builds, migrates, smoke-tests, scans and publishes the API and web images (DEV-001, DEV-002); every migration goes up and down in CI, with a rollback runbook (DEV-003); named environments with a settings check (DEV-004); locked dependencies with Dependabot (CQ-002). Loses points until a merge to main deploys to staging (Phase 8). |
 | Privacy & Compliance | 22 | 70 | Policies with recorded consent (PRIV-001, drafts pending legal review), data export and account deletion (PRIV-002), retention periods applied daily (PRIV-004), no EXIF/GPS and training only with consent (PRIV-005), image credits (PRIV-006), AI providers disclosed with an off switch (PRIV-003, app side). Loses points until a lawyer approves the texts, the AI provider's terms are reviewed and the photo sources are confirmed. |
-| AWS Deployment Readiness | 12 | 12 | The app reads configuration from environment variables and uses PostgreSQL 16, both portable to AWS. Nothing else exists yet: no images, no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008). |
-| **Overall (mean of the 15 areas)** | **49** | **68** | Simple mean. The recommendation is driven by the release blockers, not by this number. |
+| AWS Deployment Readiness | 12 | 20 | Configuration from environment variables, checked per environment; PostgreSQL 16; images published to GHCR; staging/prod variables listed with their source. Nothing exists in AWS yet: no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008). |
+| **Overall (mean of the 15 areas)** | **49** | **72** | Simple mean. The recommendation is driven by the release blockers, not by this number. |
 
 ## Release blockers (36: 22 resolved, 14 open)
 
@@ -168,7 +190,7 @@ Rubric: 90–100 production grade · 75–89 minor gaps · 60–74 notable gaps 
 - **BL-001** (High) — Anyone can post unlimited reviews and move a company's trust score — Resolved (#40)
 - **DB-001** (High) — Running the test suite against a non-test database drops all its tables — Resolved (#35)
 - **DB-005** (High) — Backup, restore and retention not defined — Open
-- **DEV-001** (High) — No Dockerfile or production build for the API and frontend — Open
+- **DEV-001** (High) — No Dockerfile or production build for the API and frontend — Open (image built, migrated and smoke-tested in CI in #90; staging run in Phase 8)
 - **OBS-001** (High) — Logging is not configured; no structured logs or request ids — Resolved (#66, #75)
 - **OBS-002** (High) — No error tracking, metrics or alerting — Open (app side in #72; staging alarm drill in Phase 8)
 - **PERF-002** (High) — Model calls hold threadpool threads for up to 25 s — Resolved (#57)
@@ -186,7 +208,7 @@ Rubric: 90–100 production grade · 75–89 minor gaps · 60–74 notable gaps 
 - **AWS-008** (Medium) — Monitoring and logs in AWS — Open
 - **BE-008** (Medium) — Paymob callback does not verify amount and currency — Resolved (#47)
 - **BL-002** (Medium) — Bookings never expire; payment allowed after the stay date — Resolved (#50, #51)
-- **DEV-004** (Medium) — No environment separation (dev/staging/prod configuration) — Open
+- **DEV-004** (Medium) — No environment separation (dev/staging/prod configuration) — Open (environments and settings checks in #95; settings from Secrets Manager in Phase 8)
 - **QA-001** (Medium) — No end-to-end tests in CI for the main journeys — Open
 - **REL-001** (Medium) — Health check does not check the database or dependencies — Resolved (#68)
 - **SEC-013** (Medium) — No email verification and no password reset — Resolved (#41)
@@ -270,3 +292,4 @@ The 14 open release blockers above, plus the gates in 18_REMEDIATION_ROADMAP.md:
 | 24_PHASE4_COMPLETION_REPORT.md | Phase 4 re-audit and completion report |
 | 25_PHASE5_COMPLETION_REPORT.md | Phase 5 re-audit and completion report |
 | 26_PHASE6_COMPLETION_REPORT.md | Phase 6 re-audit and completion report |
+| 27_PHASE7_COMPLETION_REPORT.md | Phase 7 re-audit and completion report |

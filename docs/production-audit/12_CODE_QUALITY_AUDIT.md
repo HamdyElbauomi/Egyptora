@@ -1,6 +1,6 @@
 # 12 — Code Quality Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 10,800 lines of Python in `app/`, frontend ≈ 21,600 lines of TypeScript/TSX in `frontend/src` (including the generated API schema).
 
@@ -8,14 +8,14 @@ Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 
 
 | Critical | High | Medium | Low | Improvement | Total | Release blockers | Resolved | Open blockers |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 0 | 1 | 3 | 0 | 4 | 0 | 0 | 0 |
+| 0 | 0 | 1 | 3 | 0 | 4 | 0 | 2 | 0 |
 
-**Category score: 82 / 100.** ruff check and ruff format clean on 161 files, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Minor duplication (CQ-003), unpinned Python dependencies (CQ-002), dead settings (CQ-001).
+**Category score after Phase 7: 90 / 100** (baseline 82). ruff check and ruff format clean, oxlint and tsc clean, docstrings explain why/then on every route, small modules. Dependencies locked with hashes and updated by Dependabot (CQ-002); dead helpers and constants removed (CQ-001). Minor duplication (CQ-003) and name-based placeholder photos (CQ-004) remain.
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
-| CQ-001 | `environment` setting and other dead configuration | Low | No | Confirmed | Small | Open |
-| CQ-002 | Dependencies are unpinned | Medium | No | Confirmed | Small | Open |
+| CQ-001 | `environment` setting and other dead configuration | Low | No | Confirmed | Small | Resolved (#99) |
+| CQ-002 | Dependencies are unpinned | Medium | No | Confirmed | Small | Resolved (#86) |
 | CQ-003 | Repeated label maps and formatting logic in the frontend | Low | No | Confirmed | Small | Open |
 | CQ-004 | Placeholder photos chosen by name heuristics | Low | No | Confirmed | Small | Open |
 
@@ -29,7 +29,7 @@ Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 
 | Category | Code Quality |
 | Severity | Low |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#99) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | SEC-002 |
@@ -46,6 +46,13 @@ Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 
 - **Acceptance criteria:** No unused settings/helpers.
 - **Verification method:** Lint for unused code (vulture) optional.
 
+#### Resolution (Phase 7, verified 2026-12-15 on main 999da73)
+
+- **Pull request(s):** #99 (and #95)
+- **What changed:** `environment` now has an effect (DEV-004, #95). A check of every setting in app/core/config.py found none unused. Removed `deps.not_implemented()` (every endpoint is built) and the test that only kept it alive, and four constants nothing read (`JOB_STATUSES`, now a comment on `Job.status`; `CONSENT_KINDS`; hotels `CSV_COLUMNS`; offers `BUDGET_ORDER`). The privacy contact address had two copies; there is one now (`legal.CONTACT_EMAIL`).
+- **Verification:** `vulture app scripts`: what it still reports is route functions, schema fields and callback arguments that FastAPI, SQLAlchemy and Sentry use by name. Full suite passes (561).
+- **Remaining risk:** None found. vulture is not in CI (too many by-name uses to whitelist).
+
 ### CQ-002 — Dependencies are unpinned
 
 | Field | Value |
@@ -54,7 +61,7 @@ Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 
 | Category | Code Quality |
 | Severity | Medium |
 | Release blocker | No |
-| Status | Open |
+| Status | Resolved (#86) |
 | Confidence | Confirmed |
 | Effort | Small |
 | Dependencies | DEV-001 |
@@ -70,6 +77,13 @@ Scope: structure, linting, typing, duplication, dependency hygiene. Backend ≈ 
 - **Recommended fix:** Use pip-tools/uv to compile requirements.lock with hashes; Dependabot for updates.
 - **Acceptance criteria:** Production image built from the lock file.
 - **Verification method:** CI uses the lock file.
+
+#### Resolution (Phase 7, verified 2026-12-15 on main 999da73)
+
+- **Pull request(s):** #86 (and #85)
+- **What changed:** The allowed ranges live in requirements.in and requirements-dev.in. requirements.txt and requirements-dev.txt are lock files compiled by uv with exact versions and hashes for Python 3.11+, so CI, the images (`pip install --require-hashes`) and developers install the same thing. .github/dependabot.yml opens weekly PRs for pip and npm and monthly ones for GitHub Actions. README: how to change a dependency.
+- **Verification:** CI installs from the locks; the API image refuses any package without a matching hash; pip-audit --strict on the lock finds no known vulnerabilities; Dependabot opened its first PRs (#87–#93).
+- **Remaining risk:** Dependabot PRs need review; the TypeScript 7 major (#93) is not merged.
 
 ### CQ-003 — Repeated label maps and formatting logic in the frontend
 

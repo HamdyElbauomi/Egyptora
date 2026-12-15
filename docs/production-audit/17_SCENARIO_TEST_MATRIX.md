@@ -1,6 +1,6 @@
 # 17 — Scenario Test Matrix
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 "Observed" says how it was checked: a live local probe, the automated tests, a browser walk-through on the local stack, or code review. Nothing was run against production or any external payment, email or AI service.
 
@@ -91,3 +91,10 @@ Totals: 71 scenarios — Pass 60, Fail 4, Not Tested 3, Blocked 4.
 | SC-070 | Scan | Scan without a vision model under production settings | "Not sure", no made-up monument | not_sure, no place (live and demo) | Pass | AI-008 |
 | SC-071 | Logging | Fallback logs under production settings | Feature, reason and counts; no user text | e.g. "review sentiment answered by the word-list analyser (no model version yet) reviews=1"; review text and guest name absent | Pass | AI-008 |
 | SC-069 | Validation | Every request text field has a length limit | Schema-wide check passes | Passes (tests/test_input_limits.py) | Pass | BE-001 |
+| SC-072 | Delivery | Build and start API, worker, migrations and web from the images (compose) | Migrations exit 0; ready behind nginx; SPA deep link served; runs as non-root | All pass in the CI images job on every PR since #90 | Pass | DEV-001 |
+| SC-073 | Delivery | SIGTERM to the API while a request is in flight | The request finishes; new ones refused; exit 0 | 8 s request answered 200 after SIGTERM at 2 s (by hand); exit 0 in CI and in the integration run | Pass | REL-003 |
+| SC-074 | Delivery | Image and dependency scans | No fixable HIGH/CRITICAL; no known vulnerable packages | Trivy found 9 fixable HIGH CVEs in the Debian base; fixed by OS updates in the image (#97); pip-audit and npm audit clean | Pass | DEV-002 |
+| SC-075 | Delivery | Every migration up, down and up again | Clean; downgrade base leaves nothing | Pass (tests/test_migrations.py, in CI) | Pass | DEV-003 |
+| SC-076 | Configuration | check_settings on the staging/prod examples and on real live-site values | Examples refused with placeholders named; real values pass | Examples exit 1 (8 placeholders); live-site values exit 0 (integration run) | Pass | DEV-004 |
+| SC-077 | Configuration | ENVIRONMENT=staging with a weak JWT secret; ENVIRONMENT=qa | Both refused | Refused (integration run) | Pass | DEV-004 |
+| SC-078 | Delivery | Merge to main deploys to staging; rolling deploy drops no requests | Deployed; 0 failed requests | No staging yet (Phase 8) | Blocked | DEV-002, REL-003, AWS-004 |

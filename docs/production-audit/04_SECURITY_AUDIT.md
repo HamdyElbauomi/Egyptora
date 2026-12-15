@@ -1,6 +1,6 @@
 # 04 — Security Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: authentication, authorisation, input validation, uploads, payments, AI endpoints, configuration, dependencies. Only safe, local, non-destructive probes were run.
 

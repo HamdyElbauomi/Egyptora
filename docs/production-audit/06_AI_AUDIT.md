@@ -1,6 +1,6 @@
 # 06 — AI / ML Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: `app/ai/` (planner, chat agent, hotel search NL→SQL, place Q&A, monument recognition, sentiment, RAG), `app/modules/ai_quality`, model configuration. No model key was available during this audit, so model behaviour was not exercised live (see 19_AUDIT_COVERAGE.md).
 

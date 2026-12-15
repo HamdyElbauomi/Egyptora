@@ -1,6 +1,6 @@
 # 15 — AWS Deployment Readiness Audit
 
-> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-14 after Phase 6 at main 41706e1 · these documents change no application code.
+> Egyptora production readiness audit · baseline 2026-11-29 at a3ab873 (main) · updated 2026-12-15 after Phase 7 at main 999da73 · these documents change no application code.
 
 Scope: what must exist before the app can run on AWS. No AWS resource was created or contacted during this audit. Items marked "Infrastructure task" are missing pieces, not defects in existing code.
 
@@ -10,7 +10,7 @@ Scope: what must exist before the app can run on AWS. No AWS resource was create
 |---|---|---|---|---|---|---|---|---|
 | 0 | 4 | 4 | 0 | 0 | 8 | 8 | 0 | 8 |
 
-**Category score: 12 / 100.** The app reads configuration from environment variables and uses PostgreSQL 16, both portable to AWS. Nothing else exists yet: no images, no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008).
+**Category score after Phase 7: 20 / 100** (baseline 12). The app reads configuration from environment variables, checked per environment (DEV-004), and uses PostgreSQL 16, both portable to AWS. CI publishes API and web images to GHCR (DEV-001, DEV-002), and the staging/prod variables are listed with their source. Nothing exists in AWS yet: no IaC, no S3 storage, no secrets management, no monitoring (AWS-001..AWS-008).
 
 | Issue ID | Title | Severity | Blocker | Confidence | Effort | Status |
 |---|---|---|---|---|---|---|
