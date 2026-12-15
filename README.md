@@ -111,6 +111,9 @@ docker compose --profile app run --rm migrate python -m scripts.seed   # demo da
 `frontend/Dockerfile` builds the web app and serves it with nginx, which passes `/api` to the API. Both images are
 built and started in CI (`images` job).
 
+**Releases and rollbacks** (migrations first, then the new API; how to undo either):
+[docs/operations/DEPLOY.md](docs/operations/DEPLOY.md). CI applies, undoes and re-applies every migration.
+
 **Production server settings** (REL-003), read by the image's start command:
 
 | Variable | Meaning | Default |
