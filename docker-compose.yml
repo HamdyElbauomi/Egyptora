@@ -45,7 +45,10 @@ services:
   api:
     profiles: [app]
     image: egyptora-api:local
-    environment: *api-env
+    environment:
+      <<: *api-env
+      FORWARDED_ALLOW_IPS: "*"  # only nginx (web) can reach the API on this network: trust its X-Forwarded-For
+    stop_grace_period: 30s  # > GRACEFUL_TIMEOUT: requests in flight finish on `docker compose stop` (REL-003)
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -57,6 +60,7 @@ services:
     image: egyptora-api:local
     command: ["python", "-m", "scripts.worker"]
     environment: *api-env
+    stop_grace_period: 30s  # the worker finishes the job in hand on SIGTERM
     volumes:
       - uploads:/app/uploads
     healthcheck:
