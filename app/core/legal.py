@@ -22,7 +22,6 @@ from app.core.database import Base, IdMixin
 TERMS_VERSION = "2026-12-13"  # terms of service + privacy policy, accepted together
 BOOKING_VERSION = "2026-12-13"  # booking, cancellation and refund policy
 CONTACT_EMAIL = "egyptora1@gmail.com"
-CONSENT_KINDS = ("terms", "booking")
 
 
 class Consent(IdMixin, Base):

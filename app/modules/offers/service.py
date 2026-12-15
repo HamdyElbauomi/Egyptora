@@ -20,8 +20,6 @@ from app.modules.offers.models import Offer, PriceAlert
 from app.modules.offers.ranking import OfferForRanking, rank
 from app.modules.offers.schemas import MyOfferOut, OfferOut
 
-BUDGET_ORDER = ("low", "mid", "high")
-
 
 def live_conditions():
     today = clock.today()

@@ -12,8 +12,6 @@ from app.modules.hotels.models import Hotel
 from app.modules.hotels.schemas import HotelCardOut, HotelIn, ImportRowError
 from app.modules.offers.models import Offer
 
-CSV_COLUMNS = ["city", "name", "stars", "address", "lat", "lng", "description", "amenities", "image_url"]
-
 
 def get_hotel_or_404(db: Session, hotel_id: int) -> Hotel:
     hotel = db.get(Hotel, hotel_id)
