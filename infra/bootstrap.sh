@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup, run once by the account owner in AWS CloudShell (eu-north-1). Already done for account
-# 066356374688 on 2026-12-16; kept here so the setup can be repeated on a new account.
+# 066356374688 on 2026-12-16 (trust policy updated 2026-12-17 for the ID-based subject); kept here so the setup can be repeated on a new account.
 # Creates what Terraform itself needs and cannot create:
 #   1. the S3 bucket that holds Terraform's state (versioned, private)
 #   2. GitHub's OIDC identity provider, so GitHub Actions can sign in without AWS keys
@@ -10,6 +10,9 @@
 export AWS_PAGER=""
 region=eu-north-1
 repo=HamdyElbauomi/Egyptora
+# GitHub now sends the subject with the owner's and repository's numeric IDs (they never change, so a new
+# account or repository with the same name can't match). Both forms are accepted.
+repo_with_ids=HamdyElbauomi@190223752/Egyptora@1406494125
 account=$(aws sts get-caller-identity --query Account --output text)
 bucket="egyptora-tfstate-$account"
 
@@ -41,7 +44,10 @@ cat > /tmp/trust.json <<EOF
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:$repo:environment:aws"
+        "token.actions.githubusercontent.com:sub": [
+          "repo:$repo_with_ids:environment:aws",
+          "repo:$repo:environment:aws"
+        ]
       }
     }
   }]
