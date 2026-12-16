@@ -1,7 +1,5 @@
 """Features A4 (places part) and A5 (scans part) · Places, images, scan review (admin)."""
 
-import shutil
-
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,7 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import require_role
 from app.core.pagination import Page, PageParams, paginate, paginate_rows
-from app.core.storage import copy_file, delete_file, save_image, upload_root
+from app.core.storage import copy_file, delete_file, delete_folder, save_image
 from app.modules.accounts.models import User
 from app.modules.places.models import PLACE_TYPES, Place, PlaceImage, Scan
 from app.modules.places.schemas import (
@@ -115,7 +113,7 @@ def delete_place(place_id: int, user: User = Depends(admin), db: Session = Depen
     place = get_place_or_404(db, place_id)
     db.delete(place)
     db.commit()
-    shutil.rmtree(upload_root() / "places" / str(place_id), ignore_errors=True)
+    delete_folder(f"places/{place_id}")
 
 
 @router.post("/places/{place_id}/images", response_model=list[PlaceImageOut], status_code=201)

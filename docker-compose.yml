@@ -10,7 +10,7 @@
 #   docker compose --profile app run --rm migrate python -m scripts.seed
 services:
   db:
-    image: postgres:16
+    image: public.ecr.aws/docker/library/postgres:16
     environment:
       POSTGRES_USER: egyptora
       POSTGRES_PASSWORD: egyptora

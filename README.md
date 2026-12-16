@@ -412,7 +412,8 @@ uvicorn with `--proxy-headers --forwarded-allow-ips=<the balancer's addresses>` 
 
 ### Uploaded files
 
-Uploads are stored under `UPLOAD_DIR`. Only place photos (`places/`) are public, at `/uploads/places/...`.
+Uploads are stored under `UPLOAD_DIR` (`STORAGE_BACKEND=local`, the default) or in a private S3 bucket
+(`STORAGE_BACKEND=s3` with `S3_BUCKET`, on AWS; the task's IAM role gives access). Only place photos (`places/`) are public, at `/uploads/places/...`.
 Company licences and travelers' scan photos are private: the API sends them only to the owner and admins, as a
 signed link (`/api/v1/files/...?expires=...&signature=...`) that works without a login header and expires after
 15 to 30 minutes. A new upload folder is private unless it is added to `PUBLIC_FOLDERS` in `app/core/storage.py`.

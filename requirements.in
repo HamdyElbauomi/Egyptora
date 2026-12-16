@@ -16,3 +16,4 @@ sqlglot>=30.33,<31
 tzdata>=2024.1  # Egypt time zone data on images without /usr/share/zoneinfo (BL-005)
 sentry-sdk>=3.1,<4  # error tracking, only used when SENTRY_DSN is set (OBS-002)
 pillow>=13,<14  # uploads are decoded and saved again: content check, no EXIF/GPS (SEC-011, PRIV-005)
+boto3>=1.35  # uploads in S3 when STORAGE_BACKEND=s3 (AWS-003)
