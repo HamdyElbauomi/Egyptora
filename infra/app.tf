@@ -213,9 +213,9 @@ resource "aws_ecs_task_definition" "seed" {
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.app.arn
   container_definitions = jsonencode([{
-    name             = "seed"
-    image            = local.api_image
-    essential        = true
+    name      = "seed"
+    image     = local.api_image
+    essential = true
     # Sample data (safe to run twice), then the admin account; on a second run the admin already exists and
     # create_admin says so without failing the task.
     command          = ["sh", "-c", "python -m scripts.seed && (python -m scripts.create_admin || true)"]
