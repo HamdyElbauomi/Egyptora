@@ -156,3 +156,23 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose --profile app down -v
+
+  # The AWS infrastructure (infra/) is written correctly: formatted, and valid against the AWS provider.
+  # Nothing is created and no AWS account is used; .github/workflows/aws.yml deploys it, by hand.
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -diff -recursive
+      - name: Validate
+        run: terraform init -backend=false && terraform validate
+      - name: Shell scripts
+        run: bash -n run-task.sh && bash -n bootstrap.sh
