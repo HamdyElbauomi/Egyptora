@@ -67,12 +67,12 @@ variable "sentry_dsn" {
 
 variable "llm_model" {
   type    = string
-  default = "nvidia/nemotron-3.5-super-vl:free"
+  default = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" # NVIDIA build (40 requests/min), reads images too
 }
 
 variable "llm_base_url" {
   type    = string
-  default = "https://openrouter.ai/api/v1"
+  default = "https://integrate.api.nvidia.com/v1"
 }
 
 variable "api_count" {

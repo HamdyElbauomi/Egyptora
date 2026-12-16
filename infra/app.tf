@@ -91,6 +91,7 @@ locals {
     LLM_BASE_URL        = var.llm_base_url
     LLM_MODEL           = var.llm_model
     LLM_DAILY_LIMIT     = "1000"
+    USE_EMBEDDINGS      = "false" # place Q&A finds passages by keywords (the seed stores no embeddings)
     SMTP_HOST           = var.smtp_host
     SMTP_PORT           = "587"
     SMTP_USER           = var.smtp_user
