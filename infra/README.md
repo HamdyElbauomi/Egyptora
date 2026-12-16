@@ -53,7 +53,7 @@ admin (`admin@egyptora.app`) are in Systems Manager → Parameter Store: `/egypt
 
 | Secret | Needed for | Without it |
 |---|---|---|
-| `LLM_API_KEY` | The AI features through OpenRouter | The rule-based versions answer |
+| `LLM_API_KEY` | The AI features: an NVIDIA build key (`nvapi-…`, model `nemotron-3-nano-omni-30b-a3b-reasoning`, tested: JSON reply in under 1 s) | The rule-based versions answer |
 | `SMTP_PASSWORD` | Emails (verification, password reset), a Gmail app password for egyptora1@gmail.com | Emails fail to send |
 | `SENTRY_DSN` | Error reports in Sentry | No Sentry, CloudWatch only |
 
