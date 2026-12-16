@@ -6,13 +6,13 @@
 # Built from the lock file (CQ-002), runs as a non-root user, holds no secrets: every setting comes from the
 # environment at run time.
 
-FROM python:3.12-slim AS build
+FROM public.ecr.aws/docker/library/python:3.12-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /venv
 COPY requirements.txt /tmp/requirements.txt
 RUN /venv/bin/pip install --require-hashes -r /tmp/requirements.txt
 
-FROM python:3.12-slim
+FROM public.ecr.aws/docker/library/python:3.12-slim
 # Links the GHCR package to the repository (its page, and access for the repository's workflows).
 LABEL org.opencontainers.image.source="https://github.com/HamdyElbauomi/Egyptora"
 ENV PATH=/venv/bin:$PATH \

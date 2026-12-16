@@ -3,14 +3,14 @@
 # the API, so the browser sees one origin (no CORS) exactly as in development (vite.config.ts).
 # API_UPSTREAM (default http://api:8000) says where the API runs.
 
-FROM node:22-alpine AS build
+FROM public.ecr.aws/docker/library/node:22-alpine AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM public.ecr.aws/nginx/nginx-unprivileged:1.27-alpine
 # Links the GHCR package to the repository (its page, and access for the repository's workflows).
 LABEL org.opencontainers.image.source="https://github.com/HamdyElbauomi/Egyptora"
 # Alpine security fixes published after the base image was built (the CI image scan fails on fixable HIGH/CRITICAL).
