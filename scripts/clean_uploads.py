@@ -6,24 +6,23 @@ SEC-011/PRIV-005, for photos uploaded before; new uploads are cleaned when they 
 
 from fastapi import HTTPException
 
-from app.core.storage import IMAGE_TYPES, clean_image, detect_type, upload_root
+from app.core.storage import IMAGE_TYPES, clean_image, detect_type, store
 
 
 def main() -> None:
     cleaned = skipped = 0
-    for path in sorted(upload_root().rglob("*")):
-        if not path.is_file():
-            continue
-        content = path.read_bytes()
-        kind = detect_type(content)
+    files = store()
+    for key in list(files.keys()):
+        content = files.get(key)
+        kind = detect_type(content or b"")
         if kind not in IMAGE_TYPES:
             continue
         try:
-            path.write_bytes(clean_image(content, kind, path.name))
+            files.put(key, clean_image(content, kind, key.rsplit("/", 1)[-1]))
             cleaned += 1
         except HTTPException:
             skipped += 1  # not a readable image: left as it is, reported
-            print(f"skipped (not a readable image): {path.relative_to(upload_root())}")
+            print(f"skipped (not a readable image): {key}")
     print(f"cleaned {cleaned} image(s), skipped {skipped}")
 
 

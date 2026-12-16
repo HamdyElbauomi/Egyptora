@@ -8,7 +8,7 @@ and this route checks the link before sending the file. No login header is neede
 import mimetypes
 
 from fastapi import APIRouter, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 
 from app.core.storage import SIGNED_PREFIX, private_file
 
@@ -24,12 +24,12 @@ def open_private_file(
     path: str,
     expires: int = Query(..., description="Unix time the link stops working"),
     signature: str = Query(..., max_length=128),
-) -> FileResponse:
+) -> Response:
     """Then: the browser shows the licence or the photo. Links come from API responses and expire in 15-30 minutes."""
-    file = private_file(path, expires, signature)
-    media_type = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-    return FileResponse(
-        file,
+    data = private_file(path, expires, signature)
+    media_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return Response(
+        data,
         media_type=media_type,
         headers={
             "X-Content-Type-Options": "nosniff",

@@ -132,7 +132,11 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     mail_from: str = "Egyptora <no-reply@egyptora.dev>"
 
+    # Uploaded files (AWS-003): "local" keeps them in upload_dir on this server, "s3" in a private S3 bucket
+    # (S3_BUCKET), reached through the task's IAM role. Use s3 whenever more than one API task runs.
+    storage_backend: Literal["local", "s3"] = "local"
     upload_dir: str = "uploads"
+    s3_bucket: str = ""
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
     # Rate limits and daily quotas (app/core/rate_limit.py). Off only for tests and local runs; production refuses
@@ -161,6 +165,8 @@ def check_settings(s: Settings) -> None:
     Lists every problem at once. A plain error, not a pydantic one: pydantic would print the input values,
     secrets included."""
     problems = payment_problems(s)
+    if s.storage_backend == "s3" and not s.s3_bucket:
+        problems.append("STORAGE_BACKEND=s3 needs S3_BUCKET, the bucket's name")
     if s.deployed:
         problems += production_problems(s)
     if problems:

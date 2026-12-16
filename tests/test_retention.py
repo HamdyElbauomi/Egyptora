@@ -55,7 +55,7 @@ def test_each_kind_of_data_goes_after_its_period(client, stay):  # noqa: F811
         db.execute(update(Booking).where(Booking.id == booking["id"]).values(check_in=clock.today() - 6 * 365 * DAY))
         db.execute(update(UserSession).where(UserSession.user_id == me).values(expires_at=now - 40 * DAY))
         db.commit()
-        old_file = storage._path_of(db.get(Scan, old_scan).image_url)
+        old_file = db.get(Scan, old_scan).image_url
 
     with SessionLocal() as db:
         gone = apply_retention(db)
@@ -65,7 +65,7 @@ def test_each_kind_of_data_goes_after_its_period(client, stay):  # noqa: F811
         assert [m.content for m in db.scalars(select(ChatMessage).where(ChatMessage.trip_id == trip.id))] == [
             "new message"
         ]
-        assert db.get(Scan, old_scan) is None and not old_file.exists()
+        assert db.get(Scan, old_scan) is None and not storage.exists(old_file)
         assert db.get(Scan, kept_for_training) is not None and db.get(Scan, new_scan) is not None
         assert db.get(Booking, booking["id"]) is None
         assert db.scalar(select(Payment).where(Payment.booking_id == booking["id"])) is None

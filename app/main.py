@@ -1,9 +1,11 @@
 """FastAPI app: registers every router. Owner: Person 1 (shared — add your router here, nothing else)."""
 
+import mimetypes
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import Response
 
 import app.models  # noqa: F401  (loads every table so foreign keys resolve)
 from app.ai import chat_agent, nl2sql, place_qa, planner, recognizer, sentiment
@@ -16,7 +18,7 @@ from app.core.errors import CatchErrors
 from app.core.health import router as health
 from app.core.logs import RequestContext, setup_logging
 from app.core.monitoring import setup_sentry
-from app.core.storage import PUBLIC_FOLDERS, URL_PREFIX, upload_root
+from app.core.storage import URL_PREFIX, public_file
 from app.modules.accounts import router as accounts
 from app.modules.admin_stats import router as admin_stats
 from app.modules.ai_quality import router_admin as ai_quality_admin
@@ -123,11 +125,18 @@ for r in ROUTERS:
     app.include_router(r, prefix=API_PREFIX)
 app.include_router(health)  # /health and /health/ready, outside /api/v1 for the load balancer (REL-001)
 
-# Public uploads only (place photos): each public folder is served on its own, so a folder that isn't listed
-# (company licences, scan photos) is never reachable here. Private files go through /api/v1/files (SEC-006).
-for folder in PUBLIC_FOLDERS:
-    (upload_root() / folder).mkdir(parents=True, exist_ok=True)
-    app.mount(f"{URL_PREFIX}/{folder}", StaticFiles(directory=upload_root() / folder), name=f"uploads-{folder}")
+
+# Public uploads only (place photos), from the store (disk or S3, AWS-003). A folder that isn't public (company
+# licences, scan photos) answers 404 here; private files go through /api/v1/files with a signed link (SEC-006).
+@app.get(URL_PREFIX + "/{folder}/{rest:path}", include_in_schema=False)
+def public_upload(folder: str, rest: str) -> Response:
+    data = public_file(folder, rest)
+    return Response(
+        data,
+        media_type=mimetypes.guess_type(rest)[0] or "application/octet-stream",
+        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+    )
+
 
 # The AI pieces' own test routes, for the AI owners in Swagger. Admin-only: each call can spend model quota,
 # and the NL-to-SQL one shows generated SQL. The app's features reach the AI through their own routes.

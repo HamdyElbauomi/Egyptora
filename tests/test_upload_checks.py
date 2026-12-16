@@ -12,7 +12,7 @@ from tests.test_scans import admin, monument, photo, scan, traveler  # noqa: F40
 
 
 def stored(url: str) -> bytes:
-    return storage._path_of(url).read_bytes()
+    return storage.read_file(url)
 
 
 def test_the_content_decides_not_the_header(client, traveler):  # noqa: F811

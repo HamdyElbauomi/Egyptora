@@ -60,8 +60,8 @@ def test_deleting_the_account(client, stay):  # noqa: F811
         db.add(NLQuery(user_id=user["id"], question="hotels near my flat in Zamalek"))
         db.add(Job(kind="email.send", payload={"to": user["email"], "subject": "s", "body": "b"}, run_at=clock.now()))
         db.commit()
-        photo_path = storage._path_of(db.get(Scan, scan["scan_id"]).image_url)
-    assert photo_path.is_file()
+        photo_url = db.get(Scan, scan["scan_id"]).image_url
+    assert storage.exists(photo_url)
 
     assert (
         client.request("DELETE", f"{API}/me", json={"password": "wrong-password"}, headers=traveler).status_code == 400
@@ -73,7 +73,7 @@ def test_deleting_the_account(client, stay):  # noqa: F811
     assert client.get(f"{API}/me", headers=traveler).status_code == 401  # signed out everywhere
     login = client.post(f"{API}/auth/login", json={"email": user["email"], "password": "password123"})
     assert login.status_code == 401
-    assert not photo_path.exists()
+    assert not storage.exists(photo_url)
     with SessionLocal() as db:
         assert db.get(User, user["id"]) is None
         assert db.get(Trip, trip_id) is None
