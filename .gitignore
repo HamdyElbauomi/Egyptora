@@ -16,3 +16,9 @@ models_weights/
 
 # Filled-in settings for servers (DEV-004): only the .example files are committed
 deploy/env/*.env
+
+# Terraform (infra/)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
