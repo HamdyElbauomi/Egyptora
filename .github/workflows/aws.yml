@@ -5,6 +5,7 @@ name: AWS
 #   deploy   build the images from this commit, migrate the database, roll the services onto the new images
 #   seed     sample data and the admin account (DEMO_MODE): run once after the first deploy
 #   destroy  delete everything (database and photos included); the state bucket and the deploy role stay
+#   drill    operations checks on the running site: load test, rolling deploy under load, alarm email (Phase 8)
 # Every run waits for the owner's approval (environment "aws"), and signs in to AWS with GitHub's OIDC token:
 # no AWS keys are stored anywhere. infra/README.md explains the setup.
 
@@ -14,7 +15,7 @@ on:
       action:
         description: What to do
         type: choice
-        options: [plan, deploy, seed, destroy]
+        options: [plan, deploy, seed, destroy, drill]
         default: plan
 
 permissions:
@@ -138,6 +139,95 @@ jobs:
         run: |
           ./run-task.sh seed
           echo "Sample data loaded. Passwords: Systems Manager → Parameter Store → /egyptora/SEED_PASSWORD and /egyptora/ADMIN_PASSWORD" >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------- drill (Phase 8: PERF-001, SC-078, OBS-002 on the real site) ----------
+      - uses: actions/setup-python@v5
+        if: inputs.action == 'drill'
+        with:
+          python-version: "3.12"
+
+      - name: The site is up
+        if: inputs.action == 'drill'
+        id: site
+        run: |
+          url=$(terraform output -raw site_url)
+          curl -fsS "$url/health/ready"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          pip install -q httpx
+
+      - name: Load test through CloudFront
+        if: inputs.action == 'drill'
+        working-directory: .
+        env:
+          URL: ${{ steps.site.outputs.url }}
+        run: |
+          start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          {
+            echo "## Load test from a GitHub runner, through CloudFront"
+            echo "| Endpoint | Clients | Seconds | Result |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          run() {
+            r=$(python -m scripts.load_test "$URL$1" --clients "$2" --seconds "$3")
+            echo "$1 clients=$2 seconds=$3 $r"
+            echo "| \`$1\` | $2 | $3 | \`$r\` |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          run /health/ready 20 30
+          run /api/v1/landing 20 30
+          run /api/v1/cities 20 30
+          run /api/v1/hotels 20 30
+          run /api/v1/landing 50 60
+          run /api/v1/hotels 50 60
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "### Server side during the test (CloudWatch, 1-minute maximum)" >> "$GITHUB_STEP_SUMMARY"
+          for svc in api web; do
+            cpu=$(aws cloudwatch get-metric-statistics --namespace AWS/ECS --metric-name CPUUtilization \
+              --dimensions Name=ClusterName,Value="$CLUSTER" Name=ServiceName,Value="$svc" \
+              --start-time "$start" --end-time "$end" --period 60 --statistics Maximum \
+              --query 'max(Datapoints[].Maximum)' --output text)
+            echo "ECS $svc CPU max: $cpu%"; echo "- ECS \`$svc\` CPU max: $cpu%" >> "$GITHUB_STEP_SUMMARY"
+          done
+          db=$(aws cloudwatch get-metric-statistics --namespace AWS/RDS --metric-name CPUUtilization \
+            --dimensions Name=DBInstanceIdentifier,Value=egyptora --start-time "$start" --end-time "$end" \
+            --period 60 --statistics Maximum --query 'max(Datapoints[].Maximum)' --output text)
+          echo "RDS CPU max: $db%"; echo "- RDS CPU max: $db%" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rolling deploy of the API under load
+        if: inputs.action == 'drill'
+        working-directory: .
+        env:
+          URL: ${{ steps.site.outputs.url }}
+        run: |
+          # Traffic keeps flowing while ECS replaces both API tasks; every answer should still be 200 (REL-003).
+          python -m scripts.load_test "$URL/api/v1/cities" --clients 10 --seconds 600 > rolling.json &
+          load=$!
+          sleep 20
+          started=$(date +%s)
+          aws ecs update-service --cluster "$CLUSTER" --service api --force-new-deployment --query 'service.serviceName' --output text
+          aws ecs wait services-stable --cluster "$CLUSTER" --services api
+          took=$(( $(date +%s) - started ))
+          wait $load
+          echo "rolling deploy took ${took}s; traffic during it: $(cat rolling.json)"
+          {
+            echo "## Rolling deploy under load"
+            echo "Both API tasks replaced in ${took}s while 10 clients called /api/v1/cities for 600 s:"
+            echo "\`$(cat rolling.json)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alarm email reaches the team
+        if: inputs.action == 'drill'
+        run: |
+          topic=$(aws sns list-topics --query "Topics[?ends_with(TopicArn, ':egyptora-alerts')].TopicArn | [0]" --output text)
+          sub=$(aws sns list-subscriptions-by-topic --topic-arn "$topic" --query 'Subscriptions[0].SubscriptionArn' --output text)
+          echo "subscription: $sub"
+          if [ "$sub" = "PendingConfirmation" ]; then
+            echo "The alert email is not confirmed yet: open AWS's Subscription Confirmation email and click Confirm."
+            echo "- Alarm email: **not confirmed yet** (Subscription Confirmation email)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          aws cloudwatch set-alarm-state --alarm-name egyptora-5xx --state-value ALARM \
+            --state-reason "Drill: checking that alarm emails reach the team (no real problem)"
+          echo "- Alarm \`egyptora-5xx\` set to ALARM at $(date -u +%H:%M) UTC: an email should arrive now, and an OK email within about 5 minutes" >> "$GITHUB_STEP_SUMMARY"
 
       # ---------- destroy ----------
       - name: Destroy everything
