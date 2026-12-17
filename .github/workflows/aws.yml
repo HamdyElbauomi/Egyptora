@@ -6,6 +6,7 @@ name: AWS
 #   seed     sample data and the admin account (DEMO_MODE): run once after the first deploy
 #   destroy  delete everything (database and photos included); the state bucket and the deploy role stay
 #   drill    operations checks on the running site: load test, rolling deploy under load, alarm email (Phase 8)
+#   evaluate AI quality on the running site with the real model (scripts/ai_eval.py; about 25 minutes)
 # Every run waits for the owner's approval (environment "aws"), and signs in to AWS with GitHub's OIDC token:
 # no AWS keys are stored anywhere. infra/README.md explains the setup.
 
@@ -15,7 +16,7 @@ on:
       action:
         description: What to do
         type: choice
-        options: [plan, deploy, seed, destroy, drill]
+        options: [plan, deploy, seed, destroy, drill, evaluate]
         default: plan
 
 permissions:
@@ -142,7 +143,7 @@ jobs:
 
       # ---------- drill (Phase 8: PERF-001, SC-078, OBS-002 on the real site) ----------
       - uses: actions/setup-python@v5
-        if: inputs.action == 'drill'
+        if: inputs.action == 'drill' || inputs.action == 'evaluate'
         with:
           python-version: "3.12"
 
@@ -228,6 +229,26 @@ jobs:
           aws cloudwatch set-alarm-state --alarm-name egyptora-5xx --state-value ALARM \
             --state-reason "Drill: checking that alarm emails reach the team (no real problem)"
           echo "- Alarm \`egyptora-5xx\` set to ALARM at $(date -u +%H:%M) UTC: an email should arrive now, and an OK email within about 5 minutes" >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------- evaluate (Chapter 9: AI quality with the real model) ----------
+      - name: AI evaluation
+        if: inputs.action == 'evaluate'
+        working-directory: .
+        run: |
+          pip install -q httpx
+          url=$(terraform -chdir=infra output -raw site_url)
+          seed=$(aws ssm get-parameter --name /egyptora/SEED_PASSWORD --with-decryption --query Parameter.Value --output text)
+          admin=$(aws ssm get-parameter --name /egyptora/ADMIN_PASSWORD --with-decryption --query Parameter.Value --output text)
+          echo "::add-mask::$seed"
+          echo "::add-mask::$admin"
+          python -m scripts.ai_eval "$url" --password "$seed" --admin-email admin@egyptora.app --admin-password "$admin" \
+            | tee eval.txt
+          {
+            echo "## AI evaluation with the real model"
+            echo '```json'
+            grep '^SUMMARY ' eval.txt | sed 's/^SUMMARY //' | python -m json.tool --no-ensure-ascii
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # ---------- destroy ----------
       - name: Destroy everything
