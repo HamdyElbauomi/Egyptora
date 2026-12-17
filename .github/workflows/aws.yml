@@ -142,7 +142,7 @@ jobs:
           echo "Sample data loaded. Passwords: Systems Manager → Parameter Store → /egyptora/SEED_PASSWORD and /egyptora/ADMIN_PASSWORD" >> "$GITHUB_STEP_SUMMARY"
 
       # ---------- drill (Phase 8: PERF-001, SC-078, OBS-002 on the real site) ----------
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: inputs.action == 'drill' || inputs.action == 'evaluate'
         with:
           python-version: "3.12"
