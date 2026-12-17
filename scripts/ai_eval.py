@@ -26,8 +26,8 @@ SET = json.loads((Path(__file__).parent / "ai_eval_set.json").read_text(encoding
 ARABIC = re.compile(r"[\u0600-\u06FF]")
 UA = "EgyptoraEval/1.0 (graduation project; egyptora1@gmail.com)"
 SKIP_TITLE = re.compile(
-    r"map|plan|drawing|coin|stamp|painting|engraving|lithograph|diagram|poster|postcard|logo|"
-    r"illustration|sketch|model|plate|banknote|svg",
+    r"\bmap\b|\bplan\b|drawing|coin|stamp|painting|engraving|lithograph|diagram|poster|postcard|logo|"
+    r"illustration|sketch|banknote|svg",
     re.I,
 )
 results: list[dict] = []
@@ -230,22 +230,24 @@ def eval_qa(site: Site, auth: dict) -> None:
 
 # ---------------------------------------------------------------- monument recognition
 def commons_photos(http: httpx.Client, query: str, count: int) -> list[tuple[str, str]]:
-    res = http.get(
-        "https://commons.wikimedia.org/w/api.php",
-        headers={"User-Agent": UA},
-        params={
-            "action": "query",
-            "format": "json",
-            "generator": "search",
-            "gsrnamespace": 6,
-            "gsrlimit": 40,
-            "gsrsearch": f"{query} filemime:image/jpeg",
-            "prop": "imageinfo",
-            "iiprop": "url",
-            "iiurlwidth": 1024,
-        },
-    )
-    pages = sorted(res.json().get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
+    params = {
+        "action": "query",
+        "format": "json",
+        "generator": "search",
+        "gsrnamespace": 6,
+        "gsrlimit": 50,
+        "gsrsearch": f"{query} filemime:image/jpeg",
+        "prop": "imageinfo",
+        "iiprop": "url",
+        "iiurlwidth": 1024,
+    }
+    pages: list = []
+    for attempt in range(4):  # Wikimedia throttles bursts: wait and try again
+        res = http.get("https://commons.wikimedia.org/w/api.php", headers={"User-Agent": UA}, params=params)
+        if res.status_code == 200 and "query" in res.text:
+            pages = sorted(res.json()["query"].get("pages", {}).values(), key=lambda p: p.get("index", 0))
+            break
+        time.sleep(5 * (attempt + 1))
     photos = []
     for page in pages:
         title, info = page["title"], (page.get("imageinfo") or [{}])[0]
@@ -254,6 +256,8 @@ def commons_photos(http: httpx.Client, query: str, count: int) -> list[tuple[str
         photos.append((title, info["thumburl"]))
         if len(photos) == count:
             break
+    print(json.dumps({"commons": query, "found": len(photos)}), flush=True)
+    time.sleep(2)
     return photos
 
 
@@ -265,7 +269,10 @@ def eval_scan(site: Site, auth: dict) -> None:
     for expected, query, count in cases:
         for title, url in commons_photos(site.http, query, count):
             try:
-                img = site.http.get(url, headers={"User-Agent": UA})
+                img = site.http.get(url, headers={"User-Agent": UA}, follow_redirects=True)
+                if img.status_code == 429:
+                    time.sleep(10)
+                    img = site.http.get(url, headers={"User-Agent": UA}, follow_redirects=True)
                 img.raise_for_status()
             except httpx.HTTPError as exc:
                 log("scan", expected=expected, photo=title, ok=False, error=type(exc).__name__)

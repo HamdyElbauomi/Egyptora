@@ -48,18 +48,45 @@ class Candidate(BaseModel):
     label: str
     name: str
     city: str | None = None
+    looks_like: str | None = None
+
+
+# What sets each recognizable monument apart, for the vision model (a name alone is not enough for a small
+# model: in the evaluation it confused Philae, Karnak and the Colossi of Memnon). Keyed by recognition_label.
+LOOKS_LIKE = {
+    "giza_pyramids": "three huge smooth-sided stone pyramids on the desert edge, sometimes with Cairo or camels",
+    "great_sphinx": "a giant limestone statue with a lion's body and a human head in a royal headdress, lying "
+    "in front of the pyramids",
+    "cairo_citadel": "a hilltop fortress crowned by the Ottoman Mosque of Muhammad Ali: one big dome, smaller "
+    "domes and two very tall pencil-thin minarets",
+    "karnak_temple": "vast ruins with a forest of giant papyrus columns (the Hypostyle Hall), huge mud-brown "
+    "pylons, obelisks and an avenue of ram-headed sphinxes",
+    "luxor_temple": "a temple inside Luxor city: a pylon with ONE obelisk and seated colossal statues of "
+    "Ramesses II in front, colonnades of papyrus columns, often lit at night",
+    "valley_of_the_kings": "a barren rocky desert valley with tomb doors cut into the hillsides, or narrow "
+    "painted tomb corridors full of colourful hieroglyphs",
+    "hatshepsut_temple": "three long terraces of square-pillared colonnades joined by ramps, set against a sheer cliff",
+    "colossi_of_memnon": "two enormous weathered seated statues standing alone in open fields, no temple around them",
+    "philae_temple": "a temple on a small island surrounded by water: a large pylon with carved reliefs, "
+    "colonnades, and the open kiosk of Trajan at the water's edge",
+    "abu_simbel": "four colossal seated statues of Ramesses II carved into a sandstone cliff front (or the "
+    "smaller temple with six standing statues), beside Lake Nasser",
+    "unfinished_obelisk": "a giant obelisk lying in a granite quarry pit, still attached to the bedrock",
+}
 
 
 NOT_SURE = RecognizeOut(label=None, confidence=0.0)
 
 SYSTEM = """You identify Egyptian monuments in travelers' photos.
 
-You get a photo and a list of monuments, each with a label. Pick the ONE monument the photo shows,
-using only labels from the list. If the photo shows none of them, shows something else, or you can't tell,
-answer label null.
+You get a photo and a list of monuments, each with a label and what it looks like. Pick the ONE monument
+the photo shows, using only labels from the list: compare the photo with "looks_like", not only the name.
+Egypt has many other temples, tombs and pyramids (Edfu, Kom Ombo, Dendera, Saqqara, Abydos, ...) that are NOT
+in the list: for those, and for photos that show none of the monuments, something else, or that you can't
+tell, answer label null.
 
 confidence is how sure you are, from 0 to 1:
-- 0.9 or more: the monument is clearly visible and unmistakable.
+- 0.9 or more: the monument is clearly visible and a feature from its "looks_like" is unmistakable.
 - 0.6 to 0.9: very likely, but the view is partial, far or could be a similar site.
 - under 0.6: a guess.
 
@@ -145,7 +172,9 @@ def known_monuments(db: Session) -> list[Candidate]:
         .where(Place.recognition_label.is_not(None))
         .order_by(Place.recognition_label)
     ).all()
-    return [Candidate(label=label, name=name, city=city) for label, name, city in rows]
+    return [
+        Candidate(label=label, name=name, city=city, looks_like=LOOKS_LIKE.get(label)) for label, name, city in rows
+    ]
 
 
 @router.post("/recognize", response_model=RecognizeOut, summary="Monument recognition (AI)")

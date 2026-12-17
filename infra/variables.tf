@@ -67,7 +67,7 @@ variable "sentry_dsn" {
 
 variable "llm_model" {
   type    = string
-  default = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" # NVIDIA build (40 requests/min), reads images too
+  default = "nvidia/nemotron-3.5-super-vl-120b-a12b" # NVIDIA build (40 requests/min); text and images, thinking off
 }
 
 variable "llm_base_url" {
