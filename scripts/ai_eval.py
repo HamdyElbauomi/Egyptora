@@ -261,11 +261,14 @@ def commons_photos(http: httpx.Client, query: str, count: int) -> list[tuple[str
     return photos
 
 
-def eval_scan(site: Site, auth: dict) -> None:
+def eval_scan(site: Site, auth: dict, which: str = "all") -> None:
     spec = SET["scan"]
-    cases = [(label, q, spec["per_monument"]) for label, q in spec["monuments"].items()]
-    cases += [("unknown", q, spec["per_unknown"]) for q in spec["unknown"]]
-    cases += [("negative", q, spec["per_negative"]) for q in spec["negatives"]]
+    cases = []
+    if which in ("all", "known"):
+        cases += [(label, q, spec["per_monument"]) for label, q in spec["monuments"].items()]
+    if which in ("all", "others"):
+        cases += [("unknown", q, spec["per_unknown"]) for q in spec["unknown"]]
+        cases += [("negative", q, spec["per_negative"]) for q in spec["negatives"]]
     for expected, query, count in cases:
         for title, url in commons_photos(site.http, query, count):
             try:
@@ -350,6 +353,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--admin-email", required=True)
     parser.add_argument("--admin-password", required=True)
     parser.add_argument("--only", choices=["search", "chat", "qa", "scan"], action="append")
+    parser.add_argument("--scan-account", default="traveler1", help="sample traveler for scans (100 a day each)")
+    parser.add_argument("--scan-set", choices=["all", "known", "others"], default="all")
     args = parser.parse_args(argv)
     site = Site(args.url)
     admin = site.login(args.admin_email, args.admin_password)
@@ -359,7 +364,7 @@ def main(argv: list[str] | None = None) -> None:
         "search": ("traveler2", eval_search),
         "chat": ("traveler2", eval_chat),
         "qa": ("traveler3", eval_qa),
-        "scan": ("traveler1", eval_scan),
+        "scan": (args.scan_account, lambda site, auth: eval_scan(site, auth, args.scan_set)),
     }
     for name, (account, step) in steps.items():
         if args.only and name not in args.only:

@@ -18,6 +18,10 @@ on:
         type: choice
         options: [plan, deploy, seed, destroy, drill, evaluate]
         default: plan
+      eval_args:
+        description: "evaluate only: extra arguments for scripts.ai_eval (e.g. --only scan --scan-account traveler2)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -234,6 +238,8 @@ jobs:
       - name: AI evaluation
         if: inputs.action == 'evaluate'
         working-directory: .
+        env:
+          EVAL_ARGS: ${{ inputs.eval_args }}
         run: |
           pip install -q httpx
           url=$(terraform -chdir=infra output -raw site_url)
@@ -241,8 +247,9 @@ jobs:
           admin=$(aws ssm get-parameter --name /egyptora/ADMIN_PASSWORD --with-decryption --query Parameter.Value --output text)
           echo "::add-mask::$seed"
           echo "::add-mask::$admin"
+          # shellcheck disable=SC2086 # EVAL_ARGS is a list of words on purpose
           python -m scripts.ai_eval "$url" --password "$seed" --admin-email admin@egyptora.app --admin-password "$admin" \
-            | tee eval.txt
+            $EVAL_ARGS | tee eval.txt
           {
             echo "## AI evaluation with the real model"
             echo '```json'
