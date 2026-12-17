@@ -233,8 +233,11 @@ def complete_json(
             "temperature": 0.2,
             "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
-            # OpenRouter's switch for thinking models; other providers ignore unknown fields
+            # The switch for thinking models: "reasoning" on OpenRouter, chat_template_kwargs on NVIDIA's API.
+            # Thinking off keeps answers fast and inside max_tokens (a thinking model can spend them all on
+            # thoughts and return no answer); providers ignore the field they don't use.
             "reasoning": {"enabled": settings.llm_reasoning},
+            "chat_template_kwargs": {"enable_thinking": settings.llm_reasoning},
         },
         "model",
     )

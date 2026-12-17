@@ -103,7 +103,7 @@ def test_chat_action_from_the_model(client, me, world, model):
     assert reply["content"].startswith("عندك فندق أحسن") and reply["change"]["summary"] == "Switch to Alpha Palace"
     assert reply["change"]["day_numbers"] == [1, 2] and reply["change"]["cost_delta"] != 0
     sent = json.loads(model.sent[0]["messages"][1]["content"])
-    assert sent["message"] == "عايز فندق أحسن" and any(o["offer_id"] == other for o in sent["hotel_offers"])
+    assert sent["latest_message"] == "عايز فندق أحسن" and any(o["offer_id"] == other for o in sent["hotel_offers"])
 
 
 def test_chat_falls_back_when_the_model_invents_ids(client, me, world, model):
@@ -124,3 +124,46 @@ def test_filters_nobody_asked_for_are_caught():
     )
     assert unasked_conditions(sql, "quiet hotel in Siwa") == ["free_cancellation"]
     assert unasked_conditions("SELECT hotel_id FROM hotel_best_price WHERE stars = 5", "فندق ٥ نجوم") == []
+
+
+def test_chat_acts_on_the_latest_message_only(client, me, world, model):
+    """Evaluation, Dec 2026: a small model repeated earlier requests ("Book me a flight" removed a place that an
+    earlier message had asked to remove). The latest message is sent apart from the earlier ones, which the
+    prompt calls context only; thinking is switched off for NVIDIA's API as well as OpenRouter."""
+    trip = generate(client, me, world, city_ids=[world["A"]], days=2)
+    model.replies = [{"reply": "Sure.", "action": {"type": "none"}}, {"reply": "Paris is not part of this trip."}]
+    client.post(f"{API}/trips/{trip['id']}/messages", json={"content": "hello"}, headers=me)
+    client.post(f"{API}/trips/{trip['id']}/messages", json={"content": "Book me a flight to Paris"}, headers=me)
+    sent = json.loads(model.sent[1]["messages"][1]["content"])
+    assert sent["latest_message"] == "Book me a flight to Paris"
+    assert [m["content"] for m in sent["earlier_messages"]] == ["hello", "Sure."]
+    assert "Act ONLY on" in model.sent[1]["messages"][0]["content"]
+    assert model.sent[1]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert model.sent[1]["reasoning"] == {"enabled": False}
+
+
+def test_chat_refuses_a_cheaper_hotel_that_is_not_cheaper(client, me, world, model):
+    trip = generate(client, me, world, city_ids=[world["A"]], days=2)
+    current = trip["itinerary"][0]["hotel"]
+    dearer = world["offer_a5"] if current["offer_id"] != world["offer_a5"] else None
+    assert dearer, "the generated trip should not start in the 5-star hotel"
+    model.replies = [
+        {
+            "reply": "I found a cheaper hotel.",
+            "action": {"type": "set_hotel", "offer_id": dearer, "day_numbers": [1, 2]},
+            "summary": "Switch hotel",
+            "explanation": "Cheaper.",
+        }
+    ]
+    res = client.post(f"{API}/trips/{trip['id']}/messages", json={"content": "cheaper hotel please"}, headers=me)
+    reply = res.json()["reply"]
+    assert reply["content"] != "I found a cheaper hotel."  # the rules agent answered instead
+    assert not reply["change"] or reply["change"]["cost_delta"] < 0
+
+
+def test_every_recognizable_monument_has_a_description():
+    from app.ai.recognizer import LOOKS_LIKE
+    from app.modules.places.seed import PLACES
+
+    labels = {p["recognition_label"] for p in PLACES if p.get("recognition_label")}
+    assert labels and labels <= set(LOOKS_LIKE)
