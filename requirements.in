@@ -1,8 +1,8 @@
 # Direct dependencies of the API and worker, with the ranges we accept (CQ-002).
 # Don't install from this file: install the lock file, requirements.txt. After changing this file:
 #   uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
-fastapi>=0.115
-uvicorn[standard]>=0.30
+fastapi>=0.168.3
+uvicorn[standard]>=0.58.0
 sqlalchemy>=2.0
 psycopg[binary]>=3.2
 alembic>=1.13
@@ -10,10 +10,10 @@ pydantic-settings>=2.4
 email-validator>=2.2
 pyjwt>=2.9
 bcrypt>=4.2
-python-multipart>=0.0.9
+python-multipart>=0.0.37
 httpx>=0.27
-sqlglot>=30.33,<31
+sqlglot>=30.41.0,<31
 tzdata>=2024.1  # Egypt time zone data on images without /usr/share/zoneinfo (BL-005)
 sentry-sdk>=3.1,<4  # error tracking, only used when SENTRY_DSN is set (OBS-002)
 pillow>=13,<14  # uploads are decoded and saved again: content check, no EXIF/GPS (SEC-011, PRIV-005)
-boto3>=1.35  # uploads in S3 when STORAGE_BACKEND=s3 (AWS-003)
+boto3>=1.45.5  # uploads in S3 when STORAGE_BACKEND=s3 (AWS-003)
