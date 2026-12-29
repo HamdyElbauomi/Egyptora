@@ -384,11 +384,11 @@ no IPs or emails stored), so all workers and servers share them.
 
 | Limit | Allowed | Counted per |
 | --- | --- | --- |
-| `login` | 20 per minute | IP |
-| `register` | 10 per hour | IP |
+| `login` | 100 per minute | IP |
+| `register` | 200 per hour | IP |
 | `company-register` | 5 per hour | IP |
-| `refresh` | 60 per minute | IP |
-| `email-link` | 30 per hour | IP |
+| `refresh` | 300 per minute | IP |
+| `email-link` | 200 per hour | IP |
 | `password-forgot` | 10 per hour | IP |
 | `chat` | 20 per minute | user |
 | `chat-daily` | 300 per day | user |
