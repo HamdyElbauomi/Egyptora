@@ -16,7 +16,7 @@ import { usePlan } from './PlanContext'
 
 const STAGES = [
   'Picking places that match your interests',
-  'Putting them in order, around opening hours',
+  'Putting them in order, with time for the road',
   'Finding the best hotel offer for each night',
   'Adding up the costs',
 ]
