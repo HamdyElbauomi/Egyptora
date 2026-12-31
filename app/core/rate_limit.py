@@ -59,12 +59,13 @@ MINUTE, HOUR, DAY = 60, 3600, 86400
 LIMITS: dict[str, Limit] = {
     limit.name: limit
     for limit in [
-        # sign-up and sign-in, per IP
-        Limit("login", 20, MINUTE, "ip", "Too many sign-in attempts"),
-        Limit("register", 10, HOUR, "ip", "Too many new accounts from this network"),
+        # sign-up and sign-in, per IP. One address can be a whole room: people on the same Wi-Fi, or phones behind
+        # one mobile carrier address. Password guessing is stopped per account (LOGIN_FAILURES_PER_EMAIL below).
+        Limit("login", 100, MINUTE, "ip", "Too many sign-in attempts"),
+        Limit("register", 200, HOUR, "ip", "Too many new accounts from this network"),
         Limit("company-register", 5, HOUR, "ip", "Too many company applications from this network"),
-        Limit("refresh", 60, MINUTE, "ip", "Too many session refreshes"),
-        Limit("email-link", 30, HOUR, "ip", "Too many attempts with email links"),
+        Limit("refresh", 300, MINUTE, "ip", "Too many session refreshes"),
+        Limit("email-link", 200, HOUR, "ip", "Too many attempts with email links"),
         Limit("password-forgot", 10, HOUR, "ip", "Too many password reset requests"),
         # signed-in users: features that call the AI, per minute and per day
         Limit("chat", 20, MINUTE, "user", "You're sending messages too fast"),
