@@ -59,8 +59,8 @@ function Shared({ trip, token }: { trip: SharedTrip; token: string }) {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-10">
-          {trip.itinerary.map((day) => (
-            <SharedDay key={day.id} day={day} />
+          {trip.itinerary.map((day, n) => (
+            <SharedDay key={day.id} day={day} arrives={n > 0 && trip.itinerary[n - 1].city_id !== day.city_id} />
           ))}
         </div>
         <aside>
@@ -71,7 +71,11 @@ function Shared({ trip, token }: { trip: SharedTrip; token: string }) {
   )
 }
 
-function SharedDay({ day }: { day: TripDay }) {
+/** `arrives`: the day starts in another city. Notes are private, so a drive says only where it goes. */
+function SharedDay({ day, arrives }: { day: TripDay; arrives: boolean }) {
+  const travel = day.items.filter((i) => i.type === 'transport')
+  // Lunch and drives have no photo of their own: drives are a line of text, lunch is left out
+  const stops = day.items.filter((i) => i.type !== 'transport' && (i.place_id || i.type !== 'meal'))
   const date = day.date ? dayDate.format(new Date(`${day.date}T00:00:00Z`)) : null
   return (
     <section>
@@ -80,11 +84,16 @@ function SharedDay({ day }: { day: TripDay }) {
         {date && ` · ${date}`}
       </p>
       <h2 className="mt-2 font-display text-[32px] leading-tight">{day.title || day.city_name}</h2>
+      {travel.map((item) => (
+        <p key={item.id} className="mt-2 text-sm text-ink-2">
+          {[formatTime(item.start_time), arrives ? `Travel to ${day.city_name}` : 'Drive'].filter(Boolean).join(' · ')}
+        </p>
+      ))}
       {day.items.length === 0 ? (
         <p className="mt-4 text-ink-3">A free day.</p>
       ) : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-3">
-          {day.items.map((item) => (
+          {stops.map((item) => (
             <li key={item.id}>
               <img src={placePhoto(itemTitle(item), day.city_name, item.place_image_url)} alt="" className="aspect-[1.9] w-full rounded-2xl object-cover" />
               <p className="mt-2.5 text-xs text-ink-3">{formatTime(item.start_time)}</p>

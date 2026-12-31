@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useFilteredHotels, useHotelSearch, type HotelFilters } from '@/api/hotels'
-import { useChooseOffer, useHotelOffers, type HotelCard, type HotelOffer, type Trip } from '@/api/queries'
+import { useChooseOffer, useHotelOffers, type HotelCard, type HotelOffer, type Trip, type TripDay } from '@/api/queries'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -13,6 +13,7 @@ import { formatEgp, plural } from '@/lib/format'
 import { hotelPhoto } from '@/lib/photos'
 import { useOptionalTrip } from '../trips/TripLayout'
 import { AiNote } from '@/components/ui/AiNote'
+import { TripNights } from './TripNights'
 
 const EXAMPLES = ['4-star hotel in Luxor under 2,000 with breakfast', 'Hotels in Aswan with free cancellation', 'فندق رخيص في القاهرة']
 
@@ -30,7 +31,9 @@ export function HotelsPage() {
   const search = useHotelSearch()
   const [question, setQuestion] = useState('')
   const [mode, setMode] = useState<'search' | 'browse'>('browse')
-  const [filters, setFilters] = useState<HotelFilters>({ city_id: trip?.itinerary[0]?.city_id, sort: 'price' })
+  const [params, setParams] = useSearchParams()
+  const night = trip?.itinerary.find((d) => d.day_number === Number(params.get('day'))) ?? trip?.itinerary[0]
+  const [filters, setFilters] = useState<HotelFilters>({ city_id: night?.city_id, sort: 'price' })
   const browse = useFilteredHotels(filters, mode === 'browse')
   const [shown, setShown] = useState(PAGE)
 
@@ -41,6 +44,16 @@ export function HotelsPage() {
     setMode('search')
     setShown(PAGE)
     search.mutate({ question: text, trip_id: trip?.id ?? null }, { onSuccess: (r) => r.fallback && setMode('browse') })
+  }
+
+  /** Picking a night also lists the hotels of that night's city below. */
+  const pickNight = (day: TripDay) => {
+    setParams({ day: String(day.day_number) }, { replace: true })
+    if (day.city_id !== filters.city_id) {
+      setFilters({ ...filters, city_id: day.city_id })
+      setMode('browse')
+      setShown(PAGE)
+    }
   }
 
   const submit = (e: FormEvent) => {
@@ -58,16 +71,23 @@ export function HotelsPage() {
 
   return (
     <>
-      <section className="bg-muted">
+      {trip && night && <TripNights trip={trip} day={night} onSelect={pickNight} />}
+      <section id="search" className="scroll-mt-4 bg-muted">
         <div className="mx-auto max-w-[1440px] px-4 pt-10 pb-8 sm:px-12 lg:px-24 lg:pt-14">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <Eyebrow>Hotels</Eyebrow>
-              <h1 className="mt-4 font-display text-[44px] leading-[1.08] sm:text-[56px]">
-                Search like you’d
-                <br />
-                <em>ask a friend.</em>
-              </h1>
+              <Eyebrow>{trip ? 'Want a different hotel?' : 'Hotels'}</Eyebrow>
+              {trip ? (
+                <h2 className="mt-3 font-display text-[32px] leading-tight sm:text-[40px]">
+                  Search like you’d <em>ask a friend.</em>
+                </h2>
+              ) : (
+                <h1 className="mt-4 font-display text-[44px] leading-[1.08] sm:text-[56px]">
+                  Search like you’d
+                  <br />
+                  <em>ask a friend.</em>
+                </h1>
+              )}
             </div>
             <ul className="hidden text-right text-sm text-ink-2 md:block">
               <li>Name a city: “in Aswan”</li>
@@ -144,7 +164,6 @@ export function HotelsPage() {
               onChange={(v) => setFilters({ ...filters, stars: v ? Number(v) : undefined })}
             />
           )}
-          {trip && <TripNights trip={trip} />}
           <p className="rounded-2xl bg-nile-soft p-5 text-sm text-ink-2">
             <Icon name="shield" size={20} className="mb-2 text-ink" />
             Every company here is verified by Egyptora. Prices are per room, per night.
@@ -309,24 +328,6 @@ function HotelResult({ hotel, to, inTrip }: { hotel: HotelCard; to: string; inTr
         )}
       </div>
     </article>
-  )
-}
-
-function TripNights({ trip }: { trip: Trip }) {
-  return (
-    <section>
-      <p className="eyebrow text-ink-3">Your nights</p>
-      <ul className="mt-3 space-y-2 text-sm">
-        {trip.itinerary.map((d) => (
-          <li key={d.id} className="rounded-xl bg-card px-3.5 py-2.5">
-            <span className="font-medium">
-              Night {d.day_number} · {d.city_name}
-            </span>
-            <span className="block truncate text-xs text-ink-3">{d.hotel ? d.hotel.hotel_name : 'No hotel yet'}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 

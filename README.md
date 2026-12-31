@@ -32,7 +32,7 @@ This repository contains the **backend API** that powers the three Egyptora appl
 
 **AI**
 
-- **Trip planner agent:** builds a full itinerary from preferences, picking places, timing and the best hotel offer per night.
+- **Trip planner agent:** builds a full itinerary from preferences and coordinates: near places share a day, the time between stops covers the drive, far places get a day trip, and changing city starts with the journey. It also picks the best hotel offer per night, shown day by day in the trip's Hotels tab.
 - **Conversational editing:** travelers change the plan in plain language. Every change comes with an explanation and its cost impact, and can be kept or undone.
 - **Monument recognition:** a vision model identifies monuments from a photo and returns verified historical information. Follow-up questions are answered only from that verified source.
 - **Natural-language hotel search:** questions like *"4-star in Luxor under 1,500 EGP with free cancellation"* are translated to SQL and run against a read-only view.

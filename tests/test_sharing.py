@@ -27,7 +27,7 @@ def test_summary_splits_costs(client, me, world):
     first = s["hotels"][0]
     assert first["offer_id"] == world["offer_a_cheap"] and first["nights"] == 2 and first["subtotal"] == 2000
     assert first["first_night"] == "2026-11-01"
-    assert [d["costs"]["total"] for d in s["per_day"]] == [1650, 1100, 2150]
+    assert [d["costs"]["total"] for d in s["per_day"]] == [1550, 1200, 2150]
     assert s["per_day"][0]["visits"] == 2 and s["is_shared"] is False
 
 

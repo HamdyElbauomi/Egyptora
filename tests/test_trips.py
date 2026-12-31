@@ -112,13 +112,14 @@ def test_generate_full_trip(client, me, world):
     assert [d["city_id"] for d in days] == [world["A"], world["A"], world["B"]]
     assert [d["date"] for d in days] == ["2026-11-01", "2026-11-02", "2026-11-03"]
 
-    # Matching places first, every place once, days start at 09:00
-    placed = [i["place_id"] for d in days for i in d["items"]]
+    # Matching places first (the longest visit leads), every place once, days start at 09:00
+    placed = [i["place_id"] for d in days for i in d["items"] if i["place_id"]]
     assert sorted(placed) == sorted(world[k] for k in ("a1", "a2", "a3", "a4", "b1", "b2"))
-    assert days[0]["items"][0]["place_id"] == world["a1"]
-    assert days[0]["items"][0]["start_time"] == "09:00:00" and days[0]["items"][0]["end_time"] == "11:00:00"
-    assert days[0]["items"][1]["start_time"] == "11:30:00"
-    assert days[0]["items"][0]["place_name"] == f"Temple One {tag}"
+    first, lunch, second = days[0]["items"]
+    assert first["place_id"] == world["a4"] and first["place_name"] == f"Temple Four {tag}"
+    assert first["start_time"] == "09:00:00" and first["end_time"] == "13:00:00"
+    assert lunch["type"] == "meal" and lunch["start_time"] == "13:00:00" and lunch["cost"] == 0
+    assert second["place_id"] == world["a2"] and second["start_time"] == "14:30:00"
 
     # Low budget -> cheapest hotel in each city, same hotel for the whole stay
     assert days[0]["hotel"]["offer_id"] == world["offer_a_cheap"] == days[1]["hotel"]["offer_id"]

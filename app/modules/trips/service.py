@@ -10,12 +10,13 @@ generate_trip() steps:
 """
 
 from datetime import date, datetime, time, timedelta
+from itertools import permutations
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.ai.planner import CandidateOffer, CandidatePlace, PlanIn, PlanOut, plan_trip
+from app.ai.planner import CandidateCity, CandidateOffer, CandidatePlace, PlanIn, PlanOut, plan_trip
 from app.core import clock
 from app.modules.accounts.models import User
 from app.modules.catalog.models import City
@@ -36,10 +37,10 @@ from app.modules.trips.schemas import (
     TripOut,
 )
 from app.modules.trips.totals import recalculate_total, rooms_for
-from app.modules.trips.travel import travel_minutes
+from app.modules.trips.travel import Spot, city_leg, gap_minutes, travel_minutes
 
 DEFAULT_VISIT_MIN = 90
-GAP_MIN = 30
+ORDER_CITIES_UP_TO = 7  # suggested cities: every order is tried up to this many
 
 
 # ---------- access checks (404 for other people's trips, so ids can't be probed) ----------
@@ -108,10 +109,10 @@ def resolve_cities(db: Session, body: GenerateTripIn) -> list[int]:
                 f"{len(city_ids)} cities don't fit in {body.days} day(s); pick at most {body.days}",
             )
         return city_ids
-    ranked = [city.id for city, n in rank_cities_by_interests(db, body.interest_ids) if n > 0]
+    ranked = [city for city, n in rank_cities_by_interests(db, body.interest_ids) if n > 0]
     if not ranked:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No city has places for these interests yet")
-    return ranked[: recommended_city_count(body.days)]
+    return [c.id for c in shortest_order(ranked[: recommended_city_count(body.days)])]
 
 
 def candidate_places(db: Session, city_ids: list[int]) -> list[CandidatePlace]:
@@ -131,9 +132,28 @@ def candidate_places(db: Session, city_ids: list[int]) -> list[CandidatePlace]:
             visit_minutes=p.visit_minutes,
             ticket_price=p.ticket_price,
             interest_ids=interests.get(p.id, []),
+            lat=p.lat,
+            lng=p.lng,
         )
         for p in places
     ]
+
+
+def spot_of(row) -> Spot | None:
+    """(lat, lng) of a place or a city, or None when it has no coordinates."""
+    return (float(row.lat), float(row.lng)) if row.lat is not None and row.lng is not None else None
+
+
+def shortest_order(cities: list[City]) -> list[City]:
+    """Suggested cities in the order with the least travel, starting from the best match."""
+    if len(cities) < 3 or len(cities) > ORDER_CITIES_UP_TO or any(spot_of(c) is None for c in cities):
+        return cities
+
+    def on_the_way(order: tuple[City, ...]) -> int:
+        legs = [city_leg(spot_of(a), spot_of(b)) for a, b in zip(order, order[1:], strict=False)]
+        return sum(leg[0] for leg in legs if leg)
+
+    return list(min(((cities[0], *rest) for rest in permutations(cities[1:])), key=on_the_way))
 
 
 def build_plan(
@@ -148,6 +168,7 @@ def build_plan(
 ) -> PlanOut:
     places = candidate_places(db, city_ids)
     offers = [CandidateOffer(**o) for o in best_offers_for_cities(db, city_ids, budget_level)]
+    cities = db.scalars(select(City).where(City.id.in_(city_ids)))
     return plan_trip(
         PlanIn(
             days=days,
@@ -155,6 +176,7 @@ def build_plan(
             budget_total=budget_total,
             interest_ids=interest_ids,
             city_ids=city_ids,
+            cities=[CandidateCity(city_id=c.id, name=c.name, lat=c.lat, lng=c.lng) for c in cities],
             places=places,
             offers=offers,
             variant=variant,
@@ -311,28 +333,43 @@ def from_minutes(m: int) -> time:
     return time(m // 60, m % 60)
 
 
-def next_free_time(db: Session, day: TripDay) -> time:
-    """Right after the day's last item, or 09:00 for an empty day."""
-    last_end = db.scalar(
-        select(func.max(func.coalesce(TripItem.end_time, TripItem.start_time))).where(TripItem.trip_day_id == day.id)
+def next_free_time(db: Session, day: TripDay, place: Place | None = None) -> time:
+    """After the day's last item plus the way to `place` (30 minutes at least), or 09:00 for an empty day."""
+    ends = func.coalesce(TripItem.end_time, TripItem.start_time)
+    last_end = db.scalar(select(func.max(ends)).where(TripItem.trip_day_id == day.id))
+    if not last_end:
+        return time(9, 0)
+    last_place = db.scalar(
+        select(Place)
+        .join(TripItem, TripItem.place_id == Place.id)
+        .where(TripItem.trip_day_id == day.id)
+        .order_by(ends.desc().nulls_last(), TripItem.position.desc())
+        .limit(1)
     )
-    return from_minutes(to_minutes(last_end) + GAP_MIN) if last_end else time(9, 0)
+    way = gap_minutes(spot_of(last_place) if last_place else None, spot_of(place) if place else None)
+    return from_minutes(to_minutes(last_end) + way)
 
 
-def reflow_times(items: list[TripItem]) -> None:
-    """After a reorder: keep each item's length, start from the day's earliest time, 30 minutes between items."""
+def reflow_times(db: Session, items: list[TripItem]) -> None:
+    """After a reorder: keep each item's length, start from the day's earliest time, and leave the drive between
+    two places (30 minutes at least)."""
     timed = [i for i in items if i.start_time]
     if not timed:
         return
+    ids = [i.place_id for i in items if i.place_id is not None]
+    spots = {p.id: spot_of(p) for p in db.scalars(select(Place).where(Place.id.in_(ids)))}
     clock = min(to_minutes(i.start_time) for i in timed)
-    for item in items:
-        if not item.start_time:
-            continue
+    last_spot: Spot | None = None
+    for n, item in enumerate(timed):
+        spot = spots.get(item.place_id) if item.place_id is not None else None
+        if n > 0:
+            clock += gap_minutes(last_spot, spot)
+        last_spot = spot or last_spot
         length = to_minutes(item.end_time) - to_minutes(item.start_time) if item.end_time else None
         item.start_time = from_minutes(clock)
         if length is not None:
             item.end_time = from_minutes(clock + length)
-        clock += (length or 0) + GAP_MIN
+        clock += length or 0
 
 
 def renumber(db: Session, day_id: int) -> None:

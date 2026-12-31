@@ -91,6 +91,7 @@ export function TripHome() {
             )}
           </div>
         )}
+        hotelLink={(day) => `/trips/${trip.id}/hotels?day=${day.day_number}`}
         aside={
           <>
             <AskBox tripId={trip.id} />

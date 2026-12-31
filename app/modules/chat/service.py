@@ -52,7 +52,13 @@ def agent_places(db: Session, city_ids: list[int]) -> list[ChatPlace]:
     places = db.scalars(select(Place).where(Place.city_id.in_(city_ids)).order_by(Place.id))
     return [
         ChatPlace(
-            place_id=p.id, city_id=p.city_id, name=p.name, visit_minutes=p.visit_minutes, ticket_price=p.ticket_price
+            place_id=p.id,
+            city_id=p.city_id,
+            name=p.name,
+            visit_minutes=p.visit_minutes,
+            ticket_price=p.ticket_price,
+            lat=p.lat,
+            lng=p.lng,
         )
         for p in places
     ]

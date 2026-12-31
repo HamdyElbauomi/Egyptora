@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/Toast'
 import { Eyebrow } from '@/components/ui/Eyebrow'
 import { formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
 import { placePhoto } from '@/lib/photos'
-import { itemDuration, itemTitle } from '../trips/tripMath'
+import { itemDuration, itemTitle, stopCount, TYPE_ICON } from '../trips/tripMath'
 import { useCurrentTrip } from '../trips/TripLayout'
 import { AiNote } from '@/components/ui/AiNote'
 
@@ -160,7 +160,7 @@ export function ChatPage() {
 
 /** Quick asks the rule-based agent understands, filled in with this trip's own days and cities. */
 function suggestions(trip: Trip): string[] {
-  const busiest = [...trip.itinerary].sort((a, b) => b.items.length - a.items.length)[0]
+  const busiest = [...trip.itinerary].sort((a, b) => stopCount(b) - stopCount(a))[0]
   const firstCity = trip.itinerary[0]?.city_name
   const lastCity = trip.itinerary[trip.itinerary.length - 1]?.city_name
   return [
@@ -296,7 +296,7 @@ function LivePanel({ trip, change }: { trip: Trip; change: TripChange | null }) 
               {day.date && ` · ${dayDate.format(new Date(`${day.date}T00:00:00Z`))}`}
             </h2>
             <p className="mt-2 flex items-center gap-2 text-sm text-ink-2">
-              {day.city_name} · {plural(day.items.length, 'stop')}
+              {day.city_name} · {plural(stopCount(day), 'stop')}
               {focus === day.day_number && (
                 <span className={`rounded-full px-2 py-0.5 text-xs ${pending ? 'bg-gold-soft text-ink' : 'bg-nile-soft text-nile-strong'}`}>
                   {pending ? 'Changing' : 'Changed'}
@@ -306,7 +306,13 @@ function LivePanel({ trip, change }: { trip: Trip; change: TripChange | null }) 
             <ol className="mt-4 space-y-2.5">
               {day.items.map((item) => (
                 <li key={item.id} className="flex items-center gap-3.5 rounded-2xl border border-line p-2.5">
-                  <img src={placePhoto(itemTitle(item), day.city_name, item.place_image_url)} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
+                  {item.place_name ? (
+                    <img src={placePhoto(item.place_name, day.city_name, item.place_image_url)} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
+                  ) : (
+                    <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-ink-3">
+                      <Icon name={TYPE_ICON[item.type] ?? 'pin'} size={20} />
+                    </span>
+                  )}
                   <span className="min-w-0">
                     <span className="block text-xs text-ink-3">{[formatTime(item.start_time), itemDuration(item)].filter(Boolean).join(' · ')}</span>
                     <span className="block truncate font-medium">{itemTitle(item)}</span>

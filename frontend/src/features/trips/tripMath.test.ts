@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TripDay, TripItem } from '@/api/queries'
-import { costBreakdown, formatDuration, gapAfter, itemDuration, route, stayOf } from './tripMath'
+import { costBreakdown, formatDuration, gapAfter, hasUnpriced, itemDuration, route, sameHotelNights, stayOf, stopCount } from './tripMath'
 
 const item = (start: string, end: string, cost = 0): TripItem => ({
   id: 1, place_id: 1, place_name: 'X', place_image_url: null, type: 'visit',
@@ -45,5 +45,26 @@ describe('stayOf', () => {
     days[2].city_id = days[3].city_id = 2
     expect(stayOf(days, days[1]).map((d) => d.day_number)).toEqual([1, 2])
     expect(stayOf(days, days[2]).map((d) => d.day_number)).toEqual([3, 4])
+  })
+})
+
+describe('sameHotelNights', () => {
+  it('groups the nights with one check-in, and splits when the hotel changes in the same city', () => {
+    const days = [day(1, 'Luxor', [], 900), day(2, 'Luxor', [], 900), day(3, 'Luxor', [], 1500), day(4, 'Luxor', [])]
+    days[2].hotel!.hotel_id = 2
+    const nights = (n: number) => sameHotelNights(days, days[n - 1]).map((d) => d.day_number)
+    expect(nights(1)).toEqual([1, 2])
+    expect(nights(2)).toEqual([1, 2])
+    expect(nights(3)).toEqual([3])
+    expect(nights(4)).toEqual([4])
+  })
+})
+
+describe('lunch and drives', () => {
+  const lunch: TripItem = { ...item('12:00:00', '13:00:00'), type: 'meal', place_id: null, place_name: null, note: 'Lunch break' }
+  it('are not stops, and are reported as not priced', () => {
+    expect(hasUnpriced([day(1, 'Luxor', [item('09:00:00', '10:00:00', 600), lunch])])).toBe(true)
+    expect(hasUnpriced([day(1, 'Luxor', [item('09:00:00', '10:00:00', 600), { ...lunch, cost: 150 }])])).toBe(false)
+    expect(stopCount(day(1, 'Luxor', [item('09:00:00', '10:00:00'), lunch]))).toBe(1)
   })
 })
