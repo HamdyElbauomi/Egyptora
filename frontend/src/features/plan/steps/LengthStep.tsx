@@ -78,7 +78,7 @@ export function LengthStep() {
       <div className="mt-6 flex flex-col gap-4 rounded-[20px] border border-line bg-card p-6 sm:flex-row sm:items-center">
         <div className="flex-1">
           <p className="text-lg font-semibold">Start date (optional)</p>
-          <p className="mt-1 text-sm text-ink-3">Add it now or later — we’ll use it for opening hours and hotel prices.</p>
+          <p className="mt-1 text-sm text-ink-3">Add it now or later — we’ll use it for your hotel nights.</p>
         </div>
         <label className="block sm:w-[320px]">
           <span className="mb-2 block text-sm font-medium">From</span>

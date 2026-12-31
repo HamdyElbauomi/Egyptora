@@ -34,7 +34,7 @@ export function PlacePage() {
   ].filter((f): f is { label: string; value: string } => Boolean(f.value))
 
   return (
-    <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-8 sm:px-12 lg:grid-cols-[minmax(0,1fr)_440px] lg:px-16 lg:py-12">
+    <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-8 sm:px-12 lg:px-16 lg:py-12 xl:grid-cols-[minmax(0,1fr)_440px]">
       <div className="min-w-0">
         <div className="grid items-end gap-8 md:grid-cols-[300px_minmax(0,1fr)]">
           <img src={photo} alt={p.name} className="arch h-[380px] w-full object-cover" />

@@ -42,7 +42,7 @@ export function BudgetStep() {
       subtitle="Per person, for the whole trip — hotels, transport and tickets included."
       hint="You can fine-tune this later in chat"
     >
-      <div role="radiogroup" aria-label="Budget" className="grid gap-4 md:grid-cols-3">
+      <div role="radiogroup" aria-label="Budget" className="grid gap-4 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
         {BUDGETS.map((b) => {
           const selected = draft.budgetLevel === b.level
           return (

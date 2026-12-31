@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { ApiError } from '@/api/client'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { RequireRole } from '@/auth/RequireRole'
+import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { TravelerShell } from '@/components/layout/TravelerShell'
 import { ToastProvider } from '@/components/ui/Toast'
 import { AuthPage } from '@/features/auth/AuthPage'
@@ -67,6 +68,7 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter>
+            <ScrollToTop />
             <Routes>
               <Route path="/" element={<WelcomePage />} />
               <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />

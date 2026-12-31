@@ -98,7 +98,7 @@ function AccountMenu() {
         </span>
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 mt-2 w-64 rounded-2xl border border-line bg-card p-2 shadow-float">
+        <div role="menu" className="absolute top-full right-0 z-30 mt-2 w-64 rounded-2xl border border-line bg-card p-2 shadow-float">
           <div className="px-3 py-2.5">
             <p className="truncate font-semibold">{name}</p>
             <p className="truncate text-sm text-ink-3">{user?.email}</p>
