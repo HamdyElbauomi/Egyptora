@@ -1,7 +1,7 @@
 # Network: one VPC in two Availability Zones (the load balancer and RDS both need two).
 # Public subnets hold the load balancer and the containers (which get a public IP only to reach ECR, SSM and the
 # AI provider; nothing can connect to them except the load balancer). Private subnets hold the database.
-# No NAT gateway: it would cost more than the rest of the site.
+# No NAT gateway: one alone (about $0.045 an hour) would add roughly a third to the cost of the site.
 
 data "aws_availability_zones" "available" {
   state = "available"
