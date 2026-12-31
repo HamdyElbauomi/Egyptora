@@ -74,8 +74,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # One exception: CVE-2026-137940 is in Pillow's ImageMath, which neither the app nor its dependencies use, and
+      # no fixed version is out yet. Remove it when Pillow 13.1.0 is released, or before any code uses ImageMath.
       - name: Python dependencies (the lock file)
-        run: pip install pip-audit && pip-audit --strict -r requirements.txt
+        run: pip install pip-audit && pip-audit --strict -r requirements.txt --ignore-vuln CVE-2026-137940
       - name: npm dependencies shipped to browsers
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
