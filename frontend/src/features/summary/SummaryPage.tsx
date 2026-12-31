@@ -144,7 +144,7 @@ function CostCard({ summary }: { summary: Summary }) {
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between py-2">
             <dt className="text-on-dark-muted">{r.label}</dt>
-            <dd className="font-medium tabular-nums">{formatEgp(r.value)}</dd>
+            <dd className={r.value ? 'font-medium tabular-nums' : 'text-on-dark-muted'}>{r.value ? formatEgp(r.value) : 'Not included'}</dd>
           </div>
         ))}
       </dl>

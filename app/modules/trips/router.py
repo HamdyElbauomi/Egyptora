@@ -46,6 +46,7 @@ from app.modules.trips.service import (
     touch,
 )
 from app.modules.trips.totals import recalculate_total
+from app.modules.trips.travel import is_drive_for
 
 router = APIRouter(tags=["T3-T4 · Trips"])
 traveler = require_role("traveler")
@@ -73,7 +74,9 @@ def generate(body: GenerateTripIn, user: User = Depends(traveler), db: Session =
     """AI. Why: the main promise of Egyptora: preferences in, complete trip out.
     How: picks the cities (yours, or the best match for your interests when suggest=true),
     collects their places and the best hotel offer per city for your budget level,
-    then the planner (app/ai/planner.py) fills each day from 09:00 to 18:00 without repeating a place.
+    then the planner (app/ai/planner.py) fills each day from 09:00 to 18:00 without repeating a place:
+    places near each other share a day, the drive between them is counted, a new city starts with the journey
+    there, and a place far from its city gets a day of its own.
     With budget_total, the hotel is the best one that still fits the money left per night.
     Then: the Home screen shows the result. Change it with the endpoints below or with the chat."""
     trip = generate_trip(db, user, body)
@@ -171,7 +174,7 @@ def add_item(
         if already:
             raise HTTPException(status.HTTP_409_CONFLICT, f"{place.name} is already on day {already}")
 
-    start = body.start_time or next_free_time(db, day)
+    start = body.start_time or next_free_time(db, day, place)
     end = body.end_time
     if end is None and place is not None:
         end = from_minutes(to_minutes(start) + (place.visit_minutes or DEFAULT_VISIT_MIN))
@@ -211,8 +214,14 @@ def update_item(
 
 @router.delete("/trip-items/{item_id}", status_code=204)
 def delete_item(item_id: int, user: User = Depends(traveler), db: Session = Depends(get_db)) -> Response:
-    """Why: remove something from a day. The total is recalculated."""
+    """Why: remove something from a day (with a day trip, its drives too). The total is recalculated."""
     item, day, trip = get_own_item(db, user, item_id)
+    place = db.get(Place, item.place_id) if item.place_id is not None else None
+    if place is not None:  # a day trip: the drives there and back go with the place
+        rides = list(db.scalars(select(TripItem).where(TripItem.trip_day_id == day.id, TripItem.type == "transport")))
+        for ride, drive in zip(rides, is_drive_for(place.name, [r.note for r in rides]), strict=True):
+            if drive:
+                db.delete(ride)
     db.delete(item)
     db.flush()
     renumber(db, day.id)
@@ -226,7 +235,7 @@ def reorder_items(
 ) -> TripOut:
     """Why: drag to reorder the day's timeline.
     Send every item id of the day in the new order. Times move with the order: each item keeps its length,
-    the day starts at its earliest time, with 30 minutes between items."""
+    the day starts at its earliest time, with the drive between two places (30 minutes at least) in between."""
     trip = get_own_trip(db, user, trip_id)
     day = get_own_day(db, trip, day_id)
     items = {i.id: i for i in db.scalars(select(TripItem).where(TripItem.trip_day_id == day.id))}
@@ -235,7 +244,7 @@ def reorder_items(
     ordered = [items[i] for i in body.item_ids]
     for n, item in enumerate(ordered):
         item.position = n
-    reflow_times(ordered)
+    reflow_times(db, ordered)
     return saved(db, trip)
 
 

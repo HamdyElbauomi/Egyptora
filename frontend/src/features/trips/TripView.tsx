@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { TripDay, TripItem } from '@/api/queries'
-import { Icon, type IconName } from '@/components/ui/Icon'
+import { Icon } from '@/components/ui/Icon'
 import { formatEgp, formatNumber, formatTime, plural } from '@/lib/format'
 import { hotelPhoto, placePhoto } from '@/lib/photos'
-import { costBreakdown, formatDuration, itemDuration, itemTitle } from './tripMath'
+import { useKeepVisible } from '@/lib/useKeepVisible'
+import { costBreakdown, formatDuration, hasUnpriced, hotelIncludes, itemDuration, itemTitle, stopCount, TYPE_ICON, UNPRICED_NOTE } from './tripMath'
 
 export interface TripViewData {
   title: string
@@ -29,20 +31,20 @@ interface TripViewProps {
   stopActions?: (item: TripItem, day: TripDay, index: number) => ReactNode
   onAddStop?: (day: TripDay) => void
   hotelAction?: (day: TripDay) => ReactNode
+  /** where the "Tonight" line at the top of a day leads */
+  hotelLink?: (day: TripDay) => string
   /** under the cost card, e.g. the "change anything by asking" box */
   aside?: ReactNode
 }
 
 const TYPE_LABEL: Record<string, string> = { visit: 'Sightseeing', meal: 'Food', transport: 'Travel', free_time: 'Free time' }
-const TYPE_ICON: Record<string, IconName> = { visit: 'history', meal: 'food', transport: 'train', free_time: 'leaf' }
-const BOARD: Record<string, string> = { room_only: 'Room only', breakfast: 'Breakfast', half_board: 'Half board', all_inclusive: 'All inclusive' }
 
 const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const shortDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
 
 /** The day list, the chosen day's stops and hotel, and the cost card. Used by the trip page and shared trips. */
 export function TripView(props: TripViewProps) {
-  const { trip, stopActions, onAddStop, hotelAction, aside } = props
+  const { trip, stopActions, onAddStop, hotelAction, hotelLink, aside } = props
   const [ownDay, setOwnDay] = useState(1)
   const selected = props.dayNumber ?? ownDay
   const day = trip.itinerary.find((d) => d.day_number === selected) ?? trip.itinerary[0]
@@ -51,7 +53,7 @@ export function TripView(props: TripViewProps) {
   return (
     <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_340px]">
       <DayList days={trip.itinerary} current={day?.id} onSelect={selectDay} />
-      {day ? <DayPlan day={day} stopActions={stopActions} onAddStop={onAddStop} hotelAction={hotelAction?.(day)} /> : <div />}
+      {day ? <DayPlan day={day} stopActions={stopActions} onAddStop={onAddStop} hotelAction={hotelAction?.(day)} hotelLink={hotelLink?.(day)} /> : <div />}
       <aside className="flex flex-col gap-5 lg:col-span-2 xl:col-span-1">
         <CostCard trip={trip} />
         {aside}
@@ -61,12 +63,13 @@ export function TripView(props: TripViewProps) {
 }
 
 function DayList({ days, current, onSelect }: { days: TripDay[]; current?: number; onSelect: (n: number) => void }) {
+  const row = useKeepVisible<HTMLElement>(current)
   return (
-    <nav aria-label="Days" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+    <nav ref={row} aria-label="Days" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
       {days.map((d) => {
         const active = d.id === current
         const travel = d.items.find((i) => i.type === 'transport')
-        const name = travel && d.items.length <= 3 ? `Travel to ${d.city_name}` : d.city_name
+        const name = travel && stopCount(d) === 0 ? `Travel to ${d.city_name}` : d.city_name
         const when = d.date ? shortDay.format(new Date(`${d.date}T00:00:00Z`)) : `Day ${d.day_number}`
         return (
           <button
@@ -86,7 +89,7 @@ function DayList({ days, current, onSelect }: { days: TripDay[]; current?: numbe
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{name}</span>
               <span className={`block text-xs ${active ? 'text-on-dark-muted' : 'text-ink-4'}`}>
-                {when} · {plural(d.items.length, 'stop')}
+                {when} · {plural(stopCount(d), 'stop')}
               </span>
             </span>
           </button>
@@ -101,11 +104,13 @@ function DayPlan({
   stopActions,
   onAddStop,
   hotelAction,
+  hotelLink,
 }: {
   day: TripDay
   stopActions?: TripViewProps['stopActions']
   onAddStop?: (day: TripDay) => void
   hotelAction?: ReactNode
+  hotelLink?: string
 }) {
   const date = day.date ? weekday.format(new Date(`${day.date}T00:00:00Z`)) : null
   return (
@@ -124,6 +129,24 @@ function DayPlan({
           </button>
         )}
       </div>
+      {hotelLink && (
+        <Link
+          to={hotelLink}
+          className="mt-3 inline-flex max-w-full items-center gap-2.5 rounded-full border border-line bg-card py-2 pr-4 pl-3.5 text-sm hover:border-line-muted"
+        >
+          <Icon name="bed" size={17} className="shrink-0 text-terracotta" />
+          <span className="truncate">
+            {day.hotel ? (
+              <>
+                You sleep at <span className="font-medium">{day.hotel.hotel_name}</span>
+              </>
+            ) : (
+              'No hotel for this night yet'
+            )}
+          </span>
+          <Icon name="arrowR" size={15} className="shrink-0 text-ink-3" />
+        </Link>
+      )}
 
       {day.items.length === 0 ? (
         <p className="mt-5 rounded-[20px] border border-dashed border-line-strong px-5 py-10 text-center text-[15px] text-ink-3">A free day — nothing planned yet.</p>
@@ -179,7 +202,7 @@ function StopCard({ item, city, actions }: { item: TripItem; city: string; actio
         {item.note && item.place_name && <p className="mt-1 line-clamp-2 text-sm text-ink-2">{item.note}</p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 self-stretch py-2 pr-1">
-        <p className="text-sm font-medium tabular-nums">{item.cost ? formatEgp(item.cost) : 'Free'}</p>
+        {item.cost > 0 && <p className="text-sm font-medium tabular-nums">{formatEgp(item.cost)}</p>}
         {actions}
       </div>
     </div>
@@ -205,9 +228,6 @@ function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
         {action}
       </div>
     )
-  const extras = [BOARD[hotel.board] ?? (hotel.breakfast_included ? 'Breakfast' : null), hotel.free_cancellation && 'Free cancellation', hotel.airport_pickup && 'Airport pickup']
-    .filter(Boolean)
-    .join(' · ')
   return (
     <div className="mt-5 flex flex-wrap items-center gap-5 rounded-[20px] bg-muted p-2.5 pr-5 sm:flex-nowrap">
       <img src={hotelPhoto(hotel.hotel_id)} alt="" className="h-[90px] w-[120px] shrink-0 rounded-xl object-cover" />
@@ -218,7 +238,7 @@ function HotelCard({ day, action }: { day: TripDay; action?: ReactNode }) {
           {hotel.stars ? <span className="ml-2 text-base tracking-wider text-ink">{'★'.repeat(hotel.stars)}</span> : null}
         </p>
         <p className="mt-1 text-sm text-ink-2">
-          {[hotel.room_type, extras, `by ${hotel.company_name}`].filter(Boolean).join(' · ')}
+          {[...hotelIncludes(hotel), `by ${hotel.company_name}`].join(' · ')}
         </p>
         {!hotel.available ? (
           <p className="mt-1.5 text-sm font-medium text-terracotta-strong">No longer offered — pick another hotel for this night.</p>
@@ -282,7 +302,7 @@ function CostCard({ trip }: { trip: TripViewData }) {
           {formatEgp(trip.total_cost - budget)} over your budget.
         </p>
       )}
-      <p className="mt-3 text-xs text-ink-4">Estimates. Final prices are confirmed when you book.</p>
+      <p className="mt-3 text-xs text-ink-4">{hasUnpriced(trip.itinerary) && `${UNPRICED_NOTE} `}Estimates. Final prices are confirmed when you book.</p>
     </section>
   )
 }

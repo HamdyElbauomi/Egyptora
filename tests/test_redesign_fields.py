@@ -29,13 +29,14 @@ def test_trip_items_carry_travel_time_from_the_previous_stop(client, me, world, 
     # places in the test world have no coordinates yet
     assert all(i["travel_minutes"] is None for i in day["items"])
 
-    for n, item in enumerate(day["items"]):
+    for n, item in enumerate(i for i in day["items"] if i["place_id"]):
         lat, lng = (CAIRO_MUSEUM, GIZA_PYRAMIDS)[n % 2]
         res = client.patch(f"{API}/admin/places/{item['place_id']}", json={"lat": lat, "lng": lng}, headers=admin)
         assert res.status_code == 200, res.text
     items = client.get(f"{API}/trips/{trip['id']}", headers=me).json()["itinerary"][0]["items"]
     assert items[0]["travel_minutes"] is None
-    assert all(i["travel_minutes"] == travel_minutes(CAIRO_MUSEUM, GIZA_PYRAMIDS) for i in items[1:])
+    stops = [i for i in items[1:] if i["place_id"]]
+    assert stops and all(i["travel_minutes"] == travel_minutes(CAIRO_MUSEUM, GIZA_PYRAMIDS) for i in stops)
 
 
 # ---------- travelers ----------

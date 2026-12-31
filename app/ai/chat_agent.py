@@ -24,10 +24,10 @@ from pydantic import BaseModel
 
 from app.ai.cities import mentions_city
 from app.core.config import settings
+from app.modules.trips.travel import gap_minutes, is_drive_for
 
 router = APIRouter(prefix="/ai", tags=["AI (internal)"])
 
-GAP_MIN = 30
 DEFAULT_VISIT_MIN = 90
 
 
@@ -37,6 +37,8 @@ class ChatPlace(BaseModel):
     name: str
     visit_minutes: int | None = None
     ticket_price: int | None = None
+    lat: float | None = None
+    lng: float | None = None
 
 
 class ChatOffer(BaseModel):
@@ -226,7 +228,7 @@ def make_lighter(text: str, trip: dict) -> ChatOut:
     if not day or len(visits) <= 1:
         return ChatOut(reply="That day is already light, there is only one visit or less.")
     dropped = visits[-1]
-    items = [i for i in items_of(day) if not (i.place_id == dropped["place_id"] and i.type == "visit")]
+    items = without_place(day, dropped["place_id"])
     return ChatOut(
         reply=f"I removed {dropped['place_name']} from day {day['day_number']} so the afternoon is free.",
         change=ProposedChange(
@@ -235,6 +237,28 @@ def make_lighter(text: str, trip: dict) -> ChatOut:
             days=[day_after(day, items=items)],
         ),
     )
+
+
+def without_place(day: dict, place_id: int | None) -> list[ItemAfter]:
+    """The day's items without a place, and without the drives there and back when it was a day trip."""
+    items = [i for i in items_of(day) if i.place_id is None or i.place_id != place_id]
+    name = next((i["place_name"] for i in day["items"] if i["place_id"] == place_id and i["place_name"]), None)
+    if name is None:
+        return items
+    drives = is_drive_for(name, [i.note if i.type == "transport" else None for i in items])
+    return [i for i, drive in zip(items, drives, strict=True) if not drive]
+
+
+def start_after(day: dict, place: ChatPlace, places: list[ChatPlace]) -> int:
+    """When a place added at the end of a day starts: after the last item and the way there, or 09:00."""
+    timed = [i for i in day["items"] if i["start_time"]]
+    if not timed:
+        return 9 * 60
+    spots = {p.place_id: (p.lat, p.lng) for p in places if p.lat is not None and p.lng is not None}
+    end_of = lambda i: to_min(i["end_time"] or i["start_time"])  # noqa: E731
+    stops = [i for i in timed if i["place_id"] in spots]
+    last = spots[max(stops, key=end_of)["place_id"]] if stops else None
+    return max(end_of(i) for i in timed) + gap_minutes(last, spots.get(place.place_id))
 
 
 def add_place(text: str, trip: dict, places: list[ChatPlace]) -> ChatOut | None:
@@ -247,8 +271,7 @@ def add_place(text: str, trip: dict, places: list[ChatPlace]) -> ChatOut | None:
         return ChatOut(reply=f"{place.name} is in a city that isn't in this trip.")
     asked = mentioned_day(text, trip["itinerary"])
     day = asked if asked in city_days else min(city_days, key=lambda d: (len(d["items"]), d["day_number"]))
-    ends = [to_min(i["end_time"] or i["start_time"]) for i in day["items"] if i["start_time"]]
-    start = max(ends) + GAP_MIN if ends else 9 * 60
+    start = start_after(day, place, places)
     length = place.visit_minutes or DEFAULT_VISIT_MIN
     new = ItemAfter(
         place_id=place.place_id, start_time=hhmm(start), end_time=hhmm(start + length), cost=place.ticket_price or 0
@@ -270,7 +293,7 @@ def remove_place(text: str, trip: dict) -> ChatOut | None:
     if found is None:
         return None
     day, item = found
-    items = [i for i in items_of(day) if i.place_id != item["place_id"]]
+    items = without_place(day, item["place_id"])
     return ChatOut(
         reply=f"I removed {item['place_name']} from day {day['day_number']}.",
         change=ProposedChange(

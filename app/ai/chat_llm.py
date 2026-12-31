@@ -10,7 +10,6 @@ import json
 
 from app.ai.chat_agent import (
     DEFAULT_VISIT_MIN,
-    GAP_MIN,
     ChatIn,
     ChatOut,
     ItemAfter,
@@ -19,7 +18,8 @@ from app.ai.chat_agent import (
     has,
     hhmm,
     items_of,
-    to_min,
+    start_after,
+    without_place,
 )
 from app.ai.llm import LLMError, complete_json
 from app.ai.safety import check_reply
@@ -82,7 +82,7 @@ def context(body: ChatIn) -> str:
     ]
     data = {
         "trip": {"title": body.trip.get("title"), "total_cost": body.trip.get("total_cost"), "days": days},
-        "places_you_can_add": [p.model_dump() for p in body.places][:80],
+        "places_you_can_add": [p.model_dump(exclude={"lat", "lng"}) for p in body.places][:80],
         "hotel_offers": [o.model_dump() for o in body.offers][:60],
         "verified_notes": [k.text for k in body.knowledge],
         "earlier_messages": body.history[-6:],
@@ -98,7 +98,9 @@ def llm_agent(body: ChatIn) -> ChatOut:
     if not isinstance(reply, str) or not reply.strip() or not isinstance(action, dict):
         raise LLMError("the reply is missing")
     # AI-003: the text the traveler sees can't carry links or contacts that aren't in the trip's own data
-    data = json.dumps([[k.text for k in body.knowledge], [p.model_dump() for p in body.places]], default=str)
+    data = json.dumps(
+        [[k.text for k in body.knowledge], [p.model_dump(exclude={"lat", "lng"}) for p in body.places]], default=str
+    )
     reply = check_reply(reply, sources=data, max_chars=700)
     kind = action.get("type")
     if kind in (None, "none"):
@@ -145,7 +147,7 @@ def run_action(body: ChatIn, kind: str, action: dict):
         day = next((d for d in trip_days if any(i["place_id"] == place_id for i in d["items"])), None)
         if day is None:
             raise LLMError("that place isn't in the trip")
-        return [day_after(day, items=[i for i in items_of(day) if i.place_id != place_id])]
+        return [day_after(day, items=without_place(day, place_id))]
 
     if kind == "add_place":
         place = next((p for p in body.places if p.place_id == as_int(action.get("place_id"))), None)
@@ -157,8 +159,7 @@ def run_action(body: ChatIn, kind: str, action: dict):
             raise LLMError("that place is in a city the trip doesn't visit")
         asked = by_number.get(as_int(action["day_number"])) if action.get("day_number") is not None else None
         day = asked if asked in city_days else min(city_days, key=lambda d: (len(d["items"]), d["day_number"]))
-        ends = [to_min(i["end_time"] or i["start_time"]) for i in day["items"] if i["start_time"]]
-        start = max(ends) + GAP_MIN if ends else 9 * 60
+        start = start_after(day, place, body.places)
         new = ItemAfter(
             place_id=place.place_id,
             start_time=hhmm(start),
